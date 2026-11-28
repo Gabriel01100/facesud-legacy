@@ -15,6 +15,7 @@
 
 ## Social
 - Cubrir requisito de vinculación aprobada para lectura y escritura.
+- Verificar que vinculaciones pending, rejected y revoked no habiliten lectura ni escritura.
 - Verificar aislamiento estricto entre unidades y ocultamiento de autores inactivos o desvinculados.
 - Verificar CSRF, no-cache, paginación estable, normalización y límite de texto.
 - Verificar que solo el autor pueda eliminar una publicación y comentarios propios.
