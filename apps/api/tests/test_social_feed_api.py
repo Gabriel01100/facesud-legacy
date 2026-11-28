@@ -551,3 +551,62 @@ def test_media_object_is_removed_when_database_transaction_rolls_back():
         assert storage.objects == {}
     finally:
         cleanup(clients, engine)
+
+
+
+def test_inactive_unit_revokes_social_read_and_write_access():
+    clients, engine = build_clients()
+    author, viewer, _ = clients
+    try:
+        with Session(engine) as db:
+            unit = OrganizationUnit(
+                name="Rama Inactiva", unit_type=UnitType.BRANCH, country_code="AR", status=UnitStatus.ACTIVE
+            )
+            db.add(unit)
+            db.commit()
+            unit_id = unit.id
+
+        author_id = seed_account(engine, "inactive-unit-author@example.com", unit_id)
+        seed_account(engine, "inactive-unit-viewer@example.com", unit_id)
+        author_csrf = login(author, "inactive-unit-author@example.com")
+        viewer_csrf = login(viewer, "inactive-unit-viewer@example.com")
+
+        created = author.post(
+            "/api/v1/social/posts",
+            json={"body": "Publicación previa a la desactivación"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": author_csrf},
+        )
+        assert created.status_code == 201
+        post_id = created.json()["id"]
+
+        comment = author.post(
+            f"/api/v1/social/posts/{post_id}/comments",
+            json={"body": "Comentario previo"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": author_csrf},
+        )
+        assert comment.status_code == 201
+
+        with Session(engine) as db:
+            unit = db.get(OrganizationUnit, unit_id)
+            unit.status = UnitStatus.INACTIVE
+            db.commit()
+
+        # Deactivating a unit must revoke every social surface, not just new membership requests.
+        assert viewer.get("/api/v1/social/feed").status_code == 403
+        assert author.post(
+            "/api/v1/social/posts",
+            json={"body": "No debe publicarse"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": author_csrf},
+        ).status_code == 403
+        assert viewer.get(f"/api/v1/social/posts/{post_id}/comments").status_code == 404
+        assert viewer.post(
+            f"/api/v1/social/posts/{post_id}/comments",
+            json={"body": "No debe comentarse"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": viewer_csrf},
+        ).status_code == 404
+        assert viewer.put(
+            f"/api/v1/social/posts/{post_id}/reaction",
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": viewer_csrf},
+        ).status_code == 404
+    finally:
+        cleanup(clients, engine)
