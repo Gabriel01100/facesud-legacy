@@ -480,6 +480,19 @@ def test_post_images_are_normalized_private_and_unit_scoped(monkeypatch):
         monkeypatch.setattr(settings, "media_max_upload_bytes", 5_242_880)
 
         with Session(engine) as db:
+            unit = db.get(OrganizationUnit, unit_a_id)
+            unit.status = UnitStatus.INACTIVE
+            db.commit()
+        inactive_unit_image = same_unit_member.get(media["url"])
+        assert inactive_unit_image.status_code == 404
+        inactive_unit_upload = author.post(
+            f"/api/v1/social/posts/{post_id}/media",
+            files={"file": ("imagen.png", image_bytes, "image/png")},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": author_csrf},
+        )
+        assert inactive_unit_upload.status_code == 404
+
+        with Session(engine) as db:
             author_account = db.scalar(
                 select(Account).where(Account.email_normalized == "media-author@example.com")
             )
