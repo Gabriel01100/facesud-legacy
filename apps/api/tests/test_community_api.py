@@ -121,6 +121,13 @@ def test_community_requires_authentication_and_supports_request_review(monkeypat
         forbidden = member.get("/api/v1/community/review/requests")
         assert forbidden.status_code == 403
 
+        unauthorized_decision = member.post(
+            f"/api/v1/community/review/requests/{request_response.json()['id']}",
+            json={"decision": "approved", "note": "No autorizado."},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": member_csrf},
+        )
+        assert unauthorized_decision.status_code == 403
+
         queue = reviewer.get("/api/v1/community/review/requests")
         assert queue.status_code == 200
         assert len(queue.json()) == 1
@@ -166,3 +173,49 @@ def test_community_rejects_requests_without_csrf():
         assert csrf
     finally:
         cleanup(member, reviewer, engine=engine)
+
+
+
+def test_reviewer_cannot_approve_own_membership_request(monkeypatch):
+    reviewer, _, engine = build_clients()
+    try:
+        reviewer_id = seed_account(engine, "reviewer@example.com")
+        monkeypatch.setattr(settings, "community_reviewer_emails", "reviewer@example.com")
+        csrf = login(reviewer, "reviewer@example.com")
+
+        unit_response = reviewer.post(
+            "/api/v1/community/units",
+            json={
+                "name": "Rama del revisor",
+                "unit_type": "branch",
+                "country_code": "AR",
+                "locality": "San Juan Bautista",
+                "administrative_area": "Buenos Aires",
+            },
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf},
+        )
+        assert unit_response.status_code == 201
+
+        request_response = reviewer.post(
+            "/api/v1/community/membership-requests",
+            json={"unit_id": unit_response.json()["id"]},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf},
+        )
+        assert request_response.status_code == 201
+        request_id = request_response.json()["id"]
+
+        decision = reviewer.post(
+            f"/api/v1/community/review/requests/{request_id}",
+            json={"decision": "approved", "note": "Intento de autoaprobación."},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf},
+        )
+        assert decision.status_code == 409
+
+        with Session(engine) as db:
+            record = db.get(UnitMembership, __import__("uuid").UUID(request_id))
+            assert record is not None
+            assert record.status.value == "pending"
+            assert record.reviewer_account_id is None
+            assert record.account_id == reviewer_id
+    finally:
+        cleanup(reviewer, engine=engine)
