@@ -579,7 +579,7 @@ def test_inactive_unit_revokes_social_read_and_write_access():
             db.commit()
             unit_id = unit.id
 
-        author_id = seed_account(engine, "inactive-unit-author@example.com", unit_id)
+        seed_account(engine, "inactive-unit-author@example.com", unit_id)
         seed_account(engine, "inactive-unit-viewer@example.com", unit_id)
         author_csrf = login(author, "inactive-unit-author@example.com")
         viewer_csrf = login(viewer, "inactive-unit-viewer@example.com")
