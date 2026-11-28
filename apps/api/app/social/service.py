@@ -7,7 +7,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
-from app.models.community import MembershipStatus, UnitMembership
+from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
 from app.models.post import Post
 from app.models.profile import UserProfile
@@ -21,7 +21,12 @@ class SocialRuleError(Exception):
 def _approved_membership(db: Session, account_id: uuid.UUID) -> UnitMembership:
     membership = db.scalar(
         select(UnitMembership)
-        .where(UnitMembership.account_id == account_id, UnitMembership.status == MembershipStatus.APPROVED)
+        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
+        .where(
+            UnitMembership.account_id == account_id,
+            UnitMembership.status == MembershipStatus.APPROVED,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
+        )
         .with_for_update()
     )
     if membership is None:
@@ -34,8 +39,12 @@ def _visible_post(db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID) -> t
     if viewer is None or viewer.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
     membership = db.scalar(
-        select(UnitMembership).where(
-            UnitMembership.account_id == viewer_id, UnitMembership.status == MembershipStatus.APPROVED
+        select(UnitMembership)
+        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
+        .where(
+            UnitMembership.account_id == viewer_id,
+            UnitMembership.status == MembershipStatus.APPROVED,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
         )
     )
     if membership is None:
@@ -43,6 +52,7 @@ def _visible_post(db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID) -> t
     post = db.scalar(
         select(Post)
         .join(Account, Account.id == Post.author_account_id)
+        .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
         .join(
             UnitMembership,
             and_(
@@ -54,6 +64,7 @@ def _visible_post(db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID) -> t
         .where(
             Post.id == post_id,
             Post.unit_id == membership.unit_id,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
             Account.status == AccountStatus.ACTIVE,
         )
     )
@@ -82,8 +93,12 @@ def list_unit_feed(
     if viewer is None or viewer.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
     membership = db.scalar(
-        select(UnitMembership).where(
-            UnitMembership.account_id == viewer_id, UnitMembership.status == MembershipStatus.APPROVED
+        select(UnitMembership)
+        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
+        .where(
+            UnitMembership.account_id == viewer_id,
+            UnitMembership.status == MembershipStatus.APPROVED,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
         )
     )
     if membership is None:
@@ -94,10 +109,12 @@ def list_unit_feed(
     query = (
         select(Post, UserProfile)
         .join(Account, Account.id == Post.author_account_id)
+        .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
         .outerjoin(UserProfile, UserProfile.account_id == Post.author_account_id)
         .join(UnitMembership, UnitMembership.account_id == Post.author_account_id)
         .where(
             Post.unit_id == membership.unit_id,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
             UnitMembership.unit_id == membership.unit_id,
             UnitMembership.status == MembershipStatus.APPROVED,
             Account.status == AccountStatus.ACTIVE,

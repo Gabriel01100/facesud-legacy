@@ -24,6 +24,7 @@
 - Verificar que comentarios y publicaciones no expongan correo ni UUID de cuenta.
 - Verificar formato real del archivo, recodificación WebP, límites de tamaño/píxeles/cantidad, eliminación EXIF y rechazo de SVG/GIF animado.
 - Verificar autorización de carga y descarga por autor/unidad, CSRF, no-store/nosniff y limpieza de objetos tras commit/rollback.
+- Verificar que desactivar una unidad revoque lectura y escritura de publicaciones, comentarios, reacciones e imágenes, aunque las vinculaciones sigan aprobadas.
 
 ## Frontend
 - Build TypeScript/Vite.

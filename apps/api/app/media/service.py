@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.media.images import InvalidImageError, normalize_image
 import app.media.lifecycle  # noqa: F401 — register commit/rollback cleanup for all media purposes
 from app.media.storage import MediaStorage, MediaStorageError
-from app.models.community import MembershipStatus, UnitMembership
+from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
 from app.models.media import MediaAsset
 from app.models.post import Post
@@ -24,9 +24,12 @@ def _visible_post_for_member(db: Session, *, post_id: uuid.UUID, account_id: uui
     if account is None or account.status != AccountStatus.ACTIVE:
         raise MediaRuleError("Post not found.")
     membership = db.scalar(
-        select(UnitMembership).where(
+        select(UnitMembership)
+        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
+        .where(
             UnitMembership.account_id == account_id,
             UnitMembership.status == MembershipStatus.APPROVED,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
         )
     )
     if membership is None:
@@ -34,6 +37,7 @@ def _visible_post_for_member(db: Session, *, post_id: uuid.UUID, account_id: uui
     query = (
         select(Post)
         .join(Account, Account.id == Post.author_account_id)
+        .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
         .join(
             UnitMembership,
             and_(
@@ -45,6 +49,7 @@ def _visible_post_for_member(db: Session, *, post_id: uuid.UUID, account_id: uui
         .where(
             Post.id == post_id,
             Post.unit_id == membership.unit_id,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
             Account.status == AccountStatus.ACTIVE,
         )
     )
