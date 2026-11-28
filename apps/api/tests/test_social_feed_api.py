@@ -160,6 +160,63 @@ def test_feed_and_post_creation_require_approved_membership():
         cleanup(clients, engine)
 
 
+def test_revoked_membership_removes_feed_access_and_hides_authors_posts():
+    clients, engine = build_clients()
+    author, viewer, _ = clients
+    try:
+        with Session(engine) as db:
+            unit = OrganizationUnit(
+                name="Rama Revocaciones", unit_type=UnitType.BRANCH, country_code="AR", status=UnitStatus.ACTIVE
+            )
+            db.add(unit)
+            db.commit()
+            unit_id = unit.id
+
+        author_id = seed_account(engine, "revoked-author@example.com", unit_id)
+        viewer_id = seed_account(engine, "revoked-viewer@example.com", unit_id)
+        author_csrf = login(author, "revoked-author@example.com")
+        viewer_csrf = login(viewer, "revoked-viewer@example.com")
+
+        created = author.post(
+            "/api/v1/social/posts",
+            json={"body": "Publicación de una persona aprobada"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": author_csrf},
+        )
+        assert created.status_code == 201
+
+        with Session(engine) as db:
+            author_membership = db.scalar(
+                select(UnitMembership).where(UnitMembership.account_id == author_id)
+            )
+            author_membership.status = MembershipStatus.REVOKED
+            db.commit()
+
+        # A revoked author must no longer contribute posts to the unit feed.
+        feed_after_author_revocation = viewer.get("/api/v1/social/feed")
+        assert feed_after_author_revocation.status_code == 200
+        assert feed_after_author_revocation.json()["items"] == []
+
+        with Session(engine) as db:
+            viewer_membership = db.scalar(
+                select(UnitMembership).where(UnitMembership.account_id == viewer_id)
+            )
+            viewer_membership.status = MembershipStatus.REVOKED
+            db.commit()
+
+        # A revoked reader must lose both read and write access immediately.
+        revoked_feed = viewer.get("/api/v1/social/feed")
+        assert revoked_feed.status_code == 403
+
+        revoked_post = viewer.post(
+            "/api/v1/social/posts",
+            json={"body": "No debería publicarse"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": viewer_csrf},
+        )
+        assert revoked_post.status_code == 403
+    finally:
+        cleanup(clients, engine)
+
+
 def test_comments_and_reactions_are_restricted_to_the_post_unit_and_author_controls():
     clients, engine = build_clients()
     author, same_unit_member, other_unit_member = clients
