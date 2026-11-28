@@ -8,6 +8,7 @@
 - Flujos completos de grupos y eventos.
 
 ## Comunidad y privacidad
+- Definir y aprobar la transición entre aprobación administrativa provisional y membresía verificada, incluyendo el efecto sobre el acceso social existente. La aprobación provisional actual (`status=approved`, `provisional=true`) habilita feed e interacciones, aunque no acredita la cédula de miembro.
 - Procedimiento autorizado y evidencia mínima para verificar la cédula de miembro, apelación, revisión y revocación.
 - Política de retención y borrado, incluyendo datos de identidad y membresía.
 - Edad mínima y salvaguardas; no habilitar menores antes de resolverlo.
