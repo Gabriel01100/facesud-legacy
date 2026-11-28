@@ -15,7 +15,6 @@ from app.models.community import MembershipStatus, OrganizationUnit, UnitMembers
 from app.models.identity import Account, AccountStatus, PasswordCredential
 from app.models.post import Post
 
-
 def build_clients():
     database_url = os.getenv("IDENTITY_TEST_DATABASE_URL")
     if database_url:
@@ -42,7 +41,6 @@ def build_clients():
     app.dependency_overrides[get_db] = override_get_db
     return [TestClient(app) for _ in range(3)], engine
 
-
 def seed_account(engine, email: str, unit_id=None):
     with Session(engine) as db:
         account = Account(email_normalized=email, status=AccountStatus.ACTIVE)
@@ -54,7 +52,6 @@ def seed_account(engine, email: str, unit_id=None):
         db.commit()
         return account.id
 
-
 def login(client: TestClient, email: str) -> str:
     response = client.post(
         "/api/v1/auth/login",
@@ -64,13 +61,11 @@ def login(client: TestClient, email: str) -> str:
     assert response.status_code == 200
     return response.json()["csrf_token"]
 
-
 def cleanup(clients, engine):
     app.dependency_overrides.clear()
     for client in clients:
         client.close()
     engine.dispose()
-
 
 def test_feed_is_scoped_to_approved_members_of_the_same_unit():
     clients, engine = build_clients()
@@ -133,7 +128,6 @@ def test_feed_is_scoped_to_approved_members_of_the_same_unit():
     finally:
         cleanup(clients, engine)
 
-
 def test_feed_and_post_creation_require_approved_membership():
     clients, engine = build_clients()
     client = clients[0]
@@ -159,7 +153,6 @@ def test_feed_and_post_creation_require_approved_membership():
         assert missing_csrf.status_code == 403
     finally:
         cleanup(clients, engine)
-
 
 def test_revoked_membership_removes_feed_access_and_hides_authors_posts():
     clients, engine = build_clients()
@@ -216,7 +209,6 @@ def test_revoked_membership_removes_feed_access_and_hides_authors_posts():
         assert revoked_post.status_code == 403
     finally:
         cleanup(clients, engine)
-
 
 def test_comments_and_reactions_are_restricted_to_the_post_unit_and_author_controls():
     clients, engine = build_clients()
@@ -332,7 +324,6 @@ def test_comments_and_reactions_are_restricted_to_the_post_unit_and_author_contr
         assert missing_csrf.status_code == 403
     finally:
         cleanup(clients, engine)
-
 
 def test_post_images_are_normalized_private_and_unit_scoped(monkeypatch):
     from io import BytesIO
@@ -514,7 +505,6 @@ def test_post_images_are_normalized_private_and_unit_scoped(monkeypatch):
     finally:
         cleanup(clients, engine)
 
-
 def test_media_object_is_removed_when_database_transaction_rolls_back():
     from io import BytesIO
 
@@ -565,8 +555,6 @@ def test_media_object_is_removed_when_database_transaction_rolls_back():
         assert storage.objects == {}
     finally:
         cleanup(clients, engine)
-
-
 
 def test_inactive_unit_revokes_social_read_and_write_access():
     clients, engine = build_clients()
@@ -624,8 +612,6 @@ def test_inactive_unit_revokes_social_read_and_write_access():
         ).status_code == 403
     finally:
         cleanup(clients, engine)
-
-
 
 @pytest.mark.parametrize(
     "membership_status",
