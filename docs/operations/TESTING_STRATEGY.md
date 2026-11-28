@@ -9,6 +9,10 @@
 - Agregar pruebas concurrentes de creación/revocación de sesiones y rate limiting bajo carga antes de despliegue público.
 - Validar migraciones Alembic contra una base vacía y una base con migraciones previas.
 
+## Community y autorización
+- Verificar que una cuenta deshabilitada pierda inmediatamente una sesión previamente emitida.
+- Verificar que solo revisores autorizados puedan consultar y decidir solicitudes, y que un revisor no pueda aprobar su propia solicitud.
+
 ## Profiles
 - Cubrir consulta del perfil propio, actualización allowlist, unicidad de username, normalización, CSRF, respuestas privadas no cacheables y ausencia de rutas de consulta ajena.
 - Ejecutar migraciones de Profiles contra PostgreSQL y verificar que las tablas Identity existentes no sufren regresiones.
@@ -16,6 +20,7 @@
 
 ## Social
 - Cubrir requisito de vinculación aprobada para lectura y escritura.
+- Verificar que vinculaciones pending, rejected y revoked no habiliten lectura ni escritura.
 - Verificar aislamiento estricto entre unidades y ocultamiento de autores inactivos o desvinculados.
 - Verificar CSRF, no-cache, paginación estable, normalización y límite de texto.
 - Verificar que solo el autor pueda eliminar una publicación y comentarios propios.
@@ -32,7 +37,8 @@
 - `npm test` valida la normalización del formulario de perfil, el límite de tamaño de archivo en el cliente (la validación definitiva sigue siendo responsabilidad del servidor) y el cliente HTTP autenticado.
 - El cliente HTTP incluye cookies, conserva el token CSRF, renueva y reintenta una sola vez ante el error específico de CSRF; otros 403 y los 401 se devuelven sin reintento. Ante un 401 (incluida la renovación CSRF o su reintento), notifica a la aplicación y limpia el token CSRF. La aplicación solo abandona el espacio autenticado si ya tenía una cuenta activa; un 401 durante la comprobación inicial mantiene el formulario de acceso sin mostrar un aviso falso de expiración.
 - Pruebas de componentes, E2E y pruebas multi-pestaña quedan pendientes de seleccionar e incorporar una herramienta de DOM/navegador.
-\n## Infraestructura
+
+## Infraestructura
 - Validar configuración y build de Docker Compose.
 - Verificar healthchecks de PostgreSQL, Redis y API.
 - API ejecutada como usuario sin privilegios.

@@ -298,3 +298,27 @@ def test_password_change_rate_limit_blocks_repeated_wrong_current_password():
         assert int(limited.headers["Retry-After"]) > 0
     finally:
         teardown_client(client, engine)
+
+
+def test_existing_session_is_rejected_after_account_is_disabled():
+    client, engine = build_client()
+    try:
+        account_id = seed_account(engine)
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"email": "person@example.com", "password": "a-long-test-password"},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert login.status_code == 200
+        assert client.get("/api/v1/auth/me").status_code == 200
+
+        with Session(engine) as db:
+            account = db.get(Account, account_id)
+            account.status = AccountStatus.DISABLED
+            db.commit()
+
+        rejected = client.get("/api/v1/auth/me")
+        assert rejected.status_code == 401
+        assert rejected.headers["cache-control"] == "no-store"
+    finally:
+        teardown_client(client, engine)

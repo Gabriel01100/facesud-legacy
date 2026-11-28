@@ -1,6 +1,7 @@
 import os
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -566,7 +567,6 @@ def test_media_object_is_removed_when_database_transaction_rolls_back():
         cleanup(clients, engine)
 
 
-
 def test_inactive_unit_revokes_social_read_and_write_access():
     clients, engine = build_clients()
     author, viewer, _ = clients
@@ -621,5 +621,45 @@ def test_inactive_unit_revokes_social_read_and_write_access():
             f"/api/v1/social/posts/{post_id}/reaction",
             headers={"Origin": "http://localhost:5173", "X-CSRF-Token": viewer_csrf},
         ).status_code == 403
+    finally:
+        cleanup(clients, engine)
+
+
+@pytest.mark.parametrize(
+    "membership_status",
+    [MembershipStatus.PENDING, MembershipStatus.REJECTED, MembershipStatus.REVOKED],
+)
+
+
+def test_non_approved_membership_cannot_read_or_write_social_feed(membership_status):
+    clients, engine = build_clients()
+    client = clients[0]
+    try:
+        with Session(engine) as db:
+            unit = OrganizationUnit(
+                name="Rama sin aprobación",
+                unit_type=UnitType.BRANCH,
+                country_code="AR",
+                status=UnitStatus.ACTIVE,
+            )
+            db.add(unit)
+            db.commit()
+            unit_id = unit.id
+
+        account_id = seed_account(engine, "non-approved@example.com")
+        with Session(engine) as db:
+            db.add(UnitMembership(account_id=account_id, unit_id=unit_id, status=membership_status))
+            db.commit()
+
+        csrf = login(client, "non-approved@example.com")
+        feed = client.get("/api/v1/social/feed")
+        assert feed.status_code == 403
+
+        created = client.post(
+            "/api/v1/social/posts",
+            json={"body": "No debe publicarse"},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf},
+        )
+        assert created.status_code == 403
     finally:
         cleanup(clients, engine)
