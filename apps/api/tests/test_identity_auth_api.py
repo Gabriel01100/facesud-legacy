@@ -11,7 +11,6 @@ from app.main import app
 from app.models.base import Base
 from app.models.identity import Account, AccountStatus, PasswordCredential, UserSession
 
-
 def build_client():
     database_url = os.getenv("IDENTITY_TEST_DATABASE_URL")
     if database_url:
@@ -39,7 +38,6 @@ def build_client():
     client = TestClient(app)
     return client, engine
 
-
 def seed_account(engine, *, status=AccountStatus.ACTIVE):
     with Session(engine) as db:
         account = Account(email_normalized="person@example.com", status=status)
@@ -49,12 +47,10 @@ def seed_account(engine, *, status=AccountStatus.ACTIVE):
         db.commit()
         return account.id
 
-
 def teardown_client(client, engine):
     app.dependency_overrides.clear()
     client.close()
     engine.dispose()
-
 
 def test_login_sets_httponly_session_cookie_and_me_returns_account():
     client, engine = build_client()
@@ -78,7 +74,6 @@ def test_login_sets_httponly_session_cookie_and_me_returns_account():
         assert me.json()["email"] == "person@example.com"
     finally:
         teardown_client(client, engine)
-
 
 def test_successful_new_login_revokes_the_incoming_session():
     client, engine = build_client()
@@ -106,7 +101,6 @@ def test_successful_new_login_revokes_the_incoming_session():
     finally:
         teardown_client(client, engine)
 
-
 def test_login_rate_limit_returns_429_after_five_attempts(monkeypatch):
     client, engine = build_client()
     try:
@@ -130,7 +124,6 @@ def test_login_rate_limit_returns_429_after_five_attempts(monkeypatch):
     finally:
         teardown_client(client, engine)
 
-
 def test_login_rejects_inactive_account_and_invalid_credentials_generically():
     client, engine = build_client()
     try:
@@ -146,7 +139,6 @@ def test_login_rejects_inactive_account_and_invalid_credentials_generically():
     finally:
         teardown_client(client, engine)
 
-
 def test_login_rejects_untrusted_origin():
     client, engine = build_client()
     try:
@@ -159,7 +151,6 @@ def test_login_rejects_untrusted_origin():
         assert response.status_code == 403
     finally:
         teardown_client(client, engine)
-
 
 def test_logout_requires_csrf_and_revokes_session():
     client, engine = build_client()
@@ -198,7 +189,6 @@ def test_logout_requires_csrf_and_revokes_session():
     finally:
         teardown_client(client, engine)
 
-
 def test_logout_with_expired_session_still_returns_204_and_clears_cookie():
     from datetime import datetime, timedelta, timezone
 
@@ -221,7 +211,6 @@ def test_logout_with_expired_session_still_returns_204_and_clears_cookie():
     finally:
         teardown_client(client, engine)
 
-
 def test_me_requires_authentication_and_does_not_cache_401():
     client, engine = build_client()
     try:
@@ -230,7 +219,6 @@ def test_me_requires_authentication_and_does_not_cache_401():
         assert response.headers["cache-control"] == "no-store"
     finally:
         teardown_client(client, engine)
-
 
 def test_authenticated_password_change_requires_csrf_and_revokes_all_sessions():
     client, engine = build_client()
@@ -275,7 +263,6 @@ def test_authenticated_password_change_requires_csrf_and_revokes_all_sessions():
     finally:
         teardown_client(client, engine)
 
-
 def test_password_change_rate_limit_blocks_repeated_wrong_current_password():
     client, engine = build_client()
     try:
@@ -298,8 +285,6 @@ def test_password_change_rate_limit_blocks_repeated_wrong_current_password():
         assert int(limited.headers["Retry-After"]) > 0
     finally:
         teardown_client(client, engine)
-
-
 
 def test_existing_session_is_rejected_after_account_is_disabled():
     client, engine = build_client()
