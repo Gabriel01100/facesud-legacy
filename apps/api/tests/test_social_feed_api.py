@@ -611,15 +611,15 @@ def test_inactive_unit_revokes_social_read_and_write_access():
             json={"body": "No debe publicarse"},
             headers={"Origin": "http://localhost:5173", "X-CSRF-Token": author_csrf},
         ).status_code == 403
-        assert viewer.get(f"/api/v1/social/posts/{post_id}/comments").status_code == 404
+        assert viewer.get(f"/api/v1/social/posts/{post_id}/comments").status_code == 403
         assert viewer.post(
             f"/api/v1/social/posts/{post_id}/comments",
             json={"body": "No debe comentarse"},
             headers={"Origin": "http://localhost:5173", "X-CSRF-Token": viewer_csrf},
-        ).status_code == 404
+        ).status_code == 403
         assert viewer.put(
             f"/api/v1/social/posts/{post_id}/reaction",
             headers={"Origin": "http://localhost:5173", "X-CSRF-Token": viewer_csrf},
-        ).status_code == 404
+        ).status_code == 403
     finally:
         cleanup(clients, engine)
