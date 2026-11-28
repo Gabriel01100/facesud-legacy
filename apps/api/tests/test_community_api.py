@@ -1,4 +1,5 @@
 import os
+import uuid
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -177,7 +178,7 @@ def test_community_rejects_requests_without_csrf():
 
 
 def test_reviewer_cannot_approve_own_membership_request(monkeypatch):
-    reviewer, _, engine = build_clients()
+    reviewer, unused_client, engine = build_clients()
     try:
         reviewer_id = seed_account(engine, "reviewer@example.com")
         monkeypatch.setattr(settings, "community_reviewer_emails", "reviewer@example.com")
@@ -212,10 +213,10 @@ def test_reviewer_cannot_approve_own_membership_request(monkeypatch):
         assert decision.status_code == 409
 
         with Session(engine) as db:
-            record = db.get(UnitMembership, __import__("uuid").UUID(request_id))
+            record = db.get(UnitMembership, uuid.UUID(request_id))
             assert record is not None
             assert record.status.value == "pending"
             assert record.reviewer_account_id is None
             assert record.account_id == reviewer_id
     finally:
-        cleanup(reviewer, engine=engine)
+        cleanup(reviewer, unused_client, engine=engine)
