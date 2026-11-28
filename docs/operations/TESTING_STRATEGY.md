@@ -9,7 +9,12 @@
 - Agregar pruebas concurrentes de creación/revocación de sesiones y rate limiting bajo carga antes de despliegue público.
 - Validar migraciones Alembic contra una base vacía y una base con migraciones previas.
 
-## Community y autorización\n- Verificar que una cuenta deshabilitada pierda inmediatamente una sesión previamente emitida.\n- Verificar que solo revisores autorizados puedan consultar y decidir solicitudes, y que un revisor no pueda aprobar su propia solicitud.\n\n## Profiles\n- Cubrir consulta del perfil propio, actualización allowlist, unicidad de username, normalización, CSRF, respuestas privadas no cacheables y ausencia de rutas de consulta ajena.
+## Community y autorización
+- Verificar que una cuenta deshabilitada pierda inmediatamente una sesión previamente emitida.
+- Verificar que solo revisores autorizados puedan consultar y decidir solicitudes, y que un revisor no pueda aprobar su propia solicitud.
+
+## Profiles
+- Cubrir consulta del perfil propio, actualización allowlist, unicidad de username, normalización, CSRF, respuestas privadas no cacheables y ausencia de rutas de consulta ajena.
 - Ejecutar migraciones de Profiles contra PostgreSQL y verificar que las tablas Identity existentes no sufren regresiones.
 - Verificar carga autenticada con CSRF, normalización WebP, límites, reemplazo, eliminación y acceso exclusivo del titular a su fotografía.
 
