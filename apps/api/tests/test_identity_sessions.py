@@ -110,8 +110,24 @@ def test_create_session_accepts_exact_absolute_lifetime_boundary():
         )
 
         assert session.expires_at == now + SESSION_ABSOLUTE_TTL
-        assert get_active_session(db, token, now=now + SESSION_ABSOLUTE_TTL - timedelta(microseconds=1)) is not None
-        assert get_active_session(db, token, now=now + SESSION_ABSOLUTE_TTL) is None
+
+        # Keep the idle timeout out of this assertion: the test targets the
+        # absolute lifetime boundary, so simulate recent activity.
+        session.last_seen_at = now + SESSION_ABSOLUTE_TTL - timedelta(minutes=1)
+        db.flush()
+
+        assert get_active_session(
+            db,
+            token,
+            now=now + SESSION_ABSOLUTE_TTL - timedelta(microseconds=1),
+            touch=False,
+        ) is not None
+        assert get_active_session(
+            db,
+            token,
+            now=now + SESSION_ABSOLUTE_TTL,
+            touch=False,
+        ) is None
     engine.dispose()
 
 
