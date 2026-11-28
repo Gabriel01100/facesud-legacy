@@ -14,7 +14,6 @@ from app.models.base import Base
 from app.models.community import UnitMembership
 from app.models.identity import Account, AccountStatus, PasswordCredential
 
-
 def build_clients():
     database_url = os.getenv("IDENTITY_TEST_DATABASE_URL")
     if database_url:
@@ -41,7 +40,6 @@ def build_clients():
     app.dependency_overrides[get_db] = override_get_db
     return TestClient(app), TestClient(app), engine
 
-
 def seed_account(engine, email: str):
     with Session(engine) as db:
         account = Account(email_normalized=email, status=AccountStatus.ACTIVE)
@@ -50,7 +48,6 @@ def seed_account(engine, email: str):
         db.add(PasswordCredential(account_id=account.id, password_hash=hash_password("a-long-test-password")))
         db.commit()
         return account.id
-
 
 def login(client: TestClient, email: str) -> str:
     response = client.post(
@@ -61,13 +58,11 @@ def login(client: TestClient, email: str) -> str:
     assert response.status_code == 200
     return response.json()["csrf_token"]
 
-
 def cleanup(*clients, engine):
     app.dependency_overrides.clear()
     for client in clients:
         client.close()
     engine.dispose()
-
 
 def test_community_requires_authentication_and_supports_request_review(monkeypatch):
     member, reviewer, engine = build_clients()
@@ -159,7 +154,6 @@ def test_community_requires_authentication_and_supports_request_review(monkeypat
     finally:
         cleanup(member, reviewer, engine=engine)
 
-
 def test_community_rejects_requests_without_csrf():
     member, reviewer, engine = build_clients()
     try:
@@ -174,8 +168,6 @@ def test_community_rejects_requests_without_csrf():
         assert csrf
     finally:
         cleanup(member, reviewer, engine=engine)
-
-
 
 def test_reviewer_cannot_approve_own_membership_request(monkeypatch):
     reviewer, unused_client, engine = build_clients()
