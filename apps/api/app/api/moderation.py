@@ -1,0 +1,94 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.orm import Session
+
+from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.schemas.moderation import ModerationAccess, ReportCreate, ReviewItem, ReviewResolution
+from app.core.database import get_db
+from app.media.service import MediaRuleError, read_image_for_review
+from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
+from app.models.identity import UserSession
+from app.moderation.service import (
+    ModerationError, moderator_unit, pending_report_post, pending_reports, resolve_report, submit_report,
+)
+
+router = APIRouter(prefix="/api/v1/moderation", tags=["moderation"])
+
+
+def _require_moderator(db: Session, account_id: UUID) -> UUID:
+    unit_id = moderator_unit(db, account_id)
+    if unit_id is None:
+        raise HTTPException(status_code=403, detail="Unit moderator permission required.")
+    return unit_id
+
+
+@router.get("/access", response_model=ModerationAccess)
+def get_access(
+    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)
+) -> ModerationAccess:
+    return ModerationAccess(can_review=moderator_unit(db, session.account_id) is not None)
+
+
+@router.post("/reports", status_code=204)
+def create_report(
+    data: ReportCreate, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+) -> None:
+    try:
+        submit_report(
+            db, reporter_id=session.account_id, kind=data.target_kind, target_id=data.target_id,
+            reason=data.reason, note=data.note or None,
+        )
+    except ModerationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+
+
+@router.get("/queue", response_model=list[ReviewItem])
+def get_queue(
+    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)
+) -> list[ReviewItem]:
+    unit_id = _require_moderator(db, session.account_id)
+    return [
+        ReviewItem(
+            id=report.id, target_kind=report.target_kind, body=body, reason=report.reason,
+            note=report.note, created_at=report.created_at,
+            image_urls=[f"/api/v1/moderation/queue/{report.id}/media/{image_id}" for image_id in image_ids],
+        )
+        for report, body, image_ids in pending_reports(db, unit_id=unit_id)
+    ]
+
+
+@router.post("/queue/{report_id}/resolve", status_code=204)
+def review_report(
+    report_id: UUID, data: ReviewResolution, session: UserSession = Depends(require_csrf),
+    db: Session = Depends(get_db),
+) -> None:
+    unit_id = _require_moderator(db, session.account_id)
+    try:
+        resolve_report(
+            db, unit_id=unit_id, report_id=report_id, resolver_id=session.account_id,
+            decision=data.decision, note=data.note,
+        )
+    except ModerationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+
+
+@router.get("/queue/{report_id}/media/{media_id}")
+def review_image(
+    report_id: UUID, media_id: UUID, session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db), storage: MediaStorage = Depends(get_media_storage),
+) -> Response:
+    unit_id = _require_moderator(db, session.account_id)
+    post_id = pending_report_post(db, unit_id=unit_id, report_id=report_id)
+    if post_id is None:
+        raise HTTPException(status_code=404, detail="Media not found.")
+    try:
+        content = read_image_for_review(db, storage, unit_id=unit_id, post_id=post_id, media_id=media_id)
+    except MediaRuleError:
+        raise HTTPException(status_code=404, detail="Media not found.") from None
+    except MediaStorageError:
+        raise HTTPException(status_code=503, detail="Media storage is temporarily unavailable.") from None
+    return Response(
+        content=content, media_type="image/webp",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

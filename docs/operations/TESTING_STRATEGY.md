@@ -57,3 +57,7 @@ El workflow ejecuta backend (PostgreSQL, migraciones, tests y Ruff), build front
 
 ## Reporte
 Distinguir pruebas ejecutadas, pasadas, fallidas y no ejecutadas. No declarar cobertura ni resultados no medidos.
+
+## Moderación
+
+Las pruebas HTTP cubren la autorización de reportes y revisiones por unidad, CSRF, privacidad de la cola, imágenes de revisión, reintentos, auditoría, eliminación del contenido por el autor y exclusión de contenido oculto del feed y sus recursos. La prueba PostgreSQL comprueba reportes simultáneos y resoluciones incompatibles concurrentes.

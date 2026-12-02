@@ -78,3 +78,13 @@ Copiar `.env.example` a `.env` y ajustar los valores para desarrollo. Los valore
 Backend: desde `apps/api`, crear un entorno virtual e instalar `pip install -e ".[dev]"`; configurar `DATABASE_URL`, `REDIS_URL` y `CORS_ORIGINS`; ejecutar `alembic upgrade head`, `uvicorn app.main:app --reload` y `pytest`.
 
 Frontend: desde `apps/web`, ejecutar `npm install`, configurar `VITE_API_BASE_URL` y ejecutar `npm run dev` o `npm run build`.
+
+## Moderación de contenido en el piloto
+
+Configurá `MODERATION_UNIT_ACCOUNTS` en `.env` como un objeto JSON. Cada clave es el UUID de una unidad y su valor es la lista de UUID de cuentas autorizadas. Por ejemplo, con identificadores ficticios:
+
+```dotenv
+MODERATION_UNIT_ACCOUNTS={"00000000-0000-0000-0000-000000000001":["00000000-0000-0000-0000-000000000002"]}
+```
+
+Podés obtener el UUID de unidad desde `GET /api/v1/community/units` y el UUID de la cuenta de moderación desde su propia sesión con `GET /api/v1/auth/me`. La cuenta debe tener una vinculación aprobada a esa unidad activa. Recreá el servicio con `docker compose up -d api` para aplicar los cambios de configuración. Con `{}` la revisión queda deshabilitada para todas las cuentas. Para retirar una autorización, eliminá la asignación y volvé a recrear el servicio.

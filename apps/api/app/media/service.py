@@ -1,16 +1,15 @@
 import uuid
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.media.images import InvalidImageError, normalize_image
 import app.media.lifecycle  # noqa: F401 — register commit/rollback cleanup for all media purposes
 from app.media.storage import MediaStorage, MediaStorageError
-from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
-from app.models.identity import Account, AccountStatus
 from app.models.media import MediaAsset
 from app.models.post import Post
+from app.social.service import SocialRuleError, require_visible_post
 
 
 class MediaRuleError(Exception):
@@ -20,45 +19,10 @@ class MediaRuleError(Exception):
 
 
 def _visible_post_for_member(db: Session, *, post_id: uuid.UUID, account_id: uuid.UUID, lock: bool = False) -> Post:
-    account = db.scalar(select(Account).where(Account.id == account_id))
-    if account is None or account.status != AccountStatus.ACTIVE:
-        raise MediaRuleError("Post not found.")
-    membership = db.scalar(
-        select(UnitMembership)
-        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
-        .where(
-            UnitMembership.account_id == account_id,
-            UnitMembership.status == MembershipStatus.APPROVED,
-            OrganizationUnit.status == UnitStatus.ACTIVE,
-        )
-    )
-    if membership is None:
-        raise MediaRuleError("Post not found.")
-    query = (
-        select(Post)
-        .join(Account, Account.id == Post.author_account_id)
-        .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
-        .join(
-            UnitMembership,
-            and_(
-                UnitMembership.account_id == Post.author_account_id,
-                UnitMembership.unit_id == Post.unit_id,
-                UnitMembership.status == MembershipStatus.APPROVED,
-            ),
-        )
-        .where(
-            Post.id == post_id,
-            Post.unit_id == membership.unit_id,
-            OrganizationUnit.status == UnitStatus.ACTIVE,
-            Account.status == AccountStatus.ACTIVE,
-        )
-    )
-    if lock:
-        query = query.with_for_update(of=Post)
-    post = db.scalar(query)
-    if post is None:
-        raise MediaRuleError("Post not found.")
-    return post
+    try:
+        return require_visible_post(db, post_id=post_id, viewer_id=account_id, lock=lock)
+    except SocialRuleError:
+        raise MediaRuleError("Post not found.") from None
 
 
 def upload_post_image(
@@ -131,11 +95,25 @@ def read_post_image(
     if asset is None:
         raise MediaRuleError("Media not found.")
     _visible_post_for_member(db, post_id=asset.post_id, account_id=account_id)
-    try:
-        content = storage.get(asset.storage_key)
-    except MediaStorageError:
-        raise
-    return asset, content
+    return asset, storage.get(asset.storage_key)
+
+
+def read_image_for_review(
+    db: Session, storage: MediaStorage, *, unit_id: uuid.UUID, post_id: uuid.UUID, media_id: uuid.UUID
+) -> bytes:
+    key = db.scalar(
+        select(MediaAsset.storage_key)
+        .join(Post, Post.id == MediaAsset.post_id)
+        .where(
+            MediaAsset.id == media_id,
+            MediaAsset.purpose == "post_image",
+            Post.id == post_id,
+            Post.unit_id == unit_id,
+        )
+    )
+    if key is None:
+        raise MediaRuleError("Media not found.")
+    return storage.get(key)
 
 
 def delete_post_images_for_owner(
