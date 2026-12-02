@@ -34,7 +34,9 @@ def _approved_membership(db: Session, account_id: uuid.UUID) -> UnitMembership:
     return membership
 
 
-def _visible_post(db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID) -> tuple[Post, UnitMembership]:
+def require_visible_post(
+    db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, lock: bool = False
+) -> Post:
     viewer = db.scalar(select(Account).where(Account.id == viewer_id))
     if viewer is None or viewer.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
@@ -49,7 +51,7 @@ def _visible_post(db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID) -> t
     )
     if membership is None:
         raise SocialRuleError("An approved community membership is required.")
-    post = db.scalar(
+    query = (
         select(Post)
         .join(Account, Account.id == Post.author_account_id)
         .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
@@ -64,13 +66,17 @@ def _visible_post(db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID) -> t
         .where(
             Post.id == post_id,
             Post.unit_id == membership.unit_id,
+            Post.hidden_at.is_(None),
             OrganizationUnit.status == UnitStatus.ACTIVE,
             Account.status == AccountStatus.ACTIVE,
         )
     )
+    if lock:
+        query = query.with_for_update(of=Post)
+    post = db.scalar(query)
     if post is None:
         raise SocialRuleError("Post not found.")
-    return post, membership
+    return post
 
 
 def create_post(db: Session, *, author_id: uuid.UUID, body: str) -> tuple[Post, UserProfile | None]:
@@ -114,6 +120,7 @@ def list_unit_feed(
         .join(UnitMembership, UnitMembership.account_id == Post.author_account_id)
         .where(
             Post.unit_id == membership.unit_id,
+            Post.hidden_at.is_(None),
             OrganizationUnit.status == UnitStatus.ACTIVE,
             UnitMembership.unit_id == membership.unit_id,
             UnitMembership.status == MembershipStatus.APPROVED,
@@ -149,6 +156,7 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
             .join(Post, Post.id == Comment.post_id)
             .where(
                 Comment.post_id.in_(post_ids),
+                Comment.hidden_at.is_(None),
                 Account.status == AccountStatus.ACTIVE,
                 UnitMembership.status == MembershipStatus.APPROVED,
                 UnitMembership.unit_id == Post.unit_id,
@@ -186,7 +194,7 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
 def list_post_comments(
     db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, limit: int = 50
 ) -> list[tuple[Comment, UserProfile | None]]:
-    _visible_post(db, post_id=post_id, viewer_id=viewer_id)
+    require_visible_post(db, post_id=post_id, viewer_id=viewer_id)
     rows = db.execute(
         select(Comment, UserProfile)
         .join(Account, Account.id == Comment.author_account_id)
@@ -195,6 +203,7 @@ def list_post_comments(
         .outerjoin(UserProfile, UserProfile.account_id == Comment.author_account_id)
         .where(
             Comment.post_id == post_id,
+            Comment.hidden_at.is_(None),
             Account.status == AccountStatus.ACTIVE,
             UnitMembership.status == MembershipStatus.APPROVED,
             UnitMembership.unit_id == Post.unit_id,
@@ -208,7 +217,7 @@ def list_post_comments(
 def create_comment(
     db: Session, *, post_id: uuid.UUID, author_id: uuid.UUID, body: str
 ) -> tuple[Comment, UserProfile | None]:
-    _visible_post(db, post_id=post_id, viewer_id=author_id)
+    require_visible_post(db, post_id=post_id, viewer_id=author_id, lock=True)
     comment = Comment(post_id=post_id, author_account_id=author_id, body=body)
     db.add(comment)
     db.flush()
@@ -222,14 +231,14 @@ def delete_own_comment(db: Session, *, comment_id: uuid.UUID, author_id: uuid.UU
     )
     if comment is None:
         return False
-    _visible_post(db, post_id=comment.post_id, viewer_id=author_id)
+    require_visible_post(db, post_id=comment.post_id, viewer_id=author_id)
     db.delete(comment)
     db.flush()
     return True
 
 
 def add_reaction(db: Session, *, post_id: uuid.UUID, account_id: uuid.UUID) -> None:
-    _visible_post(db, post_id=post_id, viewer_id=account_id)
+    require_visible_post(db, post_id=post_id, viewer_id=account_id, lock=True)
     values = {"post_id": post_id, "account_id": account_id}
     dialect = db.get_bind().dialect.name
     if dialect == "postgresql":
@@ -254,7 +263,7 @@ def add_reaction(db: Session, *, post_id: uuid.UUID, account_id: uuid.UUID) -> N
 
 
 def remove_reaction(db: Session, *, post_id: uuid.UUID, account_id: uuid.UUID) -> None:
-    _visible_post(db, post_id=post_id, viewer_id=account_id)
+    require_visible_post(db, post_id=post_id, viewer_id=account_id, lock=True)
     reaction = db.scalar(
         select(Reaction).where(Reaction.post_id == post_id, Reaction.account_id == account_id).with_for_update()
     )

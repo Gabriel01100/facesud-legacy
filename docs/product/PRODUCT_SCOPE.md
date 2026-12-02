@@ -25,6 +25,8 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 - Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a miembros aprobados de la misma unidad.
 - Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo miembros activos aprobados de la misma unidad pueden verlas. La fotografía de perfil se almacena como WebP privado y solo el titular puede consultarla; no se expone en el feed ni a otros usuarios hasta definir el acceso a perfiles ajenos conforme a D-023.
 
+- Los miembros pueden reportar publicaciones y comentarios visibles de su unidad. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
+
 ## Fuera del MVP
 Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles funcionales del chat y de los aportes deben especificarse antes de sus respectivas implementaciones.
 
@@ -43,4 +45,4 @@ La verificación de unidad será provisional/administrativa, no institucional. N
 Las operaciones se autorizan en servidor; los perfiles respetan D-023 y no son visibles para usuarios sin vinculación comunitaria aprobada; las respuestas API solo exponen campos permitidos; usuarios pueden gestionar contenido propio, amistades, reportes y bloqueos; acciones de moderación quedan auditadas; funcionalidades críticas tienen pruebas automatizadas.
 
 ## Diferencia entre MVP y primera versión ejecutable
-El MVP describe el alcance de producto previsto. La primera versión ejecutable de Etapa 1 es únicamente una base técnica con frontend, API, PostgreSQL y Redis; no implementa ninguna de las funcionalidades de negocio enumeradas en este documento.
+El MVP describe el alcance previsto. La aplicación actual incluye los flujos de identidad, comunidad, feed y revisión de reportes descritos en el README.

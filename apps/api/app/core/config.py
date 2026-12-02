@@ -1,4 +1,5 @@
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
     email_from: str | None = None
     smtp_timeout_seconds: int = 10
     community_reviewer_emails: str = ""
+    moderation_unit_accounts: dict[UUID, set[UUID]] | None = None
     media_storage_backend: str = "local"
     media_storage_path: str = "/tmp/facesud-media"
     media_max_upload_bytes: int = 5_242_880

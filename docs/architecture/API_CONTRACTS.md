@@ -210,3 +210,15 @@ REDIS_URL debe contener contraseña; REDIS_PASSWORD protege el servicio Redis en
 
 La elegibilidad comunitaria por cédula de miembro es independiente de la autenticación. Google o contraseña no acreditan membresía. No se solicita ni almacena el número de cédula en esta etapa.
 
+
+## Moderación
+
+Las respuestas usan `Cache-Control: no-store` y `Vary: Cookie`. Todas las rutas requieren sesión activa y los POST también validan origen y CSRF.
+
+- `GET /api/v1/moderation/access` devuelve `can_review`. Para moderar se requiere una vinculación aprobada a una unidad activa y una asignación explícita a esa unidad.
+- `POST /api/v1/moderation/reports` recibe `target_kind` (`post` o `comment`), `target_id`, `reason` (`spam`, `harassment`, `inappropriate`, `other`) y `note` opcional de hasta 500 caracteres. Devuelve 204 y conserva un reporte por cuenta y contenido. Devuelve 404 si el contenido no es visible para esa cuenta.
+- `GET /api/v1/moderation/queue` devuelve hasta 50 reportes pendientes de la unidad, del más antiguo al más reciente. Incluye el texto actual y las rutas privadas de imágenes de la publicación reportada. Si el autor eliminó el contenido, `body` es nulo. La respuesta omite la identidad de quien reportó.
+- `GET /api/v1/moderation/queue/{report_id}/media/{media_id}` sirve una imagen WebP cuando pertenece a la publicación de ese reporte pendiente y el moderador está autorizado en la unidad.
+- `POST /api/v1/moderation/queue/{report_id}/resolve` recibe `decision` (`dismiss` o `hide`) y `note` obligatoria de 1 a 500 caracteres. Devuelve 204 al resolver o al repetir la misma resolución con la misma cuenta y nota. Devuelve 409 si hay una resolución incompatible o si se intenta ocultar contenido eliminado. La resolución registra moderador, fecha, acción y motivo.
+
+Las rutas de revisión devuelven 403 sin permiso de moderación y 404 cuando el reporte o la imagen quedan fuera de la unidad autorizada. Ocultar una publicación revoca el acceso social a su contenido, comentarios, reacciones e imágenes. Ocultar un comentario lo retira del listado y del conteo.

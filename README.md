@@ -72,6 +72,7 @@ Incluye:
 - Solicitud de vinculación comunitaria y revisión administrativa provisional.
 - Publicaciones de texto de hasta 2.000 caracteres en feed cronológico por unidad.
 - Comentarios, reacciones y hasta cuatro imágenes por publicación.
+- Reportes de publicaciones y comentarios, cola de revisión por unidad y resoluciones auditadas.
 - Imágenes normalizadas a WebP, almacenadas en volumen privado local o bucket S3-compatible privado en producción.
 
 Las publicaciones, comentarios, reacciones e imágenes solo son accesibles para cuentas activas con vinculación aprobada en la misma unidad. La aprobación comunitaria es provisional y no equivale a verificación institucional.
