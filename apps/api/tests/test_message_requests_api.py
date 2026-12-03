@@ -42,7 +42,11 @@ def test_message_request_is_private_and_requires_recipient_consent(dated_communi
     url = f'{REQUESTS}/{request["id"]}'
     assert reader.put(f"{url}/accept", headers=reader_headers).status_code == 404
     assert neighbor.put(f"{url}/accept", headers=neighbor_headers).status_code == 404
+    assert author.get(REQUESTS, params={"section": "conversations"}).json()["items"] == []
+    assert author.get(REQUESTS, params={"section": "requests"}).json()["items"][0]["id"] == request["id"]
     assert author.put(f"{url}/accept", headers=author_headers).status_code == 204
+    assert author.get(REQUESTS, params={"section": "requests"}).json()["items"] == []
+    assert author.get(REQUESTS, params={"section": "conversations"}).json()["items"][0]["id"] == request["id"]
     assert reader.get(REQUESTS).json()["items"][0]["state"] == "accepted"
     assert neighbor.delete(url, headers=neighbor_headers).status_code == 204
     assert reader.get(REQUESTS).json()["items"][0]["state"] == "accepted"

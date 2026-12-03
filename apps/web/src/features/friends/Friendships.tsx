@@ -67,7 +67,11 @@ export default function Friendships({ onClose }: { onClose: () => void }) {
       <ul className="notification-list">
         {items.map((item) => (
           <li key={item.id} className="feed-post">
-            <strong>{item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}</strong>
+            {item.state === "accepted" ? (
+              <a className="community-profile-trigger" href={`#perfil/friend/${item.id}`}>
+                {item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}
+              </a>
+            ) : <strong>{item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}</strong>}
             {item.display_name && item.username && <span> · @{item.username}</span>}
             <p>{stateLabel[item.state]}</p>
             {item.state === "incoming" && (

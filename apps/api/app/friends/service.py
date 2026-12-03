@@ -48,12 +48,24 @@ def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: i
     query = (
         _visible_connections(account_id)
         .add_columns(UserProfile.display_name, UserProfile.username)
-        .outerjoin(UserProfile, (UserProfile.account_id == Account.id) & share_community(account_id, Account.id))
+        .outerjoin(
+            UserProfile,
+            (UserProfile.account_id == Account.id)
+            & or_(Friendship.accepted_at.is_not(None), share_community(account_id, Account.id)),
+        )
         .order_by(Friendship.id)
     )
     if after is not None:
         query = query.where(Friendship.id > after)
     return list(db.execute(query.limit(limit)))
+
+
+def accepted_friend_account(db: Session, *, viewer_id: UUID, friendship_id: UUID) -> UUID | None:
+    return db.scalar(
+        _visible_connections(viewer_id)
+        .with_only_columns(Account.id)
+        .where(Friendship.id == friendship_id, Friendship.accepted_at.is_not(None))
+    )
 
 
 def accept_request(db: Session, *, account_id: UUID, friendship_id: UUID) -> bool:

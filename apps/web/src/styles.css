@@ -1119,3 +1119,25 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   color: var(--fs-color-text-secondary);
   font-size: 0.75rem;
 }
+
+.full-community-profile {
+  max-width: 740px;
+}
+
+.full-community-profile h2 {
+  margin: 0;
+}
+
+.full-community-profile dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-mission {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+}

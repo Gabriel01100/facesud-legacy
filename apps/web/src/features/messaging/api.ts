@@ -9,9 +9,12 @@ export type MessageRequest = {
   state: "incoming" | "outgoing" | "accepted";
 };
 
-export async function listMessageRequests(after?: string) {
-  const query = after ? `?${new URLSearchParams({ after })}` : "";
-  const response = await authenticatedFetch(apiUrl(path + query));
+export type MessageSection = "conversations" | "requests";
+
+export async function listMessageRequests(section: MessageSection, after?: string) {
+  const query = new URLSearchParams({ section });
+  if (after) query.set("after", after);
+  const response = await authenticatedFetch(apiUrl(`${path}?${query}`));
   if (!response.ok) throw new Error("No se pudieron cargar las solicitudes.");
   return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null; needs_birth_date: boolean }>;
 }

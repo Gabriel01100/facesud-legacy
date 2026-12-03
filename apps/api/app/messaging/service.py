@@ -66,13 +66,15 @@ def request_contact(db: Session, *, sender_id: UUID, kind: TargetKind, content_i
     ).on_conflict_do_nothing(index_elements=["account_low", "account_high"]))
 
 
-def list_requests(db: Session, *, account_id: UUID, after: UUID | None, limit: int):
+def list_requests(db: Session, *, account_id: UUID, after: UUID | None, limit: int, accepted: bool | None = None):
     query = (
         _visible_requests(account_id)
         .add_columns(UserProfile.display_name, UserProfile.username)
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .order_by(MessageRequest.id)
     )
+    if accepted is not None:
+        query = query.where(MessageRequest.accepted_at.is_not(None) if accepted else MessageRequest.accepted_at.is_(None))
     if after is not None:
         query = query.where(MessageRequest.id > after)
     return list(db.execute(query.limit(limit)))

@@ -88,7 +88,7 @@ Campos de respuesta permitidos:
 Respuesta privada: Cache-Control: no-store y Vary: Cookie.
 
 ### PATCH /api/v1/profile/me
-Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Solo admite display_name, username y bio; los campos desconocidos se rechazan.
+Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Admite `display_name`, `username`, `bio`, `calling`, `member_label` y `mission`. Los campos desconocidos devuelven 422. La etiqueta predeterminada es `member`; también admite `young_man`, `jas` y `mas`. `mission` admite `null` para quitarla o un objeto con `place`, `start` y `end` obligatorios, con fechas ISO en orden.
 
 Validaciones:
 - display_name: 2 a 60 caracteres después de normalizar espacios; null permite dejarlo sin configurar.
@@ -112,7 +112,11 @@ Requiere sesión válida, Origin permitido y CSRF. Elimina la metadata y program
 
 ### GET /api/v1/profile/from-content/{kind}/{content_id}
 
-Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve `display_name`, `username`, `bio` y `avatar_url`, que pueden ser nulos. La ruta de foto agrega `/avatar` y vuelve a comprobar la visibilidad antes de entregar la imagen privada. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
+Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve nombre, usuario, biografía, enlace privado a la foto, llamamiento, etiqueta y misión. La ruta de foto agrega `/avatar` y vuelve a comprobar la visibilidad antes de entregar la imagen privada. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
+
+### GET /api/v1/profile/from-friend/{friendship_id}
+
+Devuelve los mismos campos que la vista desde contenido. El identificador corresponde a una amistad aceptada del lector. El servidor vuelve a comprobar esa amistad, la cuenta activa y los bloqueos en cada consulta y en la ruta de foto `/avatar`. Las respuestas de perfil omiten el correo y la fecha de nacimiento.
 
 ## Community
 
@@ -264,7 +268,7 @@ La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y v
 
 El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras validan origen y CSRF. Las respuestas son privadas y varían por cookie.
 
-- `GET` devuelve solicitudes recibidas, enviadas y aceptadas de la sesión. Usa `after`, `limit` y `next_after` para paginar.
+- `GET` usa `section=conversations` para solicitudes aceptadas y `section=requests` para pendientes. Sin filtro devuelve ambos tipos. Admite `after` y `limit`, y devuelve `next_after`.
 - `POST` recibe `kind` y `content_id` de contenido visible. Solo registra una solicitud por pareja de cuentas. La amistad no es un requisito.
 - `PUT /{id}/accept` acepta la solicitud. Solo puede hacerlo el destinatario mientras ambas cuentas sigan compartiendo una comunidad y puedan interactuar.
 - `DELETE /{id}` permite a un participante rechazar, cancelar o retirar el permiso anterior.

@@ -6,13 +6,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.api.schemas.profile import CommunityProfileResponse, ProfileResponse, ProfileUpdateRequest
+from app.api.schemas.profile import CommunityProfileResponse, MissionDetails, ProfileResponse, ProfileUpdateRequest
 from app.core.config import settings
 from app.core.database import get_db
+from app.friends.service import accepted_friend_account
 from app.media.images import InvalidImageError
 from app.media.storage import MediaStorageError, get_media_storage
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import UserSession
+from app.models.profile import UserProfile
 from app.profiles.avatar_service import (
     AvatarRuleError,
     delete_profile_avatar,
@@ -25,6 +27,21 @@ from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
+
+
+def _display_profile(profile, avatar_url: str | None) -> CommunityProfileResponse:
+    mission = None
+    if profile and profile.mission_place and profile.mission_start and profile.mission_end:
+        mission = MissionDetails(place=profile.mission_place, start=profile.mission_start, end=profile.mission_end)
+    return CommunityProfileResponse(
+        display_name=profile.display_name if profile else None,
+        username=profile.username if profile else None,
+        bio=profile.bio if profile else None,
+        avatar_url=avatar_url,
+        calling=profile.calling if profile else None,
+        member_label=profile.member_label if profile else "member",
+        mission=mission,
+    )
 
 
 def _response(profile, account, db: Session) -> ProfileResponse:
@@ -41,11 +58,8 @@ def _response(profile, account, db: Session) -> ProfileResponse:
     )
     avatar = get_profile_avatar(db, account.id)
     return ProfileResponse(
-        display_name=profile.display_name if profile is not None else None,
-        username=profile.username if profile is not None else None,
-        bio=profile.bio if profile is not None else None,
+        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None).model_dump(),
         account_created_at=account.created_at,
-        avatar_url="/api/v1/profile/me/avatar" if avatar is not None else None,
         community_unit=(
             {"name": approved_unit.name, "kind": approved_unit.unit_type.value}
             if approved_unit is not None else None
@@ -173,12 +187,7 @@ def get_profile_from_content(
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile not found.") from None
     profile_path = f"/api/v1/profile/from-content/{kind}/{content_id}"
-    return CommunityProfileResponse(
-        display_name=profile.display_name if profile else None,
-        username=profile.username if profile else None,
-        bio=profile.bio if profile else None,
-        avatar_url=f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None,
-    )
+    return _display_profile(profile, f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None)
 
 
 @router.get("/from-content/{kind}/{content_id}/avatar")
@@ -193,3 +202,28 @@ def get_community_avatar(
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
     return _avatar_response(db, storage, author_id)
+
+def _require_friend(db: Session, viewer_id: UUID, friendship_id: UUID) -> UUID:
+    author_id = accepted_friend_account(db, viewer_id=viewer_id, friendship_id=friendship_id)
+    if author_id is None:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    return author_id
+
+
+@router.get("/from-friend/{friendship_id}", response_model=CommunityProfileResponse)
+def get_friend_profile(
+    friendship_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+) -> CommunityProfileResponse:
+    author_id = _require_friend(db, session.account_id, friendship_id)
+    profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
+    avatar = get_profile_avatar(db, author_id)
+    avatar_url = f"/api/v1/profile/from-friend/{friendship_id}/avatar" if avatar else None
+    return _display_profile(profile, avatar_url)
+
+
+@router.get("/from-friend/{friendship_id}/avatar")
+def get_friend_avatar(
+    friendship_id: UUID, session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db), storage=Depends(get_media_storage),
+) -> Response:
+    return _avatar_response(db, storage, _require_friend(db, session.account_id, friendship_id))

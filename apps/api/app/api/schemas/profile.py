@@ -1,6 +1,25 @@
 import re
-from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from datetime import date, datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+
+MemberLabel = Literal["member", "young_man", "jas", "mas"]
+
+
+class MissionDetails(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    place: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    start: date
+    end: date
+
+    @model_validator(mode="after")
+    def validate_order(self):
+        if self.end < self.start:
+            raise ValueError("Mission end date must be on or after its start date.")
+        return self
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -10,7 +29,11 @@ class ProfileUpdateRequest(BaseModel):
     username: str | None = Field(default=None, min_length=3, max_length=24)
     bio: str | None = Field(default=None, max_length=280)
 
-    @field_validator("display_name", "bio")
+    calling: str | None = Field(default=None, max_length=100)
+    member_label: MemberLabel = "member"
+    mission: MissionDetails | None = None
+
+    @field_validator("display_name", "bio", "calling")
     @classmethod
     def normalize_optional_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -35,20 +58,16 @@ class ProfileUpdateRequest(BaseModel):
         return self
 
 
-class ProfileResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    display_name: str | None
-    username: str | None
-    bio: str | None
-    account_created_at: datetime
-    avatar_url: str | None = None
-    community_unit: dict[str, str] | None = None
-
-
-
 class CommunityProfileResponse(BaseModel):
     display_name: str | None
     username: str | None
     bio: str | None
     avatar_url: str | None
+    calling: str | None = None
+    member_label: MemberLabel = "member"
+    mission: MissionDetails | None = None
+
+
+class ProfileResponse(CommunityProfileResponse):
+    account_created_at: datetime
+    community_unit: dict[str, str] | None = None
