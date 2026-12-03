@@ -8,7 +8,8 @@ import {
   updateMyProfile,
   uploadMyAvatar,
 } from "./api";
-import type { Profile } from "./types";
+import { memberLabels } from "./types";
+import type { MemberLabel, Profile } from "./types";
 import { notifyProfileUpdated } from "./events";
 import { toProfileUpdate } from "./form";
 import { getAvatarFileSizeError } from "./avatar-validation";
@@ -54,11 +55,23 @@ export default function ProfileEditor() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
     setSaving(true);
     setError("");
     setNotice("");
     try {
-      const updated = await updateMyProfile(toProfileUpdate({ displayName, username, bio }));
+      const place = String(data.get("mission_place") ?? "").trim();
+      const start = String(data.get("mission_start") ?? "");
+      const end = String(data.get("mission_end") ?? "");
+      if ((place || start || end) && (!place || !start || !end || end < start)) {
+        throw new Error("Completá el lugar y las dos fechas de misión. La fecha final debe ser igual o posterior a la inicial.");
+      }
+      const updated = await updateMyProfile({
+        ...toProfileUpdate({ displayName, username, bio }),
+        calling: String(data.get("calling") ?? "").trim() || null,
+        member_label: data.get("member_label") as MemberLabel,
+        mission: place ? { place, start, end } : null,
+      });
       setProfile(updated);
       setDisplayName(updated.display_name ?? "");
       setUsername(updated.username ?? "");
@@ -129,7 +142,7 @@ export default function ProfileEditor() {
           <div className="eyebrow">TU PERFIL</div>
           <h2 id="profile-editor-title">Información personal</h2>
         </div>
-        <span className="status-pill">Privado</span>
+        <span className="status-pill">Acceso limitado</span>
       </div>
 
       {loading ? (
@@ -161,7 +174,7 @@ export default function ProfileEditor() {
               aria-describedby="profile-avatar-hint"
             />
             <p id="profile-avatar-hint" className="profile-field-hint">
-              JPEG, PNG o WebP. Máximo 5 MiB. La imagen se procesa en el servidor y solo vos podés verla en esta etapa.
+              JPEG, PNG o WebP. Máximo 5 MiB. La imagen se procesa en el servidor y se comparte dentro de los perfiles autorizados.
             </p>
             {profile?.avatar_url && (
               <button className="profile-avatar-remove" type="button" onClick={() => void removeAvatar()} disabled={avatarBusy}>
@@ -211,6 +224,25 @@ export default function ProfileEditor() {
               placeholder="Contá brevemente algo sobre vos"
             />
             <div className="profile-bio-count">{bio.length}/280</div>
+
+            <p className="profile-field-hint">Estos datos se muestran a tus amistades y a quienes puedan abrir tu perfil desde contenido visible.</p>
+            <label htmlFor="profile-calling">Llamamiento</label>
+            <input id="profile-calling" name="calling" defaultValue={profile?.calling ?? ""} maxLength={100} />
+
+            <label htmlFor="profile-member-label">Etiqueta</label>
+            <select id="profile-member-label" name="member_label" defaultValue={profile?.member_label ?? "member"}>
+              {Object.entries(memberLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+
+            <fieldset className="profile-mission">
+              <legend>Misión</legend>
+              <label htmlFor="profile-mission-place">Lugar</label>
+              <input id="profile-mission-place" name="mission_place" defaultValue={profile?.mission?.place ?? ""} maxLength={120} />
+              <label htmlFor="profile-mission-start">Desde</label>
+              <input id="profile-mission-start" name="mission_start" type="date" defaultValue={profile?.mission?.start ?? ""} />
+              <label htmlFor="profile-mission-end">Hasta</label>
+              <input id="profile-mission-end" name="mission_end" type="date" defaultValue={profile?.mission?.end ?? ""} />
+            </fieldset>
 
             <div className="profile-readonly-grid">
               <div>

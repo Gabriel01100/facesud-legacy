@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import select
@@ -20,7 +21,7 @@ def update_profile_for_owner(
     db: Session,
     account_id: UUID,
     *,
-    changes: dict[str, str | None],
+    changes: dict[str, str | dict[str, str | date] | None],
 ) -> tuple[UserProfile, Account]:
     # Serialize first-time profile creation and username changes for this account.
     account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
@@ -33,7 +34,13 @@ def update_profile_for_owner(
         db.add(profile)
 
     for field, value in changes.items():
-        setattr(profile, field, value)
+        if field == "mission":
+            mission = value if isinstance(value, dict) else {}
+            profile.mission_place = mission.get("place")
+            profile.mission_start = mission.get("start")
+            profile.mission_end = mission.get("end")
+        else:
+            setattr(profile, field, value)
 
     db.flush()
     return profile, account

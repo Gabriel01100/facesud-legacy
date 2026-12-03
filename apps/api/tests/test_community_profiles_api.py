@@ -43,7 +43,7 @@ def test_profile_card_returns_approved_fields_and_protects_avatar(community):
     assert response.status_code == 200
     assert response.json() == {
         "display_name": "Autora", "username": "autora", "bio": "Biografía privada",
-        "avatar_url": f"{url}/avatar",
+        "avatar_url": f"{url}/avatar", "calling": None, "member_label": "member", "mission": None,
     }
     avatar = reader.get(f"{url}/avatar")
     assert avatar.status_code == 200
@@ -107,3 +107,43 @@ def test_profile_honors_bilateral_block_and_content_deletion(community):
     assert reader.get(profile_url("post", author_post)).status_code == 200
     assert author.delete(f"{SOCIAL}/posts/{author_post}", headers=author_headers).status_code == 204
     assert reader.get(profile_url("post", author_post)).status_code == 404
+
+
+def test_profile_details_are_editable_and_friend_view_requires_an_active_friendship(community):
+    (reader, author, neighbor), (reader_headers, author_headers, _), _, _ = community
+    mission = {"place": "Córdoba", "start": "2017-02-01", "end": "2019-01-31"}
+    update = {"calling": "  Instructor   de jóvenes ", "member_label": "jas", "mission": mission}
+    saved = author.patch("/api/v1/profile/me", json=update, headers=author_headers)
+    assert saved.status_code == 200
+    assert saved.json()["calling"] == "Instructor de jóvenes"
+    assert saved.json()["member_label"] == "jas"
+    assert saved.json()["mission"] == mission
+    assert author.patch("/api/v1/profile/me", json={"mission": {"place": "Incompleta"}}, headers=author_headers).status_code == 422
+    assert author.patch(
+        "/api/v1/profile/me", json={"mission": {**mission, "end": "2016-12-31"}}, headers=author_headers
+    ).status_code == 422
+    assert author.patch("/api/v1/profile/me", json={"member_label": "otro"}, headers=author_headers).status_code == 422
+
+    post_id = make_post(author, author_headers, "Perfil con datos")
+    visible = reader.get(profile_url("post", post_id)).json()
+    assert visible["mission"] == mission
+    assert set(visible) == {"display_name", "username", "bio", "avatar_url", "calling", "member_label", "mission"}
+
+    path = "/api/v1/friends"
+    assert reader.post(path, json={"kind": "post", "content_id": post_id}, headers=reader_headers).status_code == 204
+    friendship, = author.get(path).json()["items"]
+    id_ = friendship["id"]
+    friend_profile = f"/api/v1/profile/from-friend/{id_}"
+    assert reader.get(friend_profile).status_code == 404
+    assert author.put(f"{path}/{id_}/accept", headers=author_headers).status_code == 204
+    assert reader.get(friend_profile).json() == visible
+    assert reader.get(friend_profile).headers["Cache-Control"] == "no-store"
+    assert neighbor.get(friend_profile).status_code == 404
+    assert create_block(reader, reader_headers, post_id).status_code == 204
+    assert reader.get(friend_profile).status_code == 404
+    assert reader.get(f"{friend_profile}/avatar").status_code == 404
+
+    cleared = author.patch("/api/v1/profile/me", json={"mission": None}, headers=author_headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["mission"] is None
+    assert cleared.json()["calling"] == "Instructor de jóvenes"

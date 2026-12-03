@@ -2,12 +2,13 @@ import BirthDateForm from "./BirthDateForm";
 import Conversation from "./Conversation";
 import { useEffect, useState } from "react";
 import { decideMessageRequest, listMessageRequests } from "./api";
-import type { MessageRequest } from "./api";
+import type { MessageRequest, MessageSection } from "./api";
 
 const status = { incoming: "Recibida", outgoing: "Enviada", accepted: "Aceptada" };
 const removeLabel = { incoming: "Rechazar", outgoing: "Cancelar", accepted: "Retirar permiso" };
 
 export default function MessageRequests() {
+  const [section, setSection] = useState<MessageSection>("conversations");
   const [needsBirthDate, setNeedsBirthDate] = useState(false);
   const [conversation, setConversation] = useState<MessageRequest>();
   const [items, setItems] = useState<MessageRequest[]>([]);
@@ -19,22 +20,22 @@ export default function MessageRequests() {
 
   useEffect(() => {
     let active = true;
-    void listMessageRequests().then((page) => {
+    void listMessageRequests(section).then((page) => {
       if (!active) return;
       setNeedsBirthDate(page.needs_birth_date);
       setItems(page.items);
       setNext(page.next_after);
-    }).catch(() => { if (active) setError("No se pudieron cargar las solicitudes."); })
+    }).catch(() => { if (active) setError("No se pudo cargar esta sección de Mensajes."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [version]);
+  }, [section, version]);
 
   async function loadMore() {
     if (!next) return;
     setBusy(true);
     setError("");
     try {
-      const page = await listMessageRequests(next);
+      const page = await listMessageRequests(section, next);
       setNeedsBirthDate(page.needs_birth_date);
       setItems((current) => [...current, ...page.items]);
       setNext(page.next_after);
@@ -50,14 +51,21 @@ export default function MessageRequests() {
     setError("");
     try {
       await decideMessageRequest(id, accept);
-      setItems((current) => accept
-        ? current.map((item) => item.id === id ? { ...item, state: "accepted" } : item)
-        : current.filter((item) => item.id !== id));
+      if (accept) changeSection("conversations");
+      else setItems((current) => current.filter((item) => item.id !== id));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo actualizar la solicitud.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function changeSection(nextSection: MessageSection) {
+    setError("");
+    setItems([]);
+    setNext(null);
+    setLoading(true);
+    setSection(nextSection);
   }
 
   if (needsBirthDate) {
@@ -74,10 +82,15 @@ export default function MessageRequests() {
 
   return (
     <section className="feed-section" aria-labelledby="message-requests-title">
+      <nav className="community-sections" aria-label="Secciones de Mensajes">
+        <button type="button" className="feed-action" aria-pressed={section === "conversations"} disabled={busy}
+          onClick={() => { if (section !== "conversations") changeSection("conversations"); }}>Conversaciones</button>
+        <button type="button" className="feed-action" aria-pressed={section === "requests"} disabled={busy}
+          onClick={() => { if (section !== "requests") changeSection("requests"); }}>Solicitudes</button>
+      </nav>
       <header className="feed-heading">
         <div>
-          <h2 id="message-requests-title">Solicitudes de mensajes</h2>
-          <p>Abrí una conversación después de aceptar su solicitud.</p>
+          <h2 id="message-requests-title">{section === "conversations" ? "Conversaciones" : "Solicitudes de mensajes"}</h2>
         </div>
         <button type="button" className="feed-action" disabled={loading || busy} onClick={() => {
           setError("");
@@ -86,14 +99,14 @@ export default function MessageRequests() {
         }}>Actualizar</button>
       </header>
       {error && <p className="feedback error" role="alert">{error}</p>}
-      {loading && <p role="status">Cargando solicitudes…</p>}
-      {!loading && !error && items.length === 0 && <p>No tenés solicitudes de mensajes.</p>}
+      {loading && <p role="status">Cargando mensajes…</p>}
+      {!loading && !error && items.length === 0 && <p>{section === "conversations" ? "No tenés conversaciones." : "No tenés solicitudes pendientes."}</p>}
       <ul className="notification-list">
         {items.map((item) => (
           <li className="feed-post" key={item.id}>
             <strong>{item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}</strong>
             {item.display_name && item.username && <span> · @{item.username}</span>}
-            <p>{status[item.state]}</p>
+            {section === "requests" && <p>{status[item.state]}</p>}
             {item.state === "incoming" && (
               <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item.id, true)}>Aceptar</button>
             )}

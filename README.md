@@ -6,7 +6,7 @@ FaceSud es una plataforma social independiente orientada a la comunidad SUD. No 
 
 ## Estado del proyecto
 
-`main` contiene una aplicación funcional con autenticación por correo/contraseña, verificación de correo, perfiles propios, vinculación comunitaria provisional y un feed social privado por unidad. Las publicaciones admiten texto, comentarios, reacciones e imágenes WebP protegidas. El registro local y la verificación de correo funcionan mediante Mailpit, que captura los mensajes sin enviarlos a destinatarios reales. Desde un contenido visible se puede consultar una ficha comunitaria con el nombre visible, el usuario, la biografía y la foto de su autor.
+`main` contiene una aplicación funcional con autenticación por correo/contraseña, verificación de correo, perfiles propios, vinculación comunitaria provisional y un feed social privado por unidad. Las publicaciones admiten texto, comentarios, reacciones e imágenes WebP protegidas. El registro local y la verificación de correo funcionan mediante Mailpit, que captura los mensajes sin enviarlos a destinatarios reales. Desde contenido visible o una amistad aceptada se puede abrir el perfil del usuario, que incluye su foto, biografía, llamamiento, etiqueta y misión cuando los haya completado.
 
 La fotografía de perfil ya puede cargarse, reemplazarse y eliminarse; la ficha comunitaria vuelve a autorizar cada consulta de la foto. La vinculación comunitaria disponible es administrativa/provisional y no verifica membresía institucional. La base visual FaceSud v1.0 orienta las pantallas.
 
@@ -80,7 +80,7 @@ Incluye:
 
 Las publicaciones y sus interacciones respetan su audiencia. Las publicaciones comunitarias requieren acceso a su unidad. Las personales se comparten con amistades aceptadas. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
-Mensajes incluye una bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. Las conversaciones requieren consentimiento, acceso comunitario vigente y edades compatibles según la fecha de nacimiento privada. Los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
+Mensajes separa las conversaciones de la bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. Las conversaciones requieren consentimiento, acceso comunitario vigente y edades compatibles según la fecha de nacimiento privada. Los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 
 ## Documentación
 

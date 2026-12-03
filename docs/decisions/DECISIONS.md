@@ -205,3 +205,7 @@ La fecha de nacimiento declarada es privada. El registro admite cuentas desde lo
 - Entre personas de 18 años o más se permite conversar sin límite de diferencia de edad.
 
 El servidor aplica estas reglas a la solicitud y a la conversación además del consentimiento, el acceso vigente a una comunidad compartida y los bloqueos. Comunidad mantiene sus permisos de unidad para publicaciones y comentarios, sin filtrar por edad.
+
+### Perfiles de amistades y de autores visibles
+
+La vista de perfil se abre desde una amistad aceptada o desde contenido visible. Incluye los campos editables del perfil, el llamamiento, la etiqueta y la misión declarados. La etiqueta predeterminada es Miembro. La API comprueba la amistad o la visibilidad del contenido también para la fotografía. El correo y la fecha de nacimiento quedan fuera de esta vista.

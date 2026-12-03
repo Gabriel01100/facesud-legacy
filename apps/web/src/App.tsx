@@ -1,3 +1,5 @@
+import ProfileView from "./features/profile/ProfileView";
+import type { ProfileTarget } from "./features/profile/types";
 import { birthDateLimit } from "./features/accountAge";
 import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
@@ -26,6 +28,10 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  const details = /^perfil\/(post|comment|friend)\/([0-9a-f-]{36})$/i.exec(id);
+  if (details) {
+    return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
+  }
   return workspaceViews.find((view) => view.id === id) ?? workspaceViews[0];
 }
 
@@ -293,6 +299,7 @@ export default function App() {
             </header>
 
             {error && <div className="feedback error" role="alert">{error}</div>}
+            {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && <CommunityFeed />}
             {view.id === "comunidad" && <CommunityWorkspace />}
             {view.id === "mensajes" && <MessageRequests />}

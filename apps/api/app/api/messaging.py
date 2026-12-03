@@ -39,10 +39,14 @@ class RequestPage(BaseModel):
 
 @router.get("", response_model=RequestPage)
 def get_requests(
-    after: UUID | None = None, limit: int = Query(default=25, ge=1, le=50),
+    after: UUID | None = None, section: Literal["conversations", "requests"] | None = None,
+    limit: int = Query(default=25, ge=1, le=50),
     session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
 ) -> RequestPage:
-    rows = list_requests(db, account_id=session.account_id, after=after, limit=limit + 1)
+    rows = list_requests(
+        db, account_id=session.account_id, after=after, limit=limit + 1,
+        accepted=(section == "conversations") if section else None,
+    )
     items = [
         RequestItem(
             id=record.id, display_name=name, username=username,

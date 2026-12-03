@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, Uuid, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -12,6 +12,13 @@ class UserProfile(Base):
     __table_args__ = (
         UniqueConstraint("account_id", name="uq_profiles_user_profiles_account_id"),
         UniqueConstraint("username", name="uq_profiles_user_profiles_username"),
+        CheckConstraint("member_label IN ('member', 'young_man', 'jas', 'mas')", name="ck_profiles_member_label"),
+        CheckConstraint(
+            "(mission_place IS NULL AND mission_start IS NULL AND mission_end IS NULL) OR "
+            "(mission_place IS NOT NULL AND mission_start IS NOT NULL AND mission_end IS NOT NULL "
+            "AND mission_start <= mission_end)",
+            name="ck_profiles_mission_dates",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -21,6 +28,11 @@ class UserProfile(Base):
     display_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
     username: Mapped[str | None] = mapped_column(String(24), nullable=True)
     bio: Mapped[str | None] = mapped_column(String(280), nullable=True)
+    calling: Mapped[str | None] = mapped_column(String(100))
+    member_label: Mapped[str] = mapped_column(String(16), server_default="member")
+    mission_place: Mapped[str | None] = mapped_column(String(120))
+    mission_start: Mapped[date | None] = mapped_column(Date)
+    mission_end: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
