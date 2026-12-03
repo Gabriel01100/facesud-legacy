@@ -58,3 +58,9 @@ La API también recibe comprobaciones de salud. El módulo Media usa almacenamie
 - `apps/web/src`: interfaz y estilos.
 
 Las convenciones del cliente se detallan en [FRONTEND_GUIDELINES.md](FRONTEND_GUIDELINES.md).
+
+## Moderación de contenido
+
+Trust & Safety administra los reportes y guarda sus resoluciones. Social valida que el contenido se pueda reportar y aplica el ocultamiento. Media verifica la visibilidad de las imágenes consultando a Social. La resolución y el ocultamiento se guardan juntos en una transacción PostgreSQL. La cola muestra el contenido actual, incluidas las imágenes de las publicaciones reportadas mediante rutas de revisión privadas. La identidad de quien reportó se mantiene en el registro interno.
+
+Trust & Safety también administra los bloqueos voluntarios entre cuentas. Social aplica un predicado bilateral de visibilidad antes de paginar o contar interacciones. Media aplica esa política mediante la comprobación compartida de visibilidad de publicaciones. El bloqueo se mantiene aunque cambie la vinculación comunitaria y su titular puede quitarlo desde su sesión.

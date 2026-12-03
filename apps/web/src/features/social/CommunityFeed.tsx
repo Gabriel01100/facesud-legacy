@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import BlockControl from "../blocks/BlockControl";
+import BlockedAccounts from "../blocks/BlockedAccounts";
+import { getModerationAccess } from "../moderation/api";
+import ModerationQueue from "../moderation/ModerationQueue";
+import ReportControl from "../moderation/ReportControl";
+import PrivateImage from "../../components/PrivateImage";
 import { apiUrl, authenticatedFetch } from "../../api/client";
 
 type Author = { display_name: string | null; username: string | null };
@@ -44,62 +50,41 @@ function authorLabel(author: Author) {
   return author.display_name || (author.username ? `@${author.username}` : "Miembro de la comunidad");
 }
 
-function PostImageView({ image }: { image: PostImage }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [shouldLoad, setShouldLoad] = useState(false);
-  const [src, setSrc] = useState("");
+export default function CommunityFeed() {
+  const [canReview, setCanReview] = useState(false);
+  const [view, setView] = useState<"feed" | "moderation" | "blocks">("feed");
+  const [feedVersion, setFeedVersion] = useState(0);
+  const [blockNotice, setBlockNotice] = useState("");
 
   useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setShouldLoad(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setShouldLoad(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
+    let active = true;
+    void getModerationAccess().then((allowed) => {
+      if (active) setCanReview(allowed);
+    }).catch(() => {
+      if (active) setCanReview(false);
+    });
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!shouldLoad) return;
-    let active = true;
-    let objectUrl = "";
-    void authenticatedFetch(apiUrl(image.url))
-      .then(async (response) => {
-        if (!response.ok) throw new Error("No se pudo cargar la imagen.");
-        const blob = await response.blob();
-        objectUrl = URL.createObjectURL(blob);
-        if (active) setSrc(objectUrl);
-        else URL.revokeObjectURL(objectUrl);
-      })
-      .catch(() => {
-        if (active) setSrc("");
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [image.url, shouldLoad]);
-
+  if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
+  if (view === "blocks") return <BlockedAccounts onClose={() => setView("feed")} />;
   return (
-    <div ref={containerRef} className="feed-image-frame">
-      {src
-        ? <img className="feed-post-image" src={src} alt="Imagen de la publicación" width={image.width} height={image.height} />
-        : <div className="feed-image-loading" role="status">{shouldLoad ? "Cargando imagen…" : "Imagen"}</div>}
-    </div>
+    <Feed
+      key={feedVersion}
+      blockNotice={blockNotice}
+      onReview={canReview ? () => setView("moderation") : undefined}
+      onManageBlocks={() => { setBlockNotice(""); setView("blocks"); }}
+      onBlocked={() => {
+        setBlockNotice("Cuenta bloqueada.");
+        setFeedVersion((version) => version + 1);
+      }}
+    />
   );
 }
 
-export default function CommunityFeed() {
+function Feed({
+  blockNotice, onReview, onManageBlocks, onBlocked,
+}: { blockNotice: string; onReview?: () => void; onManageBlocks: () => void; onBlocked: () => void }) {
   const [items, setItems] = useState<Post[]>([]);
   const [body, setBody] = useState("");
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
@@ -301,6 +286,10 @@ export default function CommunityFeed() {
           <h2 id="feed-title">Publicaciones</h2>
           <p>Contenido compartido por miembros aprobados de tu misma unidad.</p>
         </div>
+        <div>
+          <button className="feed-action" type="button" onClick={onManageBlocks}>Cuentas bloqueadas</button>
+          {onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
+        </div>
       </header>
 
       {eligible && (
@@ -353,6 +342,7 @@ export default function CommunityFeed() {
       )}
 
       {error && <div className="feedback error" role="alert">{error}</div>}
+      {blockNotice && <p className="feedback success" role="status">{blockNotice}</p>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
 
       {loading ? (
@@ -384,7 +374,7 @@ export default function CommunityFeed() {
               <p className="feed-post-body">{post.body}</p>
               {post.images.length > 0 && (
                 <div className="feed-post-images">
-                  {post.images.map((image) => <PostImageView key={image.id} image={image} />)}
+                  {post.images.map((image) => <PrivateImage key={image.id} {...image} alt="Imagen de la publicación" />)}
                 </div>
               )}
               <div className="feed-interactions">
@@ -405,6 +395,8 @@ export default function CommunityFeed() {
                 >
                   Comentarios · {post.comment_count}
                 </button>
+                <ReportControl kind="post" id={post.id} />
+                {!post.is_mine && <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
               </div>
               {openComments[post.id] && (
                 <div className="feed-comments">
@@ -415,11 +407,15 @@ export default function CommunityFeed() {
                           <strong>{authorLabel(comment.author)}</strong>
                           <p>{comment.body}</p>
                         </div>
-                        {comment.is_mine && (
-                          <button type="button" className="feed-delete" onClick={() => void removeComment(post.id, comment.id)}>
-                            Eliminar
-                          </button>
-                        )}
+                        <div className="comment-actions">
+                          <ReportControl kind="comment" id={comment.id} />
+                          {!comment.is_mine && <BlockControl kind="comment" id={comment.id} onBlocked={onBlocked} />}
+                          {comment.is_mine && (
+                            <button type="button" className="feed-delete" onClick={() => void removeComment(post.id, comment.id)}>
+                              Eliminar
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                     {comments[post.id]?.length === 0 && <p className="feed-comment-empty">Todavía no hay comentarios.</p>}

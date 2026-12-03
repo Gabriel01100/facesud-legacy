@@ -900,3 +900,86 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   background: var(--fs-color-surface-subtle);
   object-fit: cover;
 }
+
+.moderation-form {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 28rem);
+  margin-block-start: 0.75rem;
+}
+
+.moderation-form label,
+.moderation-field {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--fs-color-navy);
+}
+
+.moderation-form select,
+.moderation-form textarea {
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: 0.5rem;
+  background: var(--fs-color-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.moderation-form .primary-button {
+  justify-self: start;
+}
+
+.feed-interactions .report-control:has(form) {
+  flex-basis: 100%;
+}
+
+.comment-actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.feed-interactions {
+  flex-wrap: wrap;
+}
+
+.feed-comment:has(.moderation-form) {
+  flex-wrap: wrap;
+}
+
+.feed-comment:has(.moderation-form) > .comment-actions {
+  flex-basis: 100%;
+}
+
+.block-confirmation {
+  flex-basis: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+}
+
+.feed-comment:has(.block-confirmation) {
+  flex-wrap: wrap;
+}
+
+.feed-comment:has(.block-confirmation) > .comment-actions {
+  flex-basis: 100%;
+}
+
+.blocked-accounts {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked-accounts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+}
