@@ -13,6 +13,7 @@ from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
 from app.safety.policy import accounts_can_interact
+from app.social.visibility import visible_comment_conditions
 
 
 class SocialRuleError(Exception):
@@ -159,10 +160,7 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
             .join(Post, Post.id == Comment.post_id)
             .where(
                 Comment.post_id.in_(post_ids),
-                Comment.hidden_at.is_(None),
-                accounts_can_interact(viewer_id, Comment.author_account_id),
-                Account.status == AccountStatus.ACTIVE,
-                UnitMembership.status == MembershipStatus.APPROVED,
+                *visible_comment_conditions(viewer_id),
                 UnitMembership.unit_id == Post.unit_id,
             )
             .group_by(Comment.post_id)
@@ -208,10 +206,7 @@ def list_post_comments(
         .outerjoin(UserProfile, UserProfile.account_id == Comment.author_account_id)
         .where(
             Comment.post_id == post_id,
-            Comment.hidden_at.is_(None),
-            accounts_can_interact(viewer_id, Comment.author_account_id),
-            Account.status == AccountStatus.ACTIVE,
-            UnitMembership.status == MembershipStatus.APPROVED,
+            *visible_comment_conditions(viewer_id),
             UnitMembership.unit_id == Post.unit_id,
         )
         .order_by(Comment.created_at.asc(), Comment.id.asc())
@@ -222,13 +217,13 @@ def list_post_comments(
 
 def create_comment(
     db: Session, *, post_id: uuid.UUID, author_id: uuid.UUID, body: str
-) -> tuple[Comment, UserProfile | None]:
-    require_visible_post(db, post_id=post_id, viewer_id=author_id, lock=True)
+) -> tuple[Comment, UserProfile | None, Post]:
+    post = require_visible_post(db, post_id=post_id, viewer_id=author_id, lock=True)
     comment = Comment(post_id=post_id, author_account_id=author_id, body=body)
     db.add(comment)
     db.flush()
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
-    return comment, profile
+    return comment, profile, post
 
 
 def delete_own_comment(db: Session, *, comment_id: uuid.UUID, author_id: uuid.UUID) -> bool:

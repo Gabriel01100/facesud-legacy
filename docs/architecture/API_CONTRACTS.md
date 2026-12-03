@@ -232,3 +232,13 @@ Las rutas bajo `/api/v1/safety/blocks` requieren sesión activa y responden con 
 - `DELETE /api/v1/safety/blocks/{block_id}` devuelve 204 y solo elimina bloqueos propios.
 
 Mientras exista un bloqueo, ambas cuentas dejan de ver las publicaciones y los comentarios de la otra. Los conteos de interacciones reflejan lo visible para cada cuenta, y los endpoints de imágenes, comentarios y reacciones aplican la misma regla. La cola de moderación conserva su autorización específica y puede tramitar reportes previos.
+
+## Notificaciones de comentarios
+
+La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Cookie`. El autor de una publicación recibe un aviso por cada comentario de otra cuenta. La respuesta contiene identificadores de aviso y publicación, fecha y estado de lectura.
+
+- `GET /api/v1/notifications` lista avisos del titular, del más reciente al más antiguo. Acepta `limit` de 1 a 50 y el par `before` (fecha con zona horaria) y `before_id`. Devuelve el siguiente par en `next_before` y `next_before_id` si hay más resultados.
+- `PUT /api/v1/notifications/{id}/read` valida origen y CSRF. Devuelve 204 al marcar el aviso como leído o repetir la operación. Devuelve 404 para avisos ajenos o cuyo contenido ya no es visible.
+- `GET /api/v1/social/posts/{post_id}` devuelve una publicación con el mismo formato y reglas de visibilidad que el feed. Devuelve 404 si queda fuera de alcance.
+
+La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y vinculaciones inactivas o revocadas. Abrir un aviso en la web lo marca como leído y lleva a la publicación.
