@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { sendFriendship } from "../friends/api";
 import { getCommunityProfile } from "./api";
 import type { CommunityProfile } from "./types";
 
@@ -8,6 +9,7 @@ export default function CommunityProfileLink({
   kind, contentId, label, canOpen,
 }: { kind: "post" | "comment"; contentId: string; label: string; canOpen: boolean }) {
   const id = useId();
+  const [requestState, setRequestState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState<Card>({ status: "loading" });
 
@@ -23,6 +25,16 @@ export default function CommunityProfileLink({
       });
     return () => { active = false; };
   }, [canOpen, open, kind, contentId]);
+
+  async function sendRequest() {
+    setRequestState("sending");
+    try {
+      await sendFriendship(kind, contentId);
+      setRequestState("sent");
+    } catch {
+      setRequestState("error");
+    }
+  }
 
   if (!canOpen) return <strong>{label}</strong>;
 
@@ -49,6 +61,12 @@ export default function CommunityProfileLink({
             <>
               <strong>{card.profile.display_name || "Miembro de la comunidad"}</strong>
               {card.profile.username && <span>@{card.profile.username}</span>}
+              {requestState === "sent" ? <span role="status">Solicitud registrada. Consultá Amistades en Inicio.</span> : (
+                <button className="feed-action" type="button" disabled={requestState === "sending"} onClick={() => void sendRequest()}>
+                  {requestState === "sending" ? "Enviando…" : "Solicitar amistad"}
+                </button>
+              )}
+              {requestState === "error" && <span role="alert">No se pudo registrar la solicitud.</span>}
             </>
           )}
         </div>

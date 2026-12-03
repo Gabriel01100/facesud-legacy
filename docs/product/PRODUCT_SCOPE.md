@@ -20,12 +20,12 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 ## Primera entrega social implementada
 - Publicaciones de texto de hasta 2.000 caracteres.
 - Feed cronológico por unidad comunitaria aprobada.
-- Solo miembros aprobados de la misma unidad pueden leer las publicaciones.
+- La vinculación aprobada permite elegir la unidad propia o una unidad superior activa. Cada feed de Comunidad muestra publicaciones de la unidad seleccionada. Inicio muestra publicaciones visibles de amistades aceptadas.
 - Solo el autor puede eliminar su publicación.
-- Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a miembros aprobados de la misma unidad.
-- Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo miembros activos aprobados de la misma unidad pueden verlas. La fotografía de perfil se almacena como WebP privado y solo el titular puede consultarla; no se expone en el feed ni a otros usuarios hasta definir el acceso a perfiles ajenos conforme a D-023.
+- Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a cuentas con acceso a la unidad de la publicación.
+- Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo las cuentas con acceso a la publicación pueden verlas. La fotografía de perfil se almacena como WebP privado y solo el titular puede consultarla; no se expone en el feed ni a otros usuarios hasta definir el acceso a perfiles ajenos conforme a D-023.
 
-- Los miembros pueden reportar publicaciones y comentarios visibles de su unidad. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
+- Los miembros pueden reportar publicaciones y comentarios que tengan permiso de ver. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
 
 - El autor recibe una notificación interna cuando otra cuenta comenta su publicación. Al abrir el aviso se registra como leído.
 
@@ -37,7 +37,7 @@ Marketplace, publicidad, integración con sistemas/directorios institucionales y
 - El titular puede consultar su propio perfil.
 - Otros usuarios solo pueden consultar un perfil cuando su propia vinculación comunitaria haya sido aprobada.
 - La autenticación de una cuenta no equivale a aprobación comunitaria.
-- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra el nombre visible y el usuario dentro de la misma unidad.
+- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra el nombre visible y el usuario en el contexto de esa publicación.
 - La autorización debe verificarse en el servidor para vistas individuales, listados, búsquedas y recursos relacionados.
 
 ## Restricciones

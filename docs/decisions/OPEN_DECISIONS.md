@@ -1,7 +1,7 @@
 # Decisiones pendientes
 
 ## Producto
-- Amistad bilateral, seguimiento unilateral o ambos.
+- Evaluar seguimiento unilateral más adelante.
 - Campos públicos/privados del perfil.
 - Tipos y límites de contenido.
 - Roles, designación y revocación de responsables de unidad.

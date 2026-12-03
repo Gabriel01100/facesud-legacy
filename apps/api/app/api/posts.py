@@ -59,6 +59,8 @@ def get_feed(
     limit: int = Query(default=20, ge=1, le=50),
     before: datetime | None = Query(default=None),
     before_id: uuid.UUID | None = Query(default=None),
+    unit_id: uuid.UUID | None = None,
+    friends_only: bool = False,
     session: UserSession = Depends(get_current_session),
     db: Session = Depends(get_db),
 ):
@@ -66,7 +68,8 @@ def get_feed(
     response.headers["Vary"] = "Cookie"
     try:
         rows = list_unit_feed(
-            db, viewer_id=session.account_id, limit=limit + 1, before=before, before_id=before_id
+            db, viewer_id=session.account_id, limit=limit + 1, before=before, before_id=before_id,
+            unit_id=unit_id, friends_only=friends_only
         )
     except SocialRuleError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
@@ -115,7 +118,7 @@ def add_post(
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
     try:
-        post, profile = create_post(db, author_id=session.account_id, body=data.body)
+        post, profile = create_post(db, author_id=session.account_id, body=data.body, unit_id=data.unit_id)
     except SocialRuleError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
     return _post_response(post, profile, session.account_id)

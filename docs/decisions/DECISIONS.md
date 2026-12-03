@@ -27,7 +27,7 @@ Este registro conserva decisiones anteriores y deja explícitos los cambios apro
 | D-019 | Política de duración y concurrencia de sesiones | Confirmada por el propietario |
 
 | D-023 | Perfiles privados por defecto y acceso condicionado a vinculación comunitaria aprobada | Confirmada por el propietario |
-| D-024 | Publicaciones y feed cronológico restringidos a miembros aprobados de la misma unidad | Confirmada por el propietario |
+| D-024 | Publicaciones y feed cronológico sujetos al acceso a la comunidad de publicación | Confirmada por el propietario |
 | D-025 | Comentarios y reacciones restringidos a miembros aprobados de la unidad de la publicación | Implementada como extensión de D-024 |
 | D-026 | Imágenes en almacenamiento privado, con normalización del lado servidor | Implementada para publicaciones y fotografías de perfil; la autorización de cada recurso sigue D-023/D-024 |
 | D-027 | Fotografía de perfil privada, visible solo para su titular hasta definir el acceso a perfiles ajenos | Implementada en la etapa de perfiles |
@@ -153,7 +153,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 
 ### D-024 — Visibilidad de publicaciones y feed comunitario
 - **Estado:** confirmada por el propietario.
-- **Decisión:** las publicaciones y el feed solo serán visibles para cuentas activas cuya vinculación comunitaria esté aprobada en la misma unidad que la publicación.
+- **Decisión:** las publicaciones y el feed solo serán visibles para cuentas activas con acceso a la unidad exacta de la publicación. La vinculación aprobada habilita la unidad vinculada y sus unidades superiores activas.
 - **Alcance:** el feed se ordena cronológicamente, de más reciente a más antigua. La primera entrega admite publicaciones de texto de hasta 2.000 caracteres.
 - **Autorización:** el servidor valida la vinculación del lector y del autor; la interfaz no es una frontera de seguridad. Una cuenta autenticada sin vinculación aprobada no puede leer ni crear publicaciones.
 - **Privacidad:** no se publican perfiles, directorios ni búsquedas. El feed devuelve únicamente nombre visible/username opcionales y contenido de la publicación; no expone correo ni identificadores de cuenta del autor.
@@ -164,7 +164,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 
 ### D-025 — Comentarios y reacciones por unidad
 - **Estado:** implementada como extensión de la política de visibilidad social D-024.
-- **Decisión:** solo cuentas activas con vinculación aprobada en la misma unidad que la publicación pueden leer o crear comentarios y reacciones.
+- **Decisión:** solo cuentas activas con acceso a la unidad de la publicación pueden leer o crear comentarios y reacciones.
 - **Comentarios:** texto normalizado de hasta 1.000 caracteres. El autor puede eliminar sus propios comentarios; no puede modificar ni eliminar los de otras personas.
 - **Reacciones:** la primera versión ofrece una única reacción positiva (Me gusta) por cuenta y publicación. La restricción única se garantiza en la base de datos y las operaciones de alta son idempotentes.
 - **Privacidad:** no se exponen correos ni identificadores de cuenta de autores o personas que reaccionaron. No se ofrece un listado de quién reaccionó.
@@ -176,7 +176,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 - **Estado:** implementada para imágenes adjuntas a publicaciones y fotografías de perfil; las reglas de autorización de cada recurso se mantienen separadas.
 - **Decisión:** almacenar archivos fuera de PostgreSQL mediante un adaptador de almacenamiento. Desarrollo usa filesystem en volumen privado; producción exige bucket S3-compatible privado.
 - **Validación:** aceptar JPEG, PNG y WebP estáticos; decodificar y recodificar a WebP; quitar metadatos EXIF; máximo 5 MiB, 20 megapíxeles y cuatro imágenes por publicación.
-- **Autorización:** solo el autor adjunta imágenes. La lectura requiere cuenta activa y vinculación aprobada en la misma unidad que la publicación, y que el autor siga siendo elegible.
+- **Autorización:** solo el autor adjunta imágenes. La lectura requiere cuenta activa y acceso a la publicación, incluido el acceso vigente de su autor.
 - **Entrega:** todas las descargas pasan por la API autenticada; no exponer rutas de filesystem, URLs públicas ni URLs presignadas. Aplicar no-store, Vary: Cookie y nosniff.
 - **Ciclo de vida:** coordinar altas y bajas de objetos con commit/rollback de la transacción SQLAlchemy.
 - **Justificación:** evitar que la capa social conozca el proveedor de almacenamiento y preservar el aislamiento de unidad ya definido por D-024.
@@ -185,3 +185,8 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 ### Vinculación inicial al crear una unidad
 
 Al crear una rama, barrio o estaca, la cuenta revisora sin vinculación aprobada queda vinculada provisionalmente a la unidad nueva. La operación concede acceso a esa unidad en la misma transacción que la crea. Si la cuenta ya tiene una vinculación aprobada, la conserva. Las solicitudes de vinculación ordinarias siguen requiriendo la decisión de otro revisor.
+
+
+### Feed de amigos y selección de comunidad
+
+Las amistades son bilaterales y se activan cuando el destinatario acepta la solicitud. Inicio muestra publicaciones de amigos que el lector ya puede ver en su comunidad de publicación. Comunidad permite seleccionar la unidad vinculada o una unidad superior activa. Al seleccionar una estaca se muestran las publicaciones hechas en esa estaca. La selección y la amistad respetan el alcance de cada publicación, los bloqueos y la moderación.

@@ -52,11 +52,12 @@ def _comments_session(request: Request, background: bool = False, db: Session = 
 @router.get("/interactions", response_model=dict[uuid.UUID, InteractionSummary])
 def get_interactions(
     post_ids: list[uuid.UUID] = Query(min_length=1, max_length=50),
+    friends_only: bool = False,
     session: UserSession = Depends(get_passive_session),
     db: Session = Depends(get_db),
 ):
     try:
-        rows = list_unit_feed(db, viewer_id=session.account_id, limit=len(post_ids), post_ids=post_ids)
+        rows = list_unit_feed(db, viewer_id=session.account_id, limit=len(post_ids), post_ids=post_ids, friends_only=friends_only)
     except SocialRuleError as exc:
         raise _rule_http_error(exc) from None
     return interaction_summaries(db, post_ids=[post.id for post, _ in rows], viewer_id=session.account_id)

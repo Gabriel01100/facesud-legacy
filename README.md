@@ -75,11 +75,12 @@ Incluye:
 - Reportes de publicaciones y comentarios, cola de revisión por unidad y resoluciones auditadas.
 - Bloqueos entre cuentas desde el feed y gestión privada de bloqueos propios.
 - Notificaciones internas al autor cuando otra persona comenta su publicación.
+- Solicitudes de amistad y feed de amigos en Inicio. Comunidad permite elegir la unidad vinculada o una unidad superior activa.
 - Imágenes normalizadas a WebP, almacenadas en volumen privado local o bucket S3-compatible privado en producción.
 
-Las publicaciones, comentarios, reacciones e imágenes solo son accesibles para cuentas activas con vinculación aprobada en la misma unidad. La aprobación comunitaria es provisional y no equivale a verificación institucional.
+Las publicaciones, comentarios, reacciones e imágenes solo son accesibles para cuentas activas con acceso a la comunidad donde se publicó el contenido. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
-Todavía no incluye directorios, búsquedas, amistades, chat, aportes/pagos ni integraciones externas. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
+Todavía no incluye directorios, búsquedas, chat, aportes/pagos ni integraciones externas. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 
 ## Documentación
 

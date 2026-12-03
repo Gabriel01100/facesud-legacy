@@ -1023,3 +1023,19 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   background: var(--fs-color-primary-soft);
   color: var(--fs-color-navy);
 }
+
+.community-feed-picker > label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 700;
+}
+
+.community-feed-picker > select {
+  width: min(100%, 24rem);
+  padding: 0.65rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+  background: var(--fs-color-surface);
+  color: inherit;
+  font: inherit;
+}

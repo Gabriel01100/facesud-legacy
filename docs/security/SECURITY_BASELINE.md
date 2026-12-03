@@ -14,7 +14,7 @@ No almacenar número de miembro, documentos ni pruebas documentales en el MVP. N
 - Prevenir IDOR; respuestas de recuperación sin enumeración de cuentas.
 
 ## Perfiles
-- Los perfiles son privados por defecto. En el piloto, una cuenta con vinculación provisional aprobada puede consultar la ficha básica de un autor a través de contenido que tenga permiso de ver en su unidad.
+- Los perfiles son privados por defecto. En el piloto, una cuenta con vinculación provisional aprobada puede consultar la ficha básica de un autor a través de contenido que tenga permiso de ver según la comunidad donde se publicó.
 - La ficha devuelve solo el nombre y usuario ya visibles en el feed. El servidor revisa unidad, vigencia de vinculaciones, moderación y bloqueos. El acceso parte de un identificador de contenido.
 - Las respuestas de perfil deben ser no cacheables y variar por cookie de sesión.
 - Las fotografías se almacenan fuera del webroot en almacenamiento privado, se normalizan en el servidor y solo se entregan al titular mediante una ruta autenticada; no se publican URLs ni rutas de almacenamiento.

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class PostCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     body: str = Field(min_length=1, max_length=2000)
+    unit_id: uuid.UUID | None = None
 
     @field_validator("body")
     @classmethod

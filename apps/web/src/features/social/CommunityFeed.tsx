@@ -1,3 +1,4 @@
+import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -36,12 +37,15 @@ type FeedPage = {
   next_before_id: string | null;
 };
 function authorLabel(author: Author) {
-  return author.display_name || (author.username ? `@${author.username}` : "Miembro de la comunidad");
+  const username = author.username ? `@${author.username}` : null;
+  if (author.display_name && username) return `${author.display_name} · ${username}`;
+  return author.display_name || username || "Miembro de la comunidad";
 }
 
-export default function CommunityFeed() {
+export default function CommunityFeed({ unitId }: { unitId?: string }) {
+  const friendsOnly = !unitId;
   const [canReview, setCanReview] = useState(false);
-  const [view, setView] = useState<"feed" | "moderation" | "notifications">("feed");
+  const [view, setView] = useState<"feed" | "moderation" | "notifications" | "friends">("feed");
   const [focusedPost, setFocusedPost] = useState<string>();
   const [feedVersion, setFeedVersion] = useState(0);
   const [blockNotice, setBlockNotice] = useState("");
@@ -56,6 +60,7 @@ export default function CommunityFeed() {
     return () => { active = false; };
   }, []);
 
+  if (view === "friends") return <Friendships onClose={() => setView("feed")} />;
   if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
   if (view === "notifications") {
     return (
@@ -69,6 +74,9 @@ export default function CommunityFeed() {
     <Feed
       key={`${feedVersion}-${focusedPost ?? "feed"}`}
       focusedPost={focusedPost}
+      unitId={unitId}
+      friendsOnly={friendsOnly}
+      onFriends={() => setView("friends")}
       onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
       blockNotice={blockNotice}
       onReview={canReview ? () => setView("moderation") : undefined}
@@ -81,10 +89,13 @@ export default function CommunityFeed() {
 }
 
 function Feed({
-  blockNotice, focusedPost, onNotifications, onReview, onBlocked,
+  blockNotice, focusedPost, unitId, friendsOnly, onFriends, onNotifications, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
+  unitId?: string;
+  friendsOnly: boolean;
+  onFriends: () => void;
   onNotifications: () => void;
   onReview?: () => void;
   onBlocked: () => void;
@@ -130,6 +141,7 @@ function Feed({
     items.map((item) => item.id),
     items.filter((item) => openComments[item.id]).map((item) => item.id),
     applyInteractionUpdate,
+    friendsOnly && !focusedPost,
   );
 
   const loadFeed = useCallback(async (cursor?: { before: string; before_id: string }) => {
@@ -146,6 +158,8 @@ function Feed({
       return;
     }
     const params = new URLSearchParams({ limit: "20" });
+    if (friendsOnly) params.set("friends_only", "true");
+    if (unitId) params.set("unit_id", unitId);
     if (cursor) {
       params.set("before", cursor.before);
       params.set("before_id", cursor.before_id);
@@ -166,7 +180,7 @@ function Feed({
         ? { before: page.next_before, before_id: page.next_before_id }
         : null,
     );
-  }, [focusedPost]);
+  }, [focusedPost, friendsOnly, unitId]);
 
   useEffect(() => {
     let active = true;
@@ -190,7 +204,7 @@ function Feed({
       const response = await authenticatedFetch(apiUrl("/api/v1/social/posts"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body, unit_id: unitId }),
       });
       if (response.status === 403) {
         setEligible(false);
@@ -353,18 +367,19 @@ function Feed({
       <header className="feed-heading">
         <div>
           <div className="eyebrow">TU COMUNIDAD</div>
-          <h2 id="feed-title">{focusedPost ? "Publicación" : "Publicaciones"}</h2>
-          <p>Contenido compartido por miembros aprobados de tu misma unidad.</p>
+          <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : "Publicaciones de la comunidad"}</h2>
+          {!focusedPost && <p>{friendsOnly ? "Publicaciones de tus amigos en comunidades a las que tenés acceso." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
-          <button className="feed-action" type="button" onClick={onNotifications}>
+          {friendsOnly && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
+          {friendsOnly && <button className="feed-action" type="button" onClick={onNotifications}>
             {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
-          </button>
+          </button>}
           {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>
 
-      {eligible && !focusedPost && (
+      {eligible && !focusedPost && !friendsOnly && (
         <form className="post-composer" onSubmit={publish}>
           <label htmlFor="post-body">¿Qué querés compartir?</label>
           <textarea
@@ -428,7 +443,9 @@ function Feed({
       ) : focusedPost && items.length === 0 ? null : items.length === 0 ? (
         <div className="feed-state">
           <h3>Tu feed está listo</h3>
-          <p>Todavía no hay publicaciones en tu unidad. Podés iniciar la conversación compartiendo algo.</p>
+          {friendsOnly ? (
+            <p>Todavía no hay publicaciones de amigos. <a href="#comunidad">Abrí Comunidad</a> para encontrarlos.</p>
+          ) : <p>Todavía no hay publicaciones en esta comunidad. Podés compartir la primera.</p>}
         </div>
       ) : (
         <div className="feed-list">
@@ -441,7 +458,7 @@ function Feed({
                 <div className="feed-author">
                   <CommunityProfileLink
                     kind="post" contentId={post.id} label={authorLabel(post.author)}
-                    canOpen={!post.is_mine && Boolean(post.author.display_name || post.author.username)}
+                    canOpen={!post.is_mine}
                   />
                   <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</time>
                 </div>
@@ -482,7 +499,7 @@ function Feed({
                         <div>
                           <CommunityProfileLink
                             kind="comment" contentId={comment.id} label={authorLabel(comment.author)}
-                            canOpen={!comment.is_mine && Boolean(comment.author.display_name || comment.author.username)}
+                            canOpen={!comment.is_mine}
                           />
                           <p>{comment.body}</p>
                         </div>

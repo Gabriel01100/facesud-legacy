@@ -143,7 +143,7 @@ La asignación de revisores se controla por configuración de entorno, nunca por
 Las rutas sociales aplican `Cache-Control: no-store` y `Vary: Cookie`. La elegibilidad se valida en backend: la cuenta debe estar activa y tener una vinculación comunitaria aprobada.
 
 ### GET /api/v1/social/feed
-Requiere sesión y vinculación aprobada. Devuelve publicaciones cronológicas descendentes de la misma unidad aprobada del lector. Query: `limit` (1-50, default 20), `before` y `before_id` (cursor compuesto, ambos obligatorios si se pagina). La consulta excluye autores inactivos o sin vinculación aprobada vigente en esa unidad. La respuesta solo expone UUID de publicación, texto, fecha, nombre visible/username opcionales y `is_mine`; nunca correo ni UUID de cuenta del autor. HTTP 403 cuando no existe vinculación aprobada. Respuesta privada no cacheable.
+Requiere sesión y vinculación aprobada. Por defecto, devuelve publicaciones cronológicas descendentes de la unidad vinculada del lector. Query: `limit` (1-50, default 20), `before` y `before_id` (cursor compuesto, ambos obligatorios si se pagina). La consulta excluye autores inactivos o que hayan perdido acceso a la unidad de la publicación. La respuesta solo expone UUID de publicación, texto, fecha, nombre visible/username opcionales y `is_mine`; nunca correo ni UUID de cuenta del autor. HTTP 403 cuando no existe vinculación aprobada. Respuesta privada no cacheable.
 
 ### POST /api/v1/social/posts
 Requiere sesión, Origin permitido y CSRF. Recibe `{"body":"texto"}`; texto normalizado, no vacío, máximo 2.000 caracteres. La unidad se deriva exclusivamente de la vinculación aprobada del autor en el servidor. HTTP 201. Sin vinculación aprobada: HTTP 403.
@@ -152,10 +152,10 @@ Requiere sesión, Origin permitido y CSRF. Recibe `{"body":"texto"}`; texto norm
 Requiere sesión, Origin permitido y CSRF. Solo permite eliminar publicaciones propias; publicaciones ajenas e inexistentes responden HTTP 404 para no revelar su existencia. HTTP 204 al eliminar.
 
 ### GET /api/v1/social/posts/{post_id}/comments
-Requiere sesión y vinculación aprobada en la misma unidad que la publicación. Devuelve hasta 100 comentarios cronológicos con nombre visible/username opcionales, texto, fecha e indicador is_mine. No expone correo ni UUID de cuenta. Una publicación inexistente, de otra unidad o cuyo autor ya no conserva vinculación aprobada responde HTTP 404. Respuesta no cacheable.
+Requiere sesión y acceso a la unidad de la publicación. Devuelve hasta 100 comentarios cronológicos con nombre visible/username opcionales, texto, fecha e indicador is_mine. No expone correo ni UUID de cuenta. Una publicación inexistente o fuera de alcance responde HTTP 404. Respuesta no cacheable.
 
 ### POST /api/v1/social/posts/{post_id}/comments
-Requiere sesión, Origin permitido y CSRF. Recibe un objeto con body; normaliza espacios y admite entre 1 y 1.000 caracteres. Solo miembros activos aprobados de la misma unidad pueden comentar. HTTP 201. No se admite edición de comentarios.
+Requiere sesión, Origin permitido y CSRF. Recibe un objeto con body; normaliza espacios y admite entre 1 y 1.000 caracteres. Solo cuentas activas con acceso a la publicación pueden comentar. HTTP 201. No se admite edición de comentarios.
 
 ### DELETE /api/v1/social/comments/{comment_id}
 Requiere sesión, Origin permitido y CSRF. Solo el autor puede eliminar su comentario; los comentarios ajenos e inexistentes responden HTTP 404. HTTP 204 al eliminar.
@@ -176,7 +176,7 @@ El feed incluye comment_count, reaction_count e is_reacted. No se ofrece un list
 Requiere sesión, Origin permitido y CSRF. Recibe un archivo multipart `file`. Solo el autor de la publicación puede adjuntar imágenes y debe conservar cuenta activa y vinculación aprobada. Máximo 4 imágenes por publicación; máximo 5 MiB por archivo. Se aceptan JPEG, PNG y WebP estáticos; GIF animado, SVG y otros formatos se rechazan. El servidor decodifica y vuelve a codificar a WebP, elimina metadatos EXIF y limita la resolución a 20 megapíxeles. Devuelve metadatos y una ruta relativa de la API, nunca una URL directa del almacenamiento. HTTP 201; archivo inválido HTTP 422; tamaño excedido HTTP 413; límite de adjuntos HTTP 409.
 
 ### GET /api/v1/social/media/{media_id}
-Requiere sesión válida y vinculación aprobada en la misma unidad que la publicación. El autor de la publicación debe conservar cuenta activa y vinculación aprobada. Una imagen inexistente o no visible responde HTTP 404. Devuelve bytes WebP con `Cache-Control: private, no-store`, `Vary: Cookie` y `X-Content-Type-Options: nosniff`. No hay URL pública ni URL presignada.
+Requiere sesión válida y acceso a la publicación. El autor debe conservar cuenta activa y acceso a la unidad de origen. Una imagen inexistente o no visible responde HTTP 404. Devuelve bytes WebP con `Cache-Control: private, no-store`, `Vary: Cookie` y `X-Content-Type-Options: nosniff`. No hay URL pública ni URL presignada.
 
 El feed incluye un arreglo `images` con identificador de medio, ruta relativa, dimensiones, tamaño y fecha. El navegador descarga cada imagen mediante el cliente autenticado, no mediante una URL pública. Al eliminar una publicación se programan las eliminaciones de objetos para después del commit de base de datos.
 
@@ -250,3 +250,12 @@ La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Coo
 - `GET /api/v1/social/posts/{post_id}` devuelve una publicación con el mismo formato y reglas de visibilidad que el feed. Devuelve 404 si queda fuera de alcance.
 
 La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y vinculaciones inactivas o revocadas. Abrir un aviso en la web lo marca como leído y lleva a la publicación.
+
+## Selección de comunidad y amistades
+
+- `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
+- `GET /api/v1/community/units/me` devuelve la unidad con vinculación aprobada y sus unidades superiores activas a las que puede acceder la cuenta.
+- `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones de amistades aceptadas en cualquiera de las comunidades accesibles para el lector. El mismo filtro se aplica a las actualizaciones de Inicio en segundo plano.
+- `POST /api/v1/social/posts` admite `unit_id` si la cuenta tiene acceso. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
+- `GET /api/v1/friends` lista amistades y solicitudes de la sesión. Admite cursor `after` y devuelve `next_after`.
+- `POST /api/v1/friends` crea una solicitud mediante `kind` y `content_id` de una publicación o comentario visible. Solo el destinatario puede aceptarla mediante `PUT /api/v1/friends/{id}/accept`. Cualquiera de los participantes puede cancelar, rechazar o quitar la relación con `DELETE /api/v1/friends/{id}`.

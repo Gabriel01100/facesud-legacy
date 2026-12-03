@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import CommunityFeed from "../social/CommunityFeed";
 import { authenticatedFetch, apiUrl } from "../../api/client";
 
 type Unit = {
@@ -21,6 +22,8 @@ async function readError(response: Response): Promise<string> {
 
 export default function CommunityWorkspace() {
   const [units, setUnits] = useState<Unit[]>([]);
+  const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>([]);
+  const [feedUnit, setFeedUnit] = useState("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [selectedUnit, setSelectedUnit] = useState("");
@@ -36,26 +39,39 @@ export default function CommunityWorkspace() {
   const [area, setArea] = useState("");
 
   const refresh = useCallback(async () => {
-    const [unitResponse, membershipResponse] = await Promise.all([
+    const [unitResponse, membershipResponse, accessibleResponse] = await Promise.all([
       fetch(apiUrl("/api/v1/community/units"), { credentials: "include" }),
       authenticatedFetch(apiUrl("/api/v1/community/membership/me")),
+      authenticatedFetch(apiUrl("/api/v1/community/units/me")),
     ]);
-    if (!unitResponse.ok || !membershipResponse.ok) throw new Error("No se pudo cargar la información comunitaria.");
+    if (!unitResponse.ok || !membershipResponse.ok || !accessibleResponse.ok) throw new Error("No se pudo cargar la información comunitaria.");
     setUnits(await unitResponse.json() as Unit[]);
-    setMemberships(await membershipResponse.json() as Membership[]);
+    const links = await membershipResponse.json() as Membership[];
+    const available = await accessibleResponse.json() as Unit[];
+    const direct = links.find((item) => item.status === "approved")?.unit.id;
+    setMemberships(links);
+    setAccessibleUnits(available);
+    setFeedUnit((current) => available.some((unit) => unit.id === current) ? current
+      : available.find((unit) => unit.id === direct)?.id ?? available[0]?.id ?? "");
   }, []);
 
   const refreshReviews = useCallback(async () => {
     const response = await authenticatedFetch(apiUrl("/api/v1/community/review/requests"));
     if (response.status === 403) { setReviewerMode(false); setReviews([]); return; }
     if (!response.ok) throw new Error(await readError(response));
-    setReviewerMode(true);
     setReviews(await response.json() as ReviewItem[]);
+    setReviewerMode(true);
   }, []);
 
   useEffect(() => {
     void refresh().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Error de carga."));
-    void refreshReviews().catch(() => setReviewerMode(false));
+    void authenticatedFetch(apiUrl("/api/v1/community/access"))
+      .then(async (response) => {
+        if (response.ok && (await response.json() as { can_review: boolean }).can_review === true) {
+          await refreshReviews();
+        }
+      })
+      .catch(() => setReviewerMode(false));
   }, [refresh, refreshReviews]);
 
   async function perform(action: () => Promise<Response>, success: string | ((response: Response) => Promise<string>)) {
@@ -100,6 +116,16 @@ export default function CommunityWorkspace() {
   }
 
   return (
+    <>
+    {feedUnit && (
+      <section className="community-feed-picker" aria-label="Feed de comunidad">
+        <label htmlFor="community-feed-unit">Elegí qué comunidad querés ver</label>
+        <select id="community-feed-unit" value={feedUnit} onChange={(event) => setFeedUnit(event.target.value)}>
+          {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
+        </select>
+        <CommunityFeed key={feedUnit} unitId={feedUnit} />
+      </section>
+    )}
     <section className="workspace-panel community-workspace" aria-labelledby="community-title">
       <div className="eyebrow">COMUNIDAD</div>
       <h2 id="community-title">Tu vinculación comunitaria</h2>
@@ -169,5 +195,6 @@ export default function CommunityWorkspace() {
       )}
       <p className="community-disclaimer">La vinculación aprobada habilita la participación en FaceSud y tiene carácter provisional.</p>
     </section>
+    </>
   );
 }
