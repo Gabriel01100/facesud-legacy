@@ -280,3 +280,6 @@ El registro requiere `birth_date` en formato `AAAA-MM-DD` y una edad declarada d
 Los nombres de unidad se reservan por tipo después de normalizar espacios, mayúsculas y variantes Unicode. Un duplicado nuevo devuelve 409. La migración conserva unidades históricas duplicadas y reserva el nombre de la unidad más antigua de cada conjunto.
 
 Los avatares del feed apuntan a rutas privadas ligadas al contenido. Los reportes de publicaciones personales requieren una asignación explícita en `PERSONAL_MODERATOR_ACCOUNTS` para ser visibles en la cola.
+
+
+La lectura de conversaciones admite `before` para historial y `after` para recuperar mensajes posteriores a un identificador de la misma conversación. `forward=true` sin cursor inicia por el primer mensaje. La respuesta indica si hay más resultados en esa dirección con `next_before` o `next_after`. Retirar el permiso de una conversación aceptada elimina también sus mensajes.

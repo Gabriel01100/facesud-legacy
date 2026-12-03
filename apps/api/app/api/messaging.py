@@ -100,6 +100,7 @@ class MessageItem(BaseModel):
 class MessagePage(BaseModel):
     items: list[MessageItem]
     next_before: UUID | None
+    next_after: UUID | None
 
 
 def _message_item(message, viewer_id: UUID) -> MessageItem:
@@ -112,15 +113,29 @@ def _message_item(message, viewer_id: UUID) -> MessageItem:
 
 @router.get("/{request_id}/messages", response_model=MessagePage)
 def get_messages(
-    request_id: UUID, before: UUID | None = None, limit: int = Query(default=30, ge=1, le=50),
+    request_id: UUID, before: UUID | None = None, after: UUID | None = None,
+    forward: bool = False, limit: int = Query(default=30, ge=1, le=50),
     session: UserSession = Depends(get_passive_session), db: Session = Depends(get_db),
 ) -> MessagePage:
+    forward = forward or after is not None
+    if before is not None and forward:
+        raise HTTPException(status_code=422, detail="Choose a single message pagination direction.")
     try:
-        rows = list_messages(db, account_id=session.account_id, request_id=request_id, before=before, limit=limit + 1)
+        rows = list_messages(
+            db, account_id=session.account_id, request_id=request_id,
+            cursor=after if forward else before, forward=forward, limit=limit + 1,
+        )
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Conversation not found.") from None
-    items = [_message_item(message, session.account_id) for message in reversed(rows[:limit])]
-    return MessagePage(items=items, next_before=items[0].id if len(rows) > limit else None)
+    page = rows[:limit]
+    if not forward:
+        page.reverse()
+    items = [_message_item(message, session.account_id) for message in page]
+    return MessagePage(
+        items=items,
+        next_before=items[0].id if not forward and len(rows) > limit else None,
+        next_after=items[-1].id if forward and len(rows) > limit else None,
+    )
 
 
 @router.post("/{request_id}/messages", response_model=MessageItem, status_code=201)
