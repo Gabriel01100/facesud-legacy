@@ -1,3 +1,4 @@
+import CommunityProfileLink from "../profile/CommunityProfileLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import BlockControl from "../blocks/BlockControl";
@@ -400,7 +401,10 @@ function Feed({
                   {(post.author.display_name || post.author.username || "M").charAt(0).toUpperCase()}
                 </div>
                 <div className="feed-author">
-                  <strong>{authorLabel(post.author)}</strong>
+                  <CommunityProfileLink
+                    kind="post" contentId={post.id} label={authorLabel(post.author)}
+                    canOpen={!post.is_mine && Boolean(post.author.display_name || post.author.username)}
+                  />
                   <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</time>
                 </div>
                 {post.is_mine && <button className="feed-delete" type="button" onClick={() => void removePost(post.id)} aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>}
@@ -438,7 +442,10 @@ function Feed({
                     {(comments[post.id] || []).map((comment) => (
                       <div className="feed-comment" key={comment.id}>
                         <div>
-                          <strong>{authorLabel(comment.author)}</strong>
+                          <CommunityProfileLink
+                            kind="comment" contentId={comment.id} label={authorLabel(comment.author)}
+                            canOpen={!comment.is_mine && Boolean(comment.author.display_name || comment.author.username)}
+                          />
                           <p>{comment.body}</p>
                         </div>
                         <div className="comment-actions">

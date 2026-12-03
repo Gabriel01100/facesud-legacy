@@ -147,6 +147,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 - **Implementación diferida:** mientras no exista un procedimiento definido y operativo para aprobar la vinculación comunitaria, no habilitar perfiles públicos ni endpoints que expongan perfiles a usuarios no aprobados. El titular podrá acceder a su propio perfil.
 - **Autorización:** la regla debe aplicarse en el servidor/API, no solo ocultando elementos en la interfaz. Las consultas, listados, búsquedas y recursos derivados del perfil deberán respetar la misma política.
 - **Alcance pendiente:** esta decisión no define todavía los campos individuales del perfil, la visibilidad de publicaciones, ni las excepciones de acceso administrativo; esos aspectos requieren decisiones separadas.
+- **Implementación del piloto:** la ficha abierta desde contenido visible reutiliza el nombre y usuario que D-024 ya permite mostrar. Social valida la visibilidad del contenido antes de que Profiles entregue esos campos.
 - **Justificación:** reducir la exposición de datos personales y evitar que una cuenta autenticada se interprete como una membresía comunitaria aprobada.
 
 

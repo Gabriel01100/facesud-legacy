@@ -44,3 +44,9 @@ class ProfileResponse(BaseModel):
     account_created_at: datetime
     avatar_url: str | None = None
     community_unit: dict[str, str] | None = None
+
+
+
+class CommunityProfileResponse(BaseModel):
+    display_name: str | None
+    username: str | None

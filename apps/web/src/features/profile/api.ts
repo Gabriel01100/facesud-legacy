@@ -1,5 +1,5 @@
 import { apiUrl, authenticatedFetch } from "../../api/client";
-import type { Profile, ProfileUpdate } from "./types";
+import type { CommunityProfile, Profile, ProfileUpdate } from "./types";
 
 const PROFILE_URL = apiUrl("/api/v1/profile/me");
 const AVATAR_URL = apiUrl("/api/v1/profile/me/avatar");
@@ -50,4 +50,11 @@ export async function uploadMyAvatar(file: File): Promise<void> {
 export async function deleteMyAvatar(): Promise<void> {
   const response = await authenticatedFetch(AVATAR_URL, { method: "DELETE" });
   if (!response.ok) throw new Error("No se pudo eliminar la fotografía de perfil.");
+}
+
+export async function getCommunityProfile(kind: "post" | "comment", contentId: string) {
+  const response = await authenticatedFetch(apiUrl(`/api/v1/profile/from-content/${kind}/${encodeURIComponent(contentId)}`));
+  if (response.status === 404) throw new Error("El perfil ya no está disponible.");
+  if (!response.ok) throw new Error("No se pudo cargar el perfil.");
+  return response.json() as Promise<CommunityProfile>;
 }
