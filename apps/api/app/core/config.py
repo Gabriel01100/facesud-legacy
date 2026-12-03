@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: int = 10
     community_reviewer_emails: str = ""
     moderation_unit_accounts: dict[UUID, set[UUID]] | None = None
+    personal_moderator_accounts: set[UUID] | None = None
     media_storage_backend: str = "local"
     media_storage_path: str = "/tmp/facesud-media"
     media_max_upload_bytes: int = 5_242_880

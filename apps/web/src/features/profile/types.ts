@@ -16,4 +16,6 @@ export type ProfileUpdate = {
 export type CommunityProfile = {
   display_name: string | null;
   username: string | null;
+  bio: string | null;
+  avatar_url: string | null;
 };

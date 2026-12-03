@@ -11,7 +11,7 @@ from app.social.content import TargetKind
 
 
 def review_bodies(
-    db: Session, *, unit_id: uuid.UUID, targets: list[tuple[TargetKind, uuid.UUID]]
+    db: Session, *, unit_id: uuid.UUID | None, targets: list[tuple[TargetKind, uuid.UUID]]
 ) -> dict[tuple[TargetKind, uuid.UUID], str]:
     bodies: dict[tuple[TargetKind, uuid.UUID], str] = {}
     post_ids = [target_id for kind, target_id in targets if kind == "post"]
@@ -30,7 +30,7 @@ def review_bodies(
 
 
 def hide_content(
-    db: Session, *, unit_id: uuid.UUID, kind: TargetKind, target_id: uuid.UUID, hidden_at: datetime
+    db: Session, *, unit_id: uuid.UUID | None, kind: TargetKind, target_id: uuid.UUID, hidden_at: datetime
 ) -> bool:
     if kind == "post":
         statement = update(Post).where(Post.id == target_id, Post.unit_id == unit_id)

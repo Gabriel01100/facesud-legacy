@@ -1,13 +1,22 @@
 from app.api.schemas.media import PostMediaResponse
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class PostCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     body: str = Field(min_length=1, max_length=2000)
+    unit_id: uuid.UUID | None = None
+    audience: Literal["community", "friends"] = "community"
+
+    @model_validator(mode="after")
+    def validate_audience(self):
+        if self.audience == "friends" and self.unit_id is not None:
+            raise ValueError("Friends-only posts do not belong to a community.")
+        return self
 
     @field_validator("body")
     @classmethod
@@ -19,6 +28,7 @@ class PostCreateRequest(BaseModel):
 
 
 class PostAuthorResponse(BaseModel):
+    avatar_url: str | None = None
     display_name: str | None
     username: str | None
 

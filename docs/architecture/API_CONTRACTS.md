@@ -83,7 +83,7 @@ Campos de respuesta permitidos:
 - bio: biografía o null.
 - account_created_at: fecha de creación derivada de Identity.Account; solo lectura.
 - avatar_url: ruta relativa autenticada `/api/v1/profile/me/avatar` cuando existe fotografía; null cuando no existe. No es una URL pública.
-- community_unit: objeto con name y kind derivado exclusivamente de la vinculación aprobada propia; null cuando no existe una vinculación aprobada. No es editable desde Profiles.
+- community_unit: objeto con name y kind de la vinculación directa activa más antigua; null cuando no existe ninguna. No es editable desde Profiles.
 
 Respuesta privada: Cache-Control: no-store y Vary: Cookie.
 
@@ -112,7 +112,7 @@ Requiere sesión válida, Origin permitido y CSRF. Elimina la metadata y program
 
 ### GET /api/v1/profile/from-content/{kind}/{content_id}
 
-Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve únicamente `display_name` y `username`, que pueden ser nulos. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
+Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve `display_name`, `username`, `bio` y `avatar_url`, que pueden ser nulos. La ruta de foto agrega `/avatar` y vuelve a comprobar la visibilidad antes de entregar la imagen privada. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
 
 ## Community
 
@@ -122,10 +122,10 @@ Las rutas de Community aplican `Cache-Control: no-store` y `Vary: Cookie` cuando
 Lista unidades activas disponibles. No expone cuentas ni vinculaciones.
 
 ### POST /api/v1/community/units
-Solo cuentas cuyo correo figure en `COMMUNITY_REVIEWER_EMAILS` pueden crear unidades. Request: `name`, `unit_type` (branch/ward/stake), `country_code` ISO alpha-2, y ubicación opcional. Una unidad hija solo puede tener como padre una unidad compatible del mismo país. La respuesta incluye `joined`. Si el creador no tiene una vinculación aprobada, la creación le concede una vinculación provisional a la unidad en la misma transacción y revoca cualquier solicitud pendiente. Si ya está vinculado, conserva su unidad y `joined` vale `false`. No hay borrado físico ni edición pública de unidades.
+Solo cuentas cuyo correo figure en `COMMUNITY_REVIEWER_EMAILS` pueden crear unidades. Request: `name`, `unit_type` (branch/ward/stake), `country_code` ISO alpha-2, y ubicación opcional. Una unidad hija solo puede tener como padre una unidad compatible del mismo país. La respuesta incluye `joined`. La creación concede al creador una vinculación provisional a la unidad nueva en la misma transacción. Las vinculaciones y solicitudes de otras unidades se conservan. No hay borrado físico ni edición pública de unidades.
 
 ### POST /api/v1/community/membership-requests
-Requiere sesión y CSRF. Request: `unit_id`. Solo cuentas activas pueden solicitar. Se permite una solicitud pendiente por cuenta y una vinculación aprobada por cuenta. La respuesta marca `provisional: true`; no se solicita ni almacena cédula ni documentos.
+Requiere sesión y CSRF. Request: `unit_id`. Solo cuentas activas pueden solicitar. Cada cuenta puede tener solicitudes y vinculaciones en varias unidades. Se permite una solicitud pendiente o una vinculación aprobada por unidad. La respuesta marca `provisional: true`; no se solicita ni almacena cédula ni documentos.
 
 ### GET /api/v1/community/membership/me
 Devuelve únicamente el historial de vinculaciones de la cuenta autenticada.
@@ -143,7 +143,7 @@ La asignación de revisores se controla por configuración de entorno, nunca por
 Las rutas sociales aplican `Cache-Control: no-store` y `Vary: Cookie`. La elegibilidad se valida en backend: la cuenta debe estar activa y tener una vinculación comunitaria aprobada.
 
 ### GET /api/v1/social/feed
-Requiere sesión y vinculación aprobada. Devuelve publicaciones cronológicas descendentes de la misma unidad aprobada del lector. Query: `limit` (1-50, default 20), `before` y `before_id` (cursor compuesto, ambos obligatorios si se pagina). La consulta excluye autores inactivos o sin vinculación aprobada vigente en esa unidad. La respuesta solo expone UUID de publicación, texto, fecha, nombre visible/username opcionales y `is_mine`; nunca correo ni UUID de cuenta del autor. HTTP 403 cuando no existe vinculación aprobada. Respuesta privada no cacheable.
+Requiere sesión y vinculación aprobada. Por defecto, devuelve publicaciones cronológicas descendentes de la unidad vinculada del lector. Query: `limit` (1-50, default 20), `before` y `before_id` (cursor compuesto, ambos obligatorios si se pagina). La consulta excluye autores inactivos o que hayan perdido acceso a la unidad de la publicación. La respuesta solo expone UUID de publicación, texto, fecha, nombre visible/username opcionales y `is_mine`; nunca correo ni UUID de cuenta del autor. HTTP 403 cuando no existe vinculación aprobada. Respuesta privada no cacheable.
 
 ### POST /api/v1/social/posts
 Requiere sesión, Origin permitido y CSRF. Recibe `{"body":"texto"}`; texto normalizado, no vacío, máximo 2.000 caracteres. La unidad se deriva exclusivamente de la vinculación aprobada del autor en el servidor. HTTP 201. Sin vinculación aprobada: HTTP 403.
@@ -152,10 +152,10 @@ Requiere sesión, Origin permitido y CSRF. Recibe `{"body":"texto"}`; texto norm
 Requiere sesión, Origin permitido y CSRF. Solo permite eliminar publicaciones propias; publicaciones ajenas e inexistentes responden HTTP 404 para no revelar su existencia. HTTP 204 al eliminar.
 
 ### GET /api/v1/social/posts/{post_id}/comments
-Requiere sesión y vinculación aprobada en la misma unidad que la publicación. Devuelve hasta 100 comentarios cronológicos con nombre visible/username opcionales, texto, fecha e indicador is_mine. No expone correo ni UUID de cuenta. Una publicación inexistente, de otra unidad o cuyo autor ya no conserva vinculación aprobada responde HTTP 404. Respuesta no cacheable.
+Requiere sesión y acceso a la unidad de la publicación. Devuelve hasta 100 comentarios cronológicos con nombre visible/username opcionales, texto, fecha e indicador is_mine. No expone correo ni UUID de cuenta. Una publicación inexistente o fuera de alcance responde HTTP 404. Respuesta no cacheable.
 
 ### POST /api/v1/social/posts/{post_id}/comments
-Requiere sesión, Origin permitido y CSRF. Recibe un objeto con body; normaliza espacios y admite entre 1 y 1.000 caracteres. Solo miembros activos aprobados de la misma unidad pueden comentar. HTTP 201. No se admite edición de comentarios.
+Requiere sesión, Origin permitido y CSRF. Recibe un objeto con body; normaliza espacios y admite entre 1 y 1.000 caracteres. Solo cuentas activas con acceso a la publicación pueden comentar. HTTP 201. No se admite edición de comentarios.
 
 ### DELETE /api/v1/social/comments/{comment_id}
 Requiere sesión, Origin permitido y CSRF. Solo el autor puede eliminar su comentario; los comentarios ajenos e inexistentes responden HTTP 404. HTTP 204 al eliminar.
@@ -176,7 +176,7 @@ El feed incluye comment_count, reaction_count e is_reacted. No se ofrece un list
 Requiere sesión, Origin permitido y CSRF. Recibe un archivo multipart `file`. Solo el autor de la publicación puede adjuntar imágenes y debe conservar cuenta activa y vinculación aprobada. Máximo 4 imágenes por publicación; máximo 5 MiB por archivo. Se aceptan JPEG, PNG y WebP estáticos; GIF animado, SVG y otros formatos se rechazan. El servidor decodifica y vuelve a codificar a WebP, elimina metadatos EXIF y limita la resolución a 20 megapíxeles. Devuelve metadatos y una ruta relativa de la API, nunca una URL directa del almacenamiento. HTTP 201; archivo inválido HTTP 422; tamaño excedido HTTP 413; límite de adjuntos HTTP 409.
 
 ### GET /api/v1/social/media/{media_id}
-Requiere sesión válida y vinculación aprobada en la misma unidad que la publicación. El autor de la publicación debe conservar cuenta activa y vinculación aprobada. Una imagen inexistente o no visible responde HTTP 404. Devuelve bytes WebP con `Cache-Control: private, no-store`, `Vary: Cookie` y `X-Content-Type-Options: nosniff`. No hay URL pública ni URL presignada.
+Requiere sesión válida y acceso a la publicación. El autor debe conservar cuenta activa y acceso a la unidad de origen. Una imagen inexistente o no visible responde HTTP 404. Devuelve bytes WebP con `Cache-Control: private, no-store`, `Vary: Cookie` y `X-Content-Type-Options: nosniff`. No hay URL pública ni URL presignada.
 
 El feed incluye un arreglo `images` con identificador de medio, ruta relativa, dimensiones, tamaño y fecha. El navegador descarga cada imagen mediante el cliente autenticado, no mediante una URL pública. Al eliminar una publicación se programan las eliminaciones de objetos para después del commit de base de datos.
 
@@ -250,3 +250,29 @@ La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Coo
 - `GET /api/v1/social/posts/{post_id}` devuelve una publicación con el mismo formato y reglas de visibilidad que el feed. Devuelve 404 si queda fuera de alcance.
 
 La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y vinculaciones inactivas o revocadas. Abrir un aviso en la web lo marca como leído y lleva a la publicación.
+
+## Selección de comunidad y amistades
+
+- `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
+- `GET /api/v1/community/units/me` devuelve todas las unidades con vinculación aprobada y sus unidades superiores activas, sin duplicados.
+- `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones personales propias y de amistades aceptadas. Una publicación personal carece de unidad comunitaria. El mismo filtro se aplica a las actualizaciones de Inicio en segundo plano.
+- `POST /api/v1/social/posts` acepta `audience: "friends"` sin unidad o `audience: "community"` con una unidad accesible. Si se omite la audiencia se conserva el comportamiento comunitario. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
+- `GET /api/v1/friends` lista amistades y solicitudes de la sesión. Admite cursor `after` y devuelve `next_after`.
+- `POST /api/v1/friends` crea una solicitud mediante `kind` y `content_id` de una publicación o comentario visible. Solo el destinatario puede aceptarla mediante `PUT /api/v1/friends/{id}/accept`. Cualquiera de los participantes puede cancelar, rechazar o quitar la relación con `DELETE /api/v1/friends/{id}`.
+
+## Solicitudes de mensajes
+
+El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras validan origen y CSRF. Las respuestas son privadas y varían por cookie.
+
+- `GET` devuelve solicitudes recibidas, enviadas y aceptadas de la sesión. Usa `after`, `limit` y `next_after` para paginar.
+- `POST` recibe `kind` y `content_id` de contenido visible. Solo registra una solicitud por pareja de cuentas. La amistad no es un requisito.
+- `PUT /{id}/accept` acepta la solicitud. Solo puede hacerlo el destinatario mientras ambas cuentas sigan compartiendo una comunidad y puedan interactuar.
+- `DELETE /{id}` permite a un participante rechazar, cancelar o retirar el permiso anterior.
+
+La bandeja aplica acceso comunitario vigente, bloqueos y compatibilidad de edades. Indica solo al titular si debe completar su fecha con `needs_birth_date`. Tras aceptar la solicitud, `GET /api/v1/messaging/requests/{id}/messages` lista mensajes paginados y `POST` envía texto de hasta 2.000 caracteres. La API vuelve a comprobar el acceso al listar, aceptar, leer y enviar. Una conversación inaccesible devuelve 404.
+
+El registro requiere `birth_date` en formato `AAAA-MM-DD` y una edad declarada de al menos 12 años. Cuentas anteriores pueden completar el dato una vez con `PUT /api/v1/auth/me/birth-date`, con sesión y CSRF. La fecha se usa internamente y no se devuelve en sesión, perfiles, solicitudes ni conversaciones. La edad se calcula al consultar, con el día UTC.
+
+Los nombres de unidad se reservan por tipo después de normalizar espacios, mayúsculas y variantes Unicode. Un duplicado nuevo devuelve 409. La migración conserva unidades históricas duplicadas y reserva el nombre de la unidad más antigua de cada conjunto.
+
+Los avatares del feed apuntan a rutas privadas ligadas al contenido. Los reportes de publicaciones personales requieren una asignación explícita en `PERSONAL_MODERATOR_ACCOUNTS` para ser visibles en la cola.

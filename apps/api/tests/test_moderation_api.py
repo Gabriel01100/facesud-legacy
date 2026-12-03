@@ -184,3 +184,19 @@ def test_concurrent_reports_and_conflicting_resolutions(scenario):
         saved, = db.scalars(select(ContentReport)).all()
         visible = bool(author.get(f"{SOCIAL}/feed").json()["items"])
         assert visible == (saved.decision == "dismiss")
+
+
+def test_personal_reports_only_reach_explicit_personal_moderators(scenario, monkeypatch):
+    from app.core.config import settings
+
+    (reporter, reviewer, _), (reporter_headers, reviewer_headers, _), _, _, _, reviewer_id = scenario
+    submitted = reporter.post(f"{SOCIAL}/posts", json={"body": "Personal", "audience": "friends"}, headers=reporter_headers)
+    assert submitted.status_code == 201
+    post_id = submitted.json()["id"]
+    assert report(reporter, reporter_headers, post_id).status_code == 204
+    assert reviewer.get(f"{MODERATION}/queue").json() == []
+    monkeypatch.setattr(settings, "personal_moderator_accounts", {reviewer_id})
+    item, = reviewer.get(f"{MODERATION}/queue").json()
+    assert item["body"] == "Personal"
+    assert resolve(reviewer, reviewer_headers, item["id"], "hide").status_code == 204
+    assert reporter.get(f"{SOCIAL}/posts/{post_id}").status_code == 404

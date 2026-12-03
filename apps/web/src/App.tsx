@@ -1,3 +1,5 @@
+import { birthDateLimit } from "./features/accountAge";
+import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -17,6 +19,7 @@ const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
   { id: "comunidad", name: "Comunidad" },
+  { id: "mensajes", name: "Mensajes" },
   { id: "configuracion", name: "Configuración" },
   { id: "seguridad", name: "Seguridad" },
 ] as const;
@@ -47,6 +50,7 @@ export default function App() {
   accountRef.current = account;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [verificationToken, setVerificationToken] = useState(
     new URLSearchParams(window.location.search).get("token") ?? "",
   );
@@ -128,9 +132,11 @@ export default function App() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, birth_date: birthDate }),
         });
         if (!response.ok) {
+          const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+          if (response.status === 422 && typeof body?.detail === "string") throw new Error(body.detail);
           throw new Error(response.status === 429
             ? "Se alcanzó el límite de registros desde esta conexión. Probá más tarde."
             : response.status === 503
@@ -140,6 +146,7 @@ export default function App() {
         const result = (await response.json()) as { message: string };
         setNotice(result.message);
         setMode("verify");
+        setBirthDate("");
         setPassword("");
       } else if (mode === "verify") {
         const response = await fetch(`${AUTH_URL}/email-verification/verify`, {
@@ -288,6 +295,7 @@ export default function App() {
             {error && <div className="feedback error" role="alert">{error}</div>}
             {view.id === "inicio" && <CommunityFeed />}
             {view.id === "comunidad" && <CommunityWorkspace />}
+            {view.id === "mensajes" && <MessageRequests />}
             {view.id === "configuracion" && <ProfileEditor />}
             {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} />}
           </div>
@@ -326,6 +334,14 @@ export default function App() {
                       <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
+                  {mode === "register" && (
+                    <div className="field-group">
+                      <label htmlFor="registration-birth-date">Fecha de nacimiento</label>
+                      <input id="registration-birth-date" type="date" autoComplete="bday" max={birthDateLimit()}
+                        value={birthDate} onChange={(event) => setBirthDate(event.target.value)} required />
+                    </div>
+                  )}
+
                   {["login", "register", "reset-confirm"].includes(mode) && (
                     <>
                       <label htmlFor="password">{mode === "reset-confirm" ? "Nueva contraseña" : "Contraseña"}</label>

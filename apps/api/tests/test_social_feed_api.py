@@ -102,7 +102,7 @@ def test_feed_is_scoped_to_approved_members_of_the_same_unit():
         )
         assert created.status_code == 201
         assert created.json()["body"] == "Hola, comunidad."
-        assert created.json()["author"] == {"display_name": None, "username": None}
+        assert created.json()["author"] == {"display_name": None, "username": None, "avatar_url": None}
         post_id = created.json()["id"]
 
         same_feed = same_unit_member.get("/api/v1/social/feed")

@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
-from app.models.community import UnitMembership
+from app.models.post import Post
 from app.models.identity import Account
 from app.social.service import SocialRuleError, require_visible_post
 from app.social.visibility import visible_comment_conditions
@@ -15,7 +15,7 @@ TargetKind = Literal["post", "comment"]
 
 def visible_content_author(
     db: Session, *, kind: TargetKind, target_id: uuid.UUID, viewer_id: uuid.UUID, lock: bool = True
-) -> tuple[uuid.UUID, uuid.UUID]:
+) -> tuple[uuid.UUID, uuid.UUID | None]:
     if kind == "post":
         post = require_visible_post(db, post_id=target_id, viewer_id=viewer_id, lock=lock)
         return post.author_account_id, post.unit_id
@@ -27,11 +27,10 @@ def visible_content_author(
     query = (
         select(Comment)
         .join(Account, Account.id == Comment.author_account_id)
-        .join(UnitMembership, UnitMembership.account_id == Comment.author_account_id)
+        .join(Post, Post.id == Comment.post_id)
         .where(
             Comment.id == target_id,
             *visible_comment_conditions(viewer_id),
-            UnitMembership.unit_id == post.unit_id,
         )
     )
     if lock:

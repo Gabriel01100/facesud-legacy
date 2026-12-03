@@ -5,8 +5,8 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from app.community.access import share_community
 from app.models.account_block import AccountBlock
-from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
 from app.models.profile import UserProfile
 from app.social.content import TargetKind, visible_content_author
@@ -29,31 +29,15 @@ def block_from_content(db: Session, *, owner_id: UUID, kind: TargetKind, target_
 
 
 def list_blocks(db: Session, *, owner_id: UUID, after: UUID | None, limit: int):
-    own_unit = (
-        select(UnitMembership.unit_id)
-        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
-        .where(
-            UnitMembership.account_id == owner_id,
-            UnitMembership.status == MembershipStatus.APPROVED,
-            OrganizationUnit.status == UnitStatus.ACTIVE,
-        )
-        .correlate(None)
-        .scalar_subquery()
-    )
     query = (
         select(AccountBlock.id, UserProfile.display_name, UserProfile.username)
         .select_from(AccountBlock)
         .outerjoin(
-            UnitMembership,
-            and_(
-                UnitMembership.account_id == AccountBlock.blocked_id,
-                UnitMembership.status == MembershipStatus.APPROVED,
-                UnitMembership.unit_id == own_unit,
+            Account, and_(
+                Account.id == AccountBlock.blocked_id,
+                Account.status == AccountStatus.ACTIVE,
+                share_community(owner_id, Account.id),
             ),
-        )
-        .outerjoin(
-            Account,
-            and_(Account.id == UnitMembership.account_id, Account.status == AccountStatus.ACTIVE),
         )
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .where(AccountBlock.owner_id == owner_id)

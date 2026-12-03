@@ -99,7 +99,7 @@ def read_post_image(
 
 
 def read_image_for_review(
-    db: Session, storage: MediaStorage, *, unit_id: uuid.UUID, post_id: uuid.UUID, media_id: uuid.UUID
+    db: Session, storage: MediaStorage, *, unit_id: uuid.UUID | None, post_id: uuid.UUID, media_id: uuid.UUID
 ) -> bytes:
     key = db.scalar(
         select(MediaAsset.storage_key)

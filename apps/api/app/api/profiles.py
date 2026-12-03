@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.media.images import InvalidImageError
 from app.media.storage import MediaStorageError, get_media_storage
-from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership
+from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import UserSession
 from app.profiles.avatar_service import (
     AvatarRuleError,
@@ -21,7 +21,7 @@ from app.profiles.avatar_service import (
     replace_profile_avatar,
 )
 from app.profiles.service import get_community_profile, get_profile_for_owner, update_profile_for_owner
-from app.social.content import TargetKind
+from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
@@ -34,7 +34,10 @@ def _response(profile, account, db: Session) -> ProfileResponse:
         .where(
             UnitMembership.account_id == account.id,
             UnitMembership.status == MembershipStatus.APPROVED,
+            OrganizationUnit.status == UnitStatus.ACTIVE,
         )
+        .order_by(UnitMembership.requested_at, UnitMembership.id)
+        .limit(1)
     )
     avatar = get_profile_avatar(db, account.id)
     return ProfileResponse(
@@ -119,8 +122,12 @@ def get_my_avatar(
     db: Session = Depends(get_db),
     storage=Depends(get_media_storage),
 ):
+    return _avatar_response(db, storage, session.account_id)
+
+
+def _avatar_response(db: Session, storage, account_id: UUID) -> Response:
     try:
-        avatar, content = read_profile_avatar(db, storage, account_id=session.account_id)
+        avatar, content = read_profile_avatar(db, storage, account_id=account_id)
     except AvatarRuleError:
         raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
     except MediaStorageError:
@@ -160,9 +167,29 @@ def get_profile_from_content(
     db: Session = Depends(get_db),
 ) -> CommunityProfileResponse:
     try:
-        name, username = get_community_profile(
+        author_id, profile = get_community_profile(
             db, viewer_id=session.account_id, kind=kind, content_id=content_id
         )
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile not found.") from None
-    return CommunityProfileResponse(display_name=name, username=username)
+    profile_path = f"/api/v1/profile/from-content/{kind}/{content_id}"
+    return CommunityProfileResponse(
+        display_name=profile.display_name if profile else None,
+        username=profile.username if profile else None,
+        bio=profile.bio if profile else None,
+        avatar_url=f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None,
+    )
+
+
+@router.get("/from-content/{kind}/{content_id}/avatar")
+def get_community_avatar(
+    kind: TargetKind, content_id: UUID, session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db), storage=Depends(get_media_storage),
+) -> Response:
+    try:
+        author_id, _ = visible_content_author(
+            db, kind=kind, target_id=content_id, viewer_id=session.account_id, lock=False
+        )
+    except SocialRuleError:
+        raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
+    return _avatar_response(db, storage, author_id)

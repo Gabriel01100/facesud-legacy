@@ -20,28 +20,28 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 ## Primera entrega social implementada
 - Publicaciones de texto de hasta 2.000 caracteres.
 - Feed cronológico por unidad comunitaria aprobada.
-- Solo miembros aprobados de la misma unidad pueden leer las publicaciones.
+- La vinculación aprobada permite elegir la unidad propia o una unidad superior activa. Cada feed de Comunidad muestra publicaciones de la unidad seleccionada. Inicio muestra publicaciones visibles de amistades aceptadas.
 - Solo el autor puede eliminar su publicación.
-- Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a miembros aprobados de la misma unidad.
-- Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo miembros activos aprobados de la misma unidad pueden verlas. La fotografía de perfil se almacena como WebP privado y solo el titular puede consultarla; no se expone en el feed ni a otros usuarios hasta definir el acceso a perfiles ajenos conforme a D-023.
+- Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a cuentas con acceso a la unidad de la publicación.
+- Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo las cuentas con acceso a la publicación pueden verlas. La fotografía de perfil se almacena como WebP privado y se comparte en la ficha comunitaria autorizada.
 
-- Los miembros pueden reportar publicaciones y comentarios visibles de su unidad. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
+- Los miembros pueden reportar publicaciones y comentarios que tengan permiso de ver. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
 
 - El autor recibe una notificación interna cuando otra cuenta comenta su publicación. Al abrir el aviso se registra como leído.
 
 ## Fuera del MVP
-Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles funcionales del chat y de los aportes deben especificarse antes de sus respectivas implementaciones.
+Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles de aportes y las salvaguardas operativas adicionales siguen pendientes.
 
 ## Privacidad de perfiles
 - Los perfiles son privados por defecto.
 - El titular puede consultar su propio perfil.
 - Otros usuarios solo pueden consultar un perfil cuando su propia vinculación comunitaria haya sido aprobada.
 - La autenticación de una cuenta no equivale a aprobación comunitaria.
-- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra el nombre visible y el usuario dentro de la misma unidad.
+- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra nombre visible, usuario, biografía y foto en el contexto de ese contenido.
 - La autorización debe verificarse en el servidor para vistas individuales, listados, búsquedas y recursos relacionados.
 
 ## Restricciones
-La verificación de unidad será provisional/administrativa, no institucional. No recopilar número de miembro ni documentos en esta etapa; nunca exponerlos en perfiles. Un número por sí solo no prueba identidad. No habilitar menores hasta resolver edad/consentimiento, obligaciones legales, moderación reforzada y respuesta a incidentes.
+La verificación de unidad será provisional/administrativa, no institucional. No recopilar número de miembro ni documentos en esta etapa; nunca exponerlos en perfiles. Un número por sí solo no prueba identidad. El registro exige una edad declarada de al menos 12 años. Los mensajes aplican compatibilidad de edades y consentimiento del destinatario. Siguen pendientes las obligaciones legales de consentimiento, moderación reforzada y respuesta a incidentes.
 
 ## Criterios de aceptación
 Las operaciones se autorizan en servidor; los perfiles respetan D-023 y no son visibles para usuarios sin vinculación comunitaria aprobada; las respuestas API solo exponen campos permitidos; usuarios pueden gestionar contenido propio, amistades, reportes y bloqueos; acciones de moderación quedan auditadas; funcionalidades críticas tienen pruebas automatizadas.

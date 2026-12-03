@@ -59,7 +59,7 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "Person@Example.com", "password": "a-long-test-password"},
+            json={"email": "Person@Example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers={"Origin": "http://localhost:5173"},
         )
         assert response.status_code == 202
@@ -69,6 +69,7 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
             credential = db.scalar(select(PasswordCredential))
             token = db.scalar(select(EmailVerificationToken))
             assert account.status == AccountStatus.PENDING_EMAIL
+            assert account.birth_date.isoformat() == "1990-06-15"
             assert credential.password_hash != "a-long-test-password"
             assert token.token_hash == token_digest(sent[0][1])
             assert token.expires_at - token.created_at == timedelta(hours=24)
@@ -95,7 +96,7 @@ def test_registration_rolls_back_pending_account_when_email_delivery_fails(monke
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers={"Origin": "http://localhost:5173"},
         )
         assert response.status_code == 503
@@ -112,7 +113,7 @@ def test_failed_resend_keeps_the_previous_verification_token_valid(monkeypatch):
         headers = {"Origin": "http://localhost:5173"}
         registered = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers=headers,
         )
         assert registered.status_code == 202
@@ -145,7 +146,7 @@ def test_email_verification_activates_account_and_token_cannot_be_reused(monkeyp
     try:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers={"Origin": "http://localhost:5173"},
         )
         token = sent[0][1]
@@ -172,7 +173,7 @@ def test_expired_verification_token_is_rejected(monkeypatch):
     try:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers={"Origin": "http://localhost:5173"},
         )
         with Session(engine) as db:
@@ -194,7 +195,7 @@ def test_resend_invalidates_previous_token(monkeypatch):
     try:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers={"Origin": "http://localhost:5173"},
         )
         client.post(
@@ -224,7 +225,7 @@ def test_registration_rejects_untrusted_origin(monkeypatch):
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers={"Origin": "https://attacker.example"},
         )
         assert response.status_code == 403
@@ -236,7 +237,7 @@ def test_registration_is_rate_limited_without_disclosing_account_state(monkeypat
     client, engine, _ = build_client(monkeypatch)
     try:
         headers = {"Origin": "http://localhost:5173"}
-        payload = {"email": "person@example.com", "password": "a-long-test-password"}
+        payload = {"email": "person@example.com", "password": "a-long-test-password", "birth_date": "1990-06-15"}
         first = client.post("/api/v1/auth/register", json=payload, headers=headers)
         second = client.post("/api/v1/auth/register", json=payload, headers=headers)
         limited = client.post("/api/v1/auth/register", json=payload, headers=headers)
@@ -276,7 +277,7 @@ def test_password_reset_is_generic_single_use_and_revokes_existing_sessions(monk
         headers = {"Origin": "http://localhost:5173"}
         registered = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
             headers=headers,
         )
         assert registered.status_code == 202
@@ -351,5 +352,26 @@ def test_password_reset_requests_are_rate_limited(monkeypatch):
         assert responses[0].json() == responses[1].json() == responses[2].json()
         assert responses[3].status_code == 429
         assert int(responses[3].headers["Retry-After"]) > 0
+    finally:
+        teardown(client, engine)
+
+
+def test_registration_requires_declared_age_of_at_least_twelve(monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr("app.identity.age.age_policy_date", lambda: date(2026, 12, 3))
+    client, engine, sent = build_client(monkeypatch)
+    try:
+        headers = {"Origin": "http://localhost:5173"}
+        data = {"email": "person@example.com", "password": "a-long-test-password"}
+        path = "/api/v1/auth/register"
+        assert client.post(path, json=data, headers=headers).status_code == 422
+        assert client.post(path, json={**data, "birth_date": "2014-12-04"}, headers=headers).status_code == 422
+        assert client.post(path, json={**data, "birth_date": "2027-01-01"}, headers=headers).status_code == 422
+        assert sent == []
+        registered = client.post(path, json={**data, "birth_date": "2014-12-03"}, headers=headers)
+        assert registered.status_code == 202
+        assert len(sent) == 1
+        assert "birth_date" not in registered.json()
     finally:
         teardown(client, engine)

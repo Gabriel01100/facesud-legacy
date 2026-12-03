@@ -1,7 +1,9 @@
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
@@ -9,6 +11,10 @@ from app.models.identity import Account, AccountStatus
 
 
 class CommunityRuleError(Exception):
+    pass
+
+
+class DuplicateUnitName(CommunityRuleError):
     pass
 
 
@@ -33,29 +39,24 @@ def create_unit(
             raise CommunityRuleError("Invalid parent unit type.")
         if parent.country_code != country_code:
             raise CommunityRuleError("Parent and child units must belong to the same country.")
+    name_key = " ".join(unicodedata.normalize("NFKC", name).casefold().split())
     unit = OrganizationUnit(
-        name=name, unit_type=unit_type, country_code=country_code, parent_id=parent_id,
+        name=name, name_key=name_key, unit_type=unit_type, country_code=country_code, parent_id=parent_id,
         administrative_area=administrative_area, locality=locality, status=UnitStatus.ACTIVE,
     )
-    db.add(unit)
-    db.flush()
-    memberships = db.scalars(
-        select(UnitMembership).where(
-            UnitMembership.account_id == creator_id,
-            UnitMembership.status.in_([MembershipStatus.APPROVED, MembershipStatus.PENDING]),
-        )
-    ).all()
-    if any(item.status == MembershipStatus.APPROVED for item in memberships):
-        return unit, False
-
-    now = datetime.now(timezone.utc)
-    for pending in memberships:
-        pending.status = MembershipStatus.REVOKED
-        pending.reviewed_at = now
-        pending.review_note = "Superseded by joining a newly created unit."
+    try:
+        with db.begin_nested():
+            db.add(unit)
+            db.flush()
+    except IntegrityError:
+        if db.scalar(select(OrganizationUnit.id).where(
+            OrganizationUnit.unit_type == unit_type, OrganizationUnit.name_key == name_key
+        )) is not None:
+            raise DuplicateUnitName("Ya existe una unidad de este tipo con ese nombre.") from None
+        raise
     db.add(UnitMembership(
         account_id=creator_id, unit_id=unit.id, status=MembershipStatus.APPROVED,
-        reviewed_at=now, review_note="Provisional membership granted on unit creation.",
+        reviewed_at=datetime.now(timezone.utc), review_note="Provisional membership granted on unit creation.",
     ))
     db.flush()
     return unit, True
@@ -75,15 +76,17 @@ def request_membership(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -
     if unit is None:
         raise CommunityRuleError("Unit not found or inactive.")
     existing_pending = db.scalar(select(UnitMembership).where(
-        UnitMembership.account_id == account_id, UnitMembership.status == MembershipStatus.PENDING,
+        UnitMembership.account_id == account_id, UnitMembership.unit_id == unit_id,
+        UnitMembership.status == MembershipStatus.PENDING,
     ))
     if existing_pending:
-        raise CommunityRuleError("A pending community request already exists.")
+        raise CommunityRuleError("A request for this community already exists.")
     approved = db.scalar(select(UnitMembership).where(
-        UnitMembership.account_id == account_id, UnitMembership.status == MembershipStatus.APPROVED,
+        UnitMembership.account_id == account_id, UnitMembership.unit_id == unit_id,
+        UnitMembership.status == MembershipStatus.APPROVED,
     ))
     if approved:
-        raise CommunityRuleError("An approved community link already exists.")
+        raise CommunityRuleError("An approved link to this community already exists.")
     request = UnitMembership(account_id=account_id, unit_id=unit_id, status=MembershipStatus.PENDING)
     db.add(request)
     db.flush()
@@ -130,7 +133,8 @@ def review_membership(
         raise CommunityRuleError("Pending request not found.")
     if decision == MembershipStatus.APPROVED:
         approved = db.scalar(select(UnitMembership).where(
-            UnitMembership.account_id == request.account_id, UnitMembership.status == MembershipStatus.APPROVED,
+            UnitMembership.account_id == request.account_id, UnitMembership.unit_id == request.unit_id,
+            UnitMembership.status == MembershipStatus.APPROVED,
         ))
         if approved:
             raise CommunityRuleError("This account already has an approved community link.")

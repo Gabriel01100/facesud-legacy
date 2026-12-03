@@ -18,12 +18,12 @@ Definir restricciones únicas y claves foráneas; usar DTOs allowlist, no serial
 
 ## Social implementado
 
-`Post` pertenece a una cuenta autora y a la unidad que tenía aprobada al publicarlo. El feed consulta solo publicaciones de la unidad aprobada del lector y exige que el autor conserve una vinculación aprobada en esa misma unidad. La cuenta del autor debe permanecer activa. No se exponen correo ni UUID de cuenta del autor. La primera versión admite texto de hasta 2.000 caracteres; las imágenes se almacenan como WebP normalizado en un backend privado y solo se entregan a miembros activos aprobados de la misma unidad.
+`Post` pertenece a una cuenta autora y a la unidad seleccionada al publicarlo. El acceso exige que autor y lector conserven acceso a esa unidad a través de su vinculación directa o de la jerarquía activa. La cuenta del autor debe permanecer activa. No se exponen correo ni UUID de cuenta del autor. La primera versión admite texto de hasta 2.000 caracteres; las imágenes se almacenan como WebP normalizado en un backend privado y solo se entregan a cuentas con acceso a la publicación.
 
 
 
 ## Social: interacciones implementadas
-- Comment pertenece a una publicación y a una cuenta autora. Solo puede consultarse o crearse desde una cuenta activa con vinculación aprobada en la misma unidad de la publicación. El autor puede eliminarlo.
+- Comment pertenece a una publicación y a una cuenta autora. Solo puede consultarse o crearse desde una cuenta activa con acceso a la unidad de la publicación. El autor puede eliminarlo.
 - Reaction vincula una cuenta con una publicación. La restricción única (post_id, account_id) impide reacciones duplicadas. La primera versión solo registra Me gusta; no expone quién reaccionó.
 - Comentarios y reacciones requieren que la publicación siga siendo visible: su autor debe conservar cuenta activa y vinculación aprobada en la unidad original.
 
@@ -32,7 +32,7 @@ Definir restricciones únicas y claves foráneas; usar DTOs allowlist, no serial
 - `MediaAsset` conserva metadatos y una clave opaca; no guarda rutas locales ni URLs públicas.
 - El archivo se almacena fuera de PostgreSQL mediante una interfaz de almacenamiento. Desarrollo usa un volumen local privado; producción requiere un bucket S3-compatible privado.
 - Solo se aceptan JPEG, PNG y WebP estáticos. El backend decodifica y vuelve a codificar a WebP, elimina metadatos EXIF, limita el tamaño de entrada a 5 MiB, la resolución a 20 megapíxeles y cada publicación a cuatro imágenes.
-- Solo el autor puede adjuntar imágenes a su publicación. La lectura exige cuenta activa y vinculación aprobada en la misma unidad, y que el autor original siga siendo elegible.
+- Solo el autor puede adjuntar imágenes a su publicación. La lectura exige cuenta activa y acceso a la publicación, incluido el acceso vigente de su autor.
 - Las descargas pasan por la API autenticada; no se generan URLs públicas ni presignadas. Respuestas no cacheables, con `nosniff`.
 - Las escrituras y eliminaciones de objetos se coordinan con el commit/rollback de la sesión SQLAlchemy para evitar dejar archivos si la transacción se revierte.
 

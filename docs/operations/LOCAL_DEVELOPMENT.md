@@ -61,7 +61,7 @@ Para habilitar revisión comunitaria en desarrollo, agregá en el archivo `.env`
 COMMUNITY_REVIEWER_EMAILS=responsable@tu-correo.com
 ```
 
-Reiniciá el servicio API. Esa cuenta podrá crear unidades y aprobar o rechazar solicitudes de otras cuentas. Al crear una unidad, un revisor sin vinculación aprobada queda vinculado provisionalmente. Si ya tiene una unidad aprobada, la conserva. La creación de unidades previas a este cambio no genera vinculaciones retroactivas. Dejá la variable vacía si todavía no designaste responsables. No uses una dirección compartida ni un correo que no controles.
+Reiniciá el servicio API. Esa cuenta podrá crear unidades y aprobar o rechazar solicitudes de otras cuentas. Al crear una unidad, el revisor queda vinculado provisionalmente a ella y conserva sus otras vinculaciones. La creación y la revisión están en Comunidad → Administración. La creación de unidades previas a este cambio no genera vinculaciones retroactivas. Dejá la variable vacía si todavía no designaste responsables. No uses una dirección compartida ni un correo que no controles.
 
 ## Imágenes privadas
 

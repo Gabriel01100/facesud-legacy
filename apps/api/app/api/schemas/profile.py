@@ -50,3 +50,5 @@ class ProfileResponse(BaseModel):
 class CommunityProfileResponse(BaseModel):
     display_name: str | None
     username: str | None
+    bio: str | None
+    avatar_url: str | None

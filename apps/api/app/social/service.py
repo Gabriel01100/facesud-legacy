@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from app.community.access import has_unit_access
 from app.models.comment import Comment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
@@ -13,7 +14,7 @@ from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
 from app.safety.policy import accounts_can_interact
-from app.social.visibility import visible_comment_conditions
+from app.social.visibility import can_access_post_scope, visible_comment_conditions
 
 
 class SocialRuleError(Exception):
@@ -29,6 +30,8 @@ def _approved_membership(db: Session, account_id: uuid.UUID) -> UnitMembership:
             UnitMembership.status == MembershipStatus.APPROVED,
             OrganizationUnit.status == UnitStatus.ACTIVE,
         )
+        .order_by(UnitMembership.requested_at, UnitMembership.id)
+        .limit(1)
         .with_for_update()
     )
     if membership is None:
@@ -36,58 +39,68 @@ def _approved_membership(db: Session, account_id: uuid.UUID) -> UnitMembership:
     return membership
 
 
-def require_visible_post(
-    db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, lock: bool = False
-) -> Post:
-    viewer = db.scalar(select(Account).where(Account.id == viewer_id))
-    if viewer is None or viewer.status != AccountStatus.ACTIVE:
-        raise SocialRuleError("An active account is required.")
-    membership = db.scalar(
-        select(UnitMembership)
+def _active_direct_unit(db: Session, account_id: uuid.UUID) -> uuid.UUID:
+    unit_id = db.scalar(
+        select(UnitMembership.unit_id)
         .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
+        .join(Account, Account.id == UnitMembership.account_id)
         .where(
-            UnitMembership.account_id == viewer_id,
+            UnitMembership.account_id == account_id,
             UnitMembership.status == MembershipStatus.APPROVED,
-            OrganizationUnit.status == UnitStatus.ACTIVE,
-        )
-    )
-    if membership is None:
-        raise SocialRuleError("An approved community membership is required.")
-    query = (
-        select(Post)
-        .join(Account, Account.id == Post.author_account_id)
-        .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
-        .join(
-            UnitMembership,
-            and_(
-                UnitMembership.account_id == Post.author_account_id,
-                UnitMembership.unit_id == Post.unit_id,
-                UnitMembership.status == MembershipStatus.APPROVED,
-            ),
-        )
-        .where(
-            Post.id == post_id,
-            Post.unit_id == membership.unit_id,
-            Post.hidden_at.is_(None),
-            accounts_can_interact(viewer_id, Post.author_account_id),
             OrganizationUnit.status == UnitStatus.ACTIVE,
             Account.status == AccountStatus.ACTIVE,
         )
+        .order_by(UnitMembership.requested_at, UnitMembership.id)
+        .limit(1)
     )
+    if unit_id is None:
+        raise SocialRuleError("An approved community membership is required.")
+    return unit_id
+
+
+def _visible_posts(viewer_id: uuid.UUID):
+    return (
+        select(Post)
+        .join(Account, Account.id == Post.author_account_id)
+        .where(
+            Post.hidden_at.is_(None),
+            Account.status == AccountStatus.ACTIVE,
+            can_access_post_scope(viewer_id),
+            or_(Post.unit_id.is_(None), has_unit_access(Post.author_account_id, Post.unit_id)),
+            accounts_can_interact(viewer_id, Post.author_account_id),
+        )
+    )
+
+
+def require_visible_post(
+    db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, lock: bool = False
+) -> Post:
+    query = _visible_posts(viewer_id)
+    if db.scalar(select(Account.status).where(Account.id == viewer_id)) != AccountStatus.ACTIVE:
+        raise SocialRuleError("An active account is required.")
+    query = query.where(Post.id == post_id)
     if lock:
         query = query.with_for_update(of=Post)
     post = db.scalar(query)
     if post is None:
+        _active_direct_unit(db, viewer_id)
         raise SocialRuleError("Post not found.")
     return post
 
 
-def create_post(db: Session, *, author_id: uuid.UUID, body: str) -> tuple[Post, UserProfile | None]:
+def create_post(
+    db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, personal: bool = False
+) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
     if account is None or account.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
-    membership = _approved_membership(db, author_id)
-    post = Post(author_account_id=author_id, unit_id=membership.unit_id, body=body)
+    target_unit = None
+    if not personal:
+        membership = _approved_membership(db, author_id)
+        target_unit = unit_id or membership.unit_id
+        if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
+            raise SocialRuleError("This community is unavailable.")
+    post = Post(author_account_id=author_id, unit_id=target_unit, body=body)
     db.add(post)
     db.flush()
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
@@ -97,40 +110,19 @@ def create_post(db: Session, *, author_id: uuid.UUID, body: str) -> tuple[Post, 
 def list_unit_feed(
     db: Session, *, viewer_id: uuid.UUID, limit: int, before: datetime | None = None,
     before_id: uuid.UUID | None = None, post_ids: list[uuid.UUID] | None = None,
+    unit_id: uuid.UUID | None = None, friends_only: bool = False,
 ):
-    viewer = db.scalar(select(Account).where(Account.id == viewer_id))
-    if viewer is None or viewer.status != AccountStatus.ACTIVE:
-        raise SocialRuleError("An active account is required.")
-    membership = db.scalar(
-        select(UnitMembership)
-        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
-        .where(
-            UnitMembership.account_id == viewer_id,
-            UnitMembership.status == MembershipStatus.APPROVED,
-            OrganizationUnit.status == UnitStatus.ACTIVE,
-        )
-    )
-    if membership is None:
-        raise SocialRuleError("An approved community membership is required.")
     if (before is None) != (before_id is None):
         raise SocialRuleError("Both cursor values must be provided together.")
 
-    query = (
-        select(Post, UserProfile)
-        .join(Account, Account.id == Post.author_account_id)
-        .join(OrganizationUnit, OrganizationUnit.id == Post.unit_id)
-        .outerjoin(UserProfile, UserProfile.account_id == Post.author_account_id)
-        .join(UnitMembership, UnitMembership.account_id == Post.author_account_id)
-        .where(
-            Post.unit_id == membership.unit_id,
-            Post.hidden_at.is_(None),
-            accounts_can_interact(viewer_id, Post.author_account_id),
-            OrganizationUnit.status == UnitStatus.ACTIVE,
-            UnitMembership.unit_id == membership.unit_id,
-            UnitMembership.status == MembershipStatus.APPROVED,
-            Account.status == AccountStatus.ACTIVE,
-        )
+    query = _visible_posts(viewer_id).add_columns(UserProfile).outerjoin(
+        UserProfile, UserProfile.account_id == Post.author_account_id
     )
+    if friends_only:
+        query = query.where(Post.unit_id.is_(None))
+    elif post_ids is None or unit_id is not None:
+        direct_unit = _active_direct_unit(db, viewer_id)
+        query = query.where(Post.unit_id == (unit_id or direct_unit))
     if post_ids is not None:
         query = query.where(Post.id.in_(post_ids))
     if before is not None and before_id is not None:
@@ -158,12 +150,10 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
         db.execute(
             select(Comment.post_id, func.count(Comment.id))
             .join(Account, Account.id == Comment.author_account_id)
-            .join(UnitMembership, UnitMembership.account_id == Comment.author_account_id)
             .join(Post, Post.id == Comment.post_id)
             .where(
                 Comment.post_id.in_(post_ids),
                 *visible_comment_conditions(viewer_id),
-                UnitMembership.unit_id == Post.unit_id,
             )
             .group_by(Comment.post_id)
         ).all()
@@ -175,14 +165,12 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
             func.count(case((Reaction.account_id == viewer_id, 1))) > 0,
         )
         .join(Account, Account.id == Reaction.account_id)
-        .join(UnitMembership, UnitMembership.account_id == Reaction.account_id)
         .join(Post, Post.id == Reaction.post_id)
         .where(
             Reaction.post_id.in_(post_ids),
             accounts_can_interact(viewer_id, Reaction.account_id),
             Account.status == AccountStatus.ACTIVE,
-            UnitMembership.status == MembershipStatus.APPROVED,
-            UnitMembership.unit_id == Post.unit_id,
+            can_access_post_scope(Reaction.account_id),
         )
         .group_by(Reaction.post_id)
     ).all()
@@ -204,13 +192,11 @@ def list_post_comments(
     rows = db.execute(
         select(Comment, UserProfile)
         .join(Account, Account.id == Comment.author_account_id)
-        .join(UnitMembership, UnitMembership.account_id == Comment.author_account_id)
         .join(Post, Post.id == Comment.post_id)
         .outerjoin(UserProfile, UserProfile.account_id == Comment.author_account_id)
         .where(
             Comment.post_id == post_id,
             *visible_comment_conditions(viewer_id),
-            UnitMembership.unit_id == Post.unit_id,
         )
         .order_by(*order)
         .limit(limit)
