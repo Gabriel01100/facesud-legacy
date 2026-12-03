@@ -33,3 +33,9 @@ class CommentResponse(BaseModel):
 class CommentListResponse(BaseModel):
     items: list[CommentResponse]
     has_more: bool
+
+
+class InteractionSummary(BaseModel):
+    comment_count: int
+    reaction_count: int
+    is_reacted: bool

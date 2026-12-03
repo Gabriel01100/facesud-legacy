@@ -7,20 +7,25 @@ from app.identity.sessions import get_active_session, touch_session, verify_csrf
 from app.models.identity import UserSession
 
 
-def get_current_session(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> UserSession:
+def _active_session(request: Request, db: Session, *, touch: bool) -> UserSession:
     raw_token = request.cookies.get(settings.session_cookie_name)
     if not raw_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
-    session = get_active_session(db, raw_token, touch=request.method == "GET")
+    session = get_active_session(db, raw_token, touch=touch)
     if session is None:
         # Persist inactivity revocation before returning the authentication error.
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     return session
+
+
+def get_current_session(request: Request, db: Session = Depends(get_db)) -> UserSession:
+    return _active_session(request, db, touch=request.method == "GET")
+
+
+def get_passive_session(request: Request, db: Session = Depends(get_db)) -> UserSession:
+    return _active_session(request, db, touch=False)
 
 
 def require_allowed_origin(request: Request) -> None:

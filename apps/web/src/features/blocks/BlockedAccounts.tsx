@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listBlocks, unblock } from "./api";
 import type { BlockItem } from "./api";
 
-export default function BlockedAccounts({ onClose }: { onClose: () => void }) {
+export default function BlockedAccounts() {
   const [items, setItems] = useState<BlockItem[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +57,6 @@ export default function BlockedAccounts({ onClose }: { onClose: () => void }) {
     <section className="feed-section" aria-labelledby="blocks-title">
       <header className="feed-heading">
         <h2 id="blocks-title">Cuentas bloqueadas</h2>
-        <button type="button" className="feed-action" onClick={onClose}>Volver al feed</button>
       </header>
       {notice && <p className="feedback success" role="status">{notice}</p>}
       {error && <p className="feedback error" role="alert">{error}</p>}

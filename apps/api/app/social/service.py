@@ -96,7 +96,7 @@ def create_post(db: Session, *, author_id: uuid.UUID, body: str) -> tuple[Post, 
 
 def list_unit_feed(
     db: Session, *, viewer_id: uuid.UUID, limit: int, before: datetime | None = None,
-    before_id: uuid.UUID | None = None,
+    before_id: uuid.UUID | None = None, post_ids: list[uuid.UUID] | None = None,
 ):
     viewer = db.scalar(select(Account).where(Account.id == viewer_id))
     if viewer is None or viewer.status != AccountStatus.ACTIVE:
@@ -131,6 +131,8 @@ def list_unit_feed(
             Account.status == AccountStatus.ACTIVE,
         )
     )
+    if post_ids is not None:
+        query = query.where(Post.id.in_(post_ids))
     if before is not None and before_id is not None:
         query = query.where(
             or_(Post.created_at < before, and_(Post.created_at == before, Post.id < before_id))
@@ -195,9 +197,10 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
 
 
 def list_post_comments(
-    db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, limit: int = 50
+    db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, limit: int = 50, latest: bool = False
 ) -> list[tuple[Comment, UserProfile | None]]:
     require_visible_post(db, post_id=post_id, viewer_id=viewer_id)
+    order = (Comment.created_at.desc(), Comment.id.desc()) if latest else (Comment.created_at.asc(), Comment.id.asc())
     rows = db.execute(
         select(Comment, UserProfile)
         .join(Account, Account.id == Comment.author_account_id)
@@ -209,7 +212,7 @@ def list_post_comments(
             *visible_comment_conditions(viewer_id),
             UnitMembership.unit_id == Post.unit_id,
         )
-        .order_by(Comment.created_at.asc(), Comment.id.asc())
+        .order_by(*order)
         .limit(limit)
     )
     return list(rows)

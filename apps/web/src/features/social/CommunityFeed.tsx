@@ -3,21 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import BlockControl from "../blocks/BlockControl";
 import NotificationInbox from "../notifications/NotificationInbox";
-import BlockedAccounts from "../blocks/BlockedAccounts";
 import { getModerationAccess } from "../moderation/api";
 import ModerationQueue from "../moderation/ModerationQueue";
 import ReportControl from "../moderation/ReportControl";
 import PrivateImage from "../../components/PrivateImage";
 import { apiUrl, authenticatedFetch } from "../../api/client";
+import { latestComments, useLiveInteractions } from "./liveInteractions";
+import type { Comment, InteractionSummary, InteractionUpdate } from "./liveInteractions";
 
 type Author = { display_name: string | null; username: string | null };
-type Comment = {
-  id: string;
-  body: string;
-  created_at: string;
-  author: Author;
-  is_mine: boolean;
-};
 type PostImage = {
   id: string;
   url: string;
@@ -41,20 +35,13 @@ type FeedPage = {
   next_before: string | null;
   next_before_id: string | null;
 };
-type CommentPage = { items: Comment[]; has_more: boolean };
-type InteractionSummary = {
-  comment_count: number;
-  reaction_count: number;
-  is_reacted: boolean;
-};
-
 function authorLabel(author: Author) {
   return author.display_name || (author.username ? `@${author.username}` : "Miembro de la comunidad");
 }
 
 export default function CommunityFeed() {
   const [canReview, setCanReview] = useState(false);
-  const [view, setView] = useState<"feed" | "moderation" | "blocks" | "notifications">("feed");
+  const [view, setView] = useState<"feed" | "moderation" | "notifications">("feed");
   const [focusedPost, setFocusedPost] = useState<string>();
   const [feedVersion, setFeedVersion] = useState(0);
   const [blockNotice, setBlockNotice] = useState("");
@@ -70,7 +57,6 @@ export default function CommunityFeed() {
   }, []);
 
   if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
-  if (view === "blocks") return <BlockedAccounts onClose={() => setView("feed")} />;
   if (view === "notifications") {
     return (
       <NotificationInbox
@@ -86,7 +72,6 @@ export default function CommunityFeed() {
       onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
       blockNotice={blockNotice}
       onReview={canReview ? () => setView("moderation") : undefined}
-      onManageBlocks={() => { setBlockNotice(""); setView("blocks"); }}
       onBlocked={() => {
         setBlockNotice("Cuenta bloqueada.");
         setFeedVersion((version) => version + 1);
@@ -96,13 +81,12 @@ export default function CommunityFeed() {
 }
 
 function Feed({
-  blockNotice, focusedPost, onNotifications, onReview, onManageBlocks, onBlocked,
+  blockNotice, focusedPost, onNotifications, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
   onNotifications: () => void;
   onReview?: () => void;
-  onManageBlocks: () => void;
   onBlocked: () => void;
 }) {
   const [items, setItems] = useState<Post[]>([]);
@@ -120,6 +104,33 @@ function Feed({
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [busyPosts, setBusyPosts] = useState<Record<string, boolean>>({});
+
+  const applyInteractionUpdate = useCallback(({ accessDenied, checkedIds, summaries, comments }: InteractionUpdate) => {
+    if (accessDenied) {
+      setEligible(false);
+      setNextCursor(null);
+    }
+    const checked = new Set(checkedIds);
+    setItems((current) => current.flatMap((item) => {
+      if (!checked.has(item.id)) return [item];
+      const summary = summaries[item.id];
+      return summary ? [{ ...item, ...summary }] : [];
+    }));
+    setComments((current) => {
+      const updated = { ...current, ...comments };
+      for (const id of checked) {
+        if (!summaries[id]) delete updated[id];
+      }
+      return updated;
+    });
+    if (focusedPost && !summaries[focusedPost]) setError("La publicación ya no está disponible.");
+  }, [focusedPost]);
+
+  const beginLocalUpdate = useLiveInteractions(
+    items.map((item) => item.id),
+    items.filter((item) => openComments[item.id]).map((item) => item.id),
+    applyInteractionUpdate,
+  );
 
   const loadFeed = useCallback(async (cursor?: { before: string; before_id: string }) => {
     if (focusedPost) {
@@ -174,6 +185,7 @@ function Feed({
     setPosting(true);
     setError("");
     setNotice("");
+    const finishUpdate = beginLocalUpdate();
     try {
       const response = await authenticatedFetch(apiUrl("/api/v1/social/posts"), {
         method: "POST",
@@ -210,6 +222,7 @@ function Feed({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo publicar.");
     } finally {
+      finishUpdate();
       setPosting(false);
     }
   }
@@ -218,29 +231,35 @@ function Feed({
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     setError("");
+    const finishUpdate = beginLocalUpdate();
     try {
       await loadFeed(nextCursor);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo cargar más contenido.");
     } finally {
+      finishUpdate();
       setLoadingMore(false);
     }
   }
 
   async function removePost(postId: string) {
     setError("");
+    const finishUpdate = beginLocalUpdate();
     try {
       const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${postId}`), { method: "DELETE" });
       if (!response.ok) throw new Error("No se pudo eliminar la publicación.");
       setItems((current) => current.filter((item) => item.id !== postId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo eliminar la publicación.");
+    } finally {
+      finishUpdate();
     }
   }
 
   async function toggleReaction(post: Post) {
     setBusyPosts((current) => ({ ...current, [post.id]: true }));
     setError("");
+    const finishUpdate = beginLocalUpdate();
     try {
       const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${post.id}/reaction`), {
         method: post.is_reacted ? "DELETE" : "PUT",
@@ -251,6 +270,7 @@ function Feed({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo actualizar la reacción.");
     } finally {
+      finishUpdate();
       setBusyPosts((current) => ({ ...current, [post.id]: false }));
     }
   }
@@ -258,14 +278,27 @@ function Feed({
   async function toggleComments(postId: string) {
     const shouldOpen = !openComments[postId];
     setOpenComments((current) => ({ ...current, [postId]: shouldOpen }));
-    if (!shouldOpen || comments[postId]) return;
+    if (!shouldOpen) {
+      setComments((current) => {
+        const remaining = { ...current };
+        delete remaining[postId];
+        return remaining;
+      });
+      return;
+    }
+    const finishUpdate = beginLocalUpdate();
     try {
-      const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${postId}/comments`));
-      if (!response.ok) throw new Error("No se pudieron cargar los comentarios.");
-      const page = (await response.json()) as CommentPage;
-      setComments((current) => ({ ...current, [postId]: page.items }));
+      const latest = await latestComments(postId);
+      if (latest === null) {
+        setItems((current) => current.filter((item) => item.id !== postId));
+        setError("La publicación ya no está disponible.");
+        return;
+      }
+      setComments((current) => ({ ...current, [postId]: latest }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudieron cargar los comentarios.");
+    } finally {
+      finishUpdate();
     }
   }
 
@@ -275,6 +308,7 @@ function Feed({
     if (!draft.trim()) return;
     setBusyPosts((current) => ({ ...current, [postId]: true }));
     setError("");
+    const finishUpdate = beginLocalUpdate();
     try {
       const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${postId}/comments`), {
         method: "POST",
@@ -283,19 +317,21 @@ function Feed({
       });
       if (!response.ok) throw new Error("No se pudo publicar el comentario.");
       const comment = (await response.json()) as Comment;
-      setComments((current) => ({ ...current, [postId]: [...(current[postId] || []), comment] }));
+      setComments((current) => ({ ...current, [postId]: [...(current[postId] || []), comment].slice(-50) }));
       setCommentDrafts((current) => ({ ...current, [postId]: "" }));
       setItems((current) => current.map((item) => item.id === postId
         ? { ...item, comment_count: item.comment_count + 1 } : item));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo publicar el comentario.");
     } finally {
+      finishUpdate();
       setBusyPosts((current) => ({ ...current, [postId]: false }));
     }
   }
 
   async function removeComment(postId: string, commentId: string) {
     setError("");
+    const finishUpdate = beginLocalUpdate();
     try {
       const response = await authenticatedFetch(apiUrl(`/api/v1/social/comments/${commentId}`), { method: "DELETE" });
       if (!response.ok) throw new Error("No se pudo eliminar el comentario.");
@@ -307,6 +343,8 @@ function Feed({
         ? { ...item, comment_count: Math.max(0, item.comment_count - 1) } : item));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo eliminar el comentario.");
+    } finally {
+      finishUpdate();
     }
   }
 
@@ -322,7 +360,6 @@ function Feed({
           <button className="feed-action" type="button" onClick={onNotifications}>
             {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
           </button>
-          {!focusedPost && <button className="feed-action" type="button" onClick={onManageBlocks}>Cuentas bloqueadas</button>}
           {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>
@@ -385,7 +422,8 @@ function Feed({
       ) : eligible === false ? (
         <div className="feed-state feed-gated">
           <h3>Tu comunidad todavía no está habilitada</h3>
-          <p>Para ver y compartir publicaciones necesitás una vinculación comunitaria aprobada. La creación de cuenta y la verificación del correo no reemplazan esa aprobación.</p>
+          <p>Para ver y compartir publicaciones necesitás una vinculación comunitaria aprobada.</p>
+          <a href="#comunidad">Ver mi vinculación comunitaria</a>
         </div>
       ) : focusedPost && items.length === 0 ? null : items.length === 0 ? (
         <div className="feed-state">

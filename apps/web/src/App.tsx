@@ -1,3 +1,4 @@
+import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { authenticatedFetch, getApiHealth, setCsrfToken, setUnauthorizedHandler } from "./api/client";
@@ -13,7 +14,27 @@ type Account = { id: string; email: string };
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
 
+const workspaceViews = [
+  { id: "inicio", name: "Inicio" },
+  { id: "comunidad", name: "Comunidad" },
+  { id: "configuracion", name: "Configuración" },
+  { id: "seguridad", name: "Seguridad" },
+] as const;
+
+function currentWorkspaceView() {
+  const id = window.location.hash.slice(1);
+  return workspaceViews.find((view) => view.id === id) ?? workspaceViews[0];
+}
+
 export default function App() {
+  const [view, setView] = useState(currentWorkspaceView);
+
+  useEffect(() => {
+    const update = () => setView(currentWorkspaceView());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+
   const [apiState, setApiState] = useState<ApiState>("loading");
   const [mode, setMode] = useState<AuthMode>(() => {
     const path = window.location.pathname;
@@ -26,9 +47,6 @@ export default function App() {
   accountRef.current = account;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [changingPassword, setChangingPassword] = useState(false);
   const [verificationToken, setVerificationToken] = useState(
     new URLSearchParams(window.location.search).get("token") ?? "",
   );
@@ -43,8 +61,6 @@ export default function App() {
       setAccount(null);
       setCsrfToken(null);
       setPassword("");
-      setCurrentPassword("");
-      setNewPassword("");
       setError("");
       setNotice("Tu sesión venció. Iniciá sesión nuevamente para continuar.");
       setMode("login");
@@ -209,28 +225,12 @@ export default function App() {
     }
   }
 
-  async function updatePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setChangingPassword(true);
+  function passwordChanged() {
+    setCsrfToken(null);
+    setAccount(null);
+    setMode("login");
     setError("");
-    setNotice("");
-    try {
-      const response = await authenticatedFetch(`${AUTH_URL}/password/change`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-      });
-      if (!response.ok) throw new Error("No se pudo cambiar la contraseña. Verificá la contraseña actual.");
-      setCsrfToken(null);
-      setAccount(null);
-      setCurrentPassword("");
-      setNewPassword("");
-      setNotice("La contraseña cambió. Iniciá sesión nuevamente.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo cambiar la contraseña.");
-    } finally {
-      setChangingPassword(false);
-    }
+    setNotice("La contraseña cambió. Iniciá sesión nuevamente.");
   }
 
   function switchMode(next: AuthMode) {
@@ -251,7 +251,7 @@ export default function App() {
   return (
     <main className="page-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="FaceSud, inicio">
+        <a className="brand" href={account ? "#inicio" : "/"} aria-label="FaceSud, inicio">
           <span className="brand-mark">F</span>
           <span>FaceSud</span>
         </a>
@@ -266,11 +266,12 @@ export default function App() {
               <span className="workspace-brand">FaceSud</span>
             </div>
             <nav className="workspace-navigation" aria-label="Navegación principal">
-              <div className="workspace-nav-label">TU ESPACIO</div>
-              <a className="workspace-nav-item" href="/" aria-current="page">
-                <span aria-hidden="true">⌂</span>
-                <span>Inicio</span>
-              </a>
+              {workspaceViews.map((item) => (
+                <a className="workspace-nav-item" key={item.id} href={`#${item.id}`}
+                  aria-current={item.id === view.id ? "page" : undefined}>
+                  {item.name}
+                </a>
+              ))}
             </nav>
             <AccountIdentity email={account.email} />
           </aside>
@@ -279,55 +280,16 @@ export default function App() {
             <header className="workspace-header">
               <div>
                 <div className="eyebrow">FACE SUD · COMUNIDAD</div>
-                <h1 className="workspace-title">Inicio</h1>
+                <h1 className="workspace-title">{view.name}</h1>
               </div>
               <div className="workspace-header-actions"><span className="workspace-user">{account.email}</span><button className="text-button" type="button" onClick={logout} disabled={loading}>Cerrar sesión</button></div>
             </header>
 
-            <section className="workspace-welcome">
-              <div>
-                <div className="eyebrow">BIENVENIDO A FACESUD</div>
-                <h2>Tu comunidad empieza acá.</h2>
-                <p>Estamos preparando el espacio para conectar, compartir experiencias y fortalecer vínculos.</p>
-              </div>
-              <div className="workspace-welcome-mark" aria-hidden="true">F</div>
-            </section>
-
-            <div className="workspace-content-grid">
-              <section className="workspace-panel" aria-labelledby="community-status-title">
-                <div className="workspace-panel-heading">
-                  <div>
-                    <div className="eyebrow">ESTADO DEL PROYECTO</div>
-                    <h2 id="community-status-title">Estamos construyendo FaceSud</h2>
-                  </div>
-                  <span className="status-pill">En desarrollo</span>
-                </div>
-                <p className="workspace-panel-copy">La cuenta, el perfil propio, la vinculación comunitaria y el feed por unidad ya están disponibles.</p>
-                <ul className="workspace-stage-list">
-                  <li><span className="stage-indicator complete" aria-hidden="true">✓</span><span><strong>Cuenta y acceso seguro</strong><small>Disponible</small></span></li>
-                  <li><span className="stage-indicator pending" aria-hidden="true">•</span><span><strong>Feed comunitario</strong><small>Disponible para miembros aprobados de la misma unidad</small></span></li>
-                </ul>
-              </section>
-
-              <section className="workspace-panel account-settings" aria-labelledby="account-settings-title">
-                <div className="eyebrow">SEGURIDAD</div>
-                <h2 id="account-settings-title">Tu cuenta</h2>
-                <p className="workspace-panel-copy">Sesión iniciada con <strong>{account.email}</strong>.</p>
-                {error && <div className="feedback error" role="alert">{error}</div>}
-                {notice && <div className="feedback success" role="status">{notice}</div>}
-                <form onSubmit={updatePassword} className="password-change-form">
-                  <h3>Cambiar contraseña</h3>
-                  <label htmlFor="current-password">Contraseña actual</label>
-                  <input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
-                  <label htmlFor="new-password">Nueva contraseña</label>
-                  <input id="new-password" type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-                  <button className="primary-button" type="submit" disabled={changingPassword}>{changingPassword ? "Actualizando…" : "Cambiar contraseña"}</button>
-                </form>
-              </section>
-            </div>
-            <CommunityFeed />
-            <CommunityWorkspace />
-            <ProfileEditor />
+            {error && <div className="feedback error" role="alert">{error}</div>}
+            {view.id === "inicio" && <CommunityFeed />}
+            {view.id === "comunidad" && <CommunityWorkspace />}
+            {view.id === "configuracion" && <ProfileEditor />}
+            {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} />}
           </div>
         </section>
       ) : (

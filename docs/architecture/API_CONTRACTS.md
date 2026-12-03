@@ -122,7 +122,7 @@ Las rutas de Community aplican `Cache-Control: no-store` y `Vary: Cookie` cuando
 Lista unidades activas disponibles. No expone cuentas ni vinculaciones.
 
 ### POST /api/v1/community/units
-Solo cuentas cuyo correo figure en `COMMUNITY_REVIEWER_EMAILS` pueden crear unidades. Request: `name`, `unit_type` (branch/ward/stake), `country_code` ISO alpha-2, y ubicación opcional. Una unidad hija solo puede tener como padre una unidad compatible del mismo país. No hay borrado físico ni edición pública de unidades.
+Solo cuentas cuyo correo figure en `COMMUNITY_REVIEWER_EMAILS` pueden crear unidades. Request: `name`, `unit_type` (branch/ward/stake), `country_code` ISO alpha-2, y ubicación opcional. Una unidad hija solo puede tener como padre una unidad compatible del mismo país. La respuesta incluye `joined`. Si el creador no tiene una vinculación aprobada, la creación le concede una vinculación provisional a la unidad en la misma transacción y revoca cualquier solicitud pendiente. Si ya está vinculado, conserva su unidad y `joined` vale `false`. No hay borrado físico ni edición pública de unidades.
 
 ### POST /api/v1/community/membership-requests
 Requiere sesión y CSRF. Request: `unit_id`. Solo cuentas activas pueden solicitar. Se permite una solicitud pendiente por cuenta y una vinculación aprobada por cuenta. La respuesta marca `provisional: true`; no se solicita ni almacena cédula ni documentos.
@@ -165,6 +165,10 @@ Requiere sesión, Origin permitido y CSRF. Agrega una reacción positiva única 
 
 ### DELETE /api/v1/social/posts/{post_id}/reaction
 Requiere sesión, Origin permitido y CSRF. Elimina la reacción de la cuenta autenticada si existe. Operación idempotente. Devuelve el resumen actualizado.
+
+### GET /api/v1/social/interactions
+
+Requiere sesión activa. Recibe entre 1 y 50 valores `post_ids` y devuelve un mapa de publicaciones visibles a sus conteos y la reacción del lector. Omite publicaciones inaccesibles. Devuelve 403 si el lector carece de vinculación aprobada. El endpoint de comentarios acepta `latest=true` para devolver el tramo más reciente en orden cronológico. Las consultas de resúmenes y los comentarios con `background=true` no renuevan la inactividad.
 
 El feed incluye comment_count, reaction_count e is_reacted. No se ofrece un listado de personas que reaccionaron. Todos los endpoints de comentarios y reacciones respetan D-025 y aplican Cache-Control: no-store y Vary: Cookie.
 

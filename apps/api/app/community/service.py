@@ -19,7 +19,11 @@ def list_active_units(db: Session) -> list[OrganizationUnit]:
     ))
 
 
-def create_unit(db: Session, *, name: str, unit_type, country_code: str, parent_id, administrative_area, locality):
+def create_unit(
+    db: Session, *, creator_id: uuid.UUID, name: str, unit_type, country_code: str,
+    parent_id, administrative_area, locality,
+) -> tuple[OrganizationUnit, bool]:
+    _lock_active_account(db, creator_id)
     if parent_id is not None:
         parent = db.scalar(select(OrganizationUnit).where(OrganizationUnit.id == parent_id).with_for_update())
         if parent is None or parent.status != UnitStatus.ACTIVE:
@@ -35,13 +39,36 @@ def create_unit(db: Session, *, name: str, unit_type, country_code: str, parent_
     )
     db.add(unit)
     db.flush()
-    return unit
+    memberships = db.scalars(
+        select(UnitMembership).where(
+            UnitMembership.account_id == creator_id,
+            UnitMembership.status.in_([MembershipStatus.APPROVED, MembershipStatus.PENDING]),
+        )
+    ).all()
+    if any(item.status == MembershipStatus.APPROVED for item in memberships):
+        return unit, False
+
+    now = datetime.now(timezone.utc)
+    for pending in memberships:
+        pending.status = MembershipStatus.REVOKED
+        pending.reviewed_at = now
+        pending.review_note = "Superseded by joining a newly created unit."
+    db.add(UnitMembership(
+        account_id=creator_id, unit_id=unit.id, status=MembershipStatus.APPROVED,
+        reviewed_at=now, review_note="Provisional membership granted on unit creation.",
+    ))
+    db.flush()
+    return unit, True
 
 
-def request_membership(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -> UnitMembership:
+def _lock_active_account(db: Session, account_id: uuid.UUID) -> None:
     account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
     if account is None or account.status != AccountStatus.ACTIVE:
         raise CommunityRuleError("An active account is required.")
+
+
+def request_membership(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -> UnitMembership:
+    _lock_active_account(db, account_id)
     unit = db.scalar(select(OrganizationUnit).where(
         OrganizationUnit.id == unit_id, OrganizationUnit.status == UnitStatus.ACTIVE
     ))
@@ -88,14 +115,19 @@ def list_review_requests(db: Session) -> list[tuple[UnitMembership, Organization
 def review_membership(
     db: Session, *, request_id: uuid.UUID, reviewer_id: uuid.UUID, decision: MembershipStatus, note: str | None
 ) -> UnitMembership:
+    account_id = db.scalar(
+        select(UnitMembership.account_id).where(
+            UnitMembership.id == request_id, UnitMembership.status == MembershipStatus.PENDING
+        )
+    )
+    if account_id is None:
+        raise CommunityRuleError("Pending request not found.")
+    if account_id == reviewer_id:
+        raise CommunityRuleError("Reviewers cannot decide their own membership request.")
+    _lock_active_account(db, account_id)
     request = db.scalar(select(UnitMembership).where(UnitMembership.id == request_id).with_for_update())
     if request is None or request.status != MembershipStatus.PENDING:
         raise CommunityRuleError("Pending request not found.")
-    if request.account_id == reviewer_id:
-        raise CommunityRuleError("Reviewers cannot decide their own membership request.")
-    account = db.scalar(select(Account).where(Account.id == request.account_id).with_for_update())
-    if account is None or account.status != AccountStatus.ACTIVE:
-        raise CommunityRuleError("The account is no longer active.")
     if decision == MembershipStatus.APPROVED:
         approved = db.scalar(select(UnitMembership).where(
             UnitMembership.account_id == request.account_id, UnitMembership.status == MembershipStatus.APPROVED,
