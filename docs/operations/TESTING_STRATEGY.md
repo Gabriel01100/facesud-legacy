@@ -63,3 +63,7 @@ Distinguir pruebas ejecutadas, pasadas, fallidas y no ejecutadas. No declarar co
 Las pruebas HTTP cubren la autorización de reportes y revisiones por unidad, CSRF, privacidad de la cola, imágenes de revisión, reintentos, auditoría, eliminación del contenido por el autor y exclusión de contenido oculto del feed y sus recursos. La prueba PostgreSQL comprueba reportes simultáneos y resoluciones incompatibles concurrentes.
 
 Las pruebas de bloqueos cubren la visibilidad bilateral, los conteos en conversaciones compartidas, el acceso directo a imágenes, la autorización de desbloqueo, CSRF y la recuperación de visibilidad al quitar un bloqueo.
+
+## Notificaciones de comentarios
+
+Las pruebas HTTP cubren el destinatario correcto, la lectura idempotente, CSRF, paginación, reversión de la transacción, eliminación del comentario y revocación de visibilidad por ocultamiento, bloqueo o cambio de vinculación.

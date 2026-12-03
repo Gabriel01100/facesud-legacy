@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
@@ -15,7 +16,7 @@ from app.media.service import list_post_media, delete_post_images_for_owner
 from app.media.storage import get_media_storage
 from app.models.profile import UserProfile
 from app.social.service import (
-    SocialRuleError, create_post, delete_own_post, interaction_summaries, list_unit_feed,
+    SocialRuleError, create_post, delete_own_post, interaction_summaries, list_unit_feed, require_visible_post,
 )
 
 router = APIRouter(prefix="/api/v1/social", tags=["social"])
@@ -85,6 +86,23 @@ def get_feed(
         next_before=last_item.created_at if has_more and last_item else None,
         next_before_id=last_item.id if has_more and last_item else None,
     )
+
+
+@router.get("/posts/{post_id}", response_model=PostResponse)
+def get_post(
+    post_id: uuid.UUID,
+    session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+) -> PostResponse:
+    viewer_id = session.account_id
+    try:
+        post = require_visible_post(db, post_id=post_id, viewer_id=viewer_id)
+    except SocialRuleError:
+        raise HTTPException(status_code=404, detail="Post not found.") from None
+    profile = db.scalar(select(UserProfile).where(UserProfile.account_id == post.author_account_id))
+    summaries = interaction_summaries(db, post_ids=[post_id], viewer_id=viewer_id)
+    media = list_post_media(db, [post_id])
+    return _post_response(post, profile, viewer_id, summaries.get(post_id), media.get(post_id))
 
 
 @router.post("/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)

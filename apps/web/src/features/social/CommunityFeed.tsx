@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import BlockControl from "../blocks/BlockControl";
+import NotificationInbox from "../notifications/NotificationInbox";
 import BlockedAccounts from "../blocks/BlockedAccounts";
 import { getModerationAccess } from "../moderation/api";
 import ModerationQueue from "../moderation/ModerationQueue";
@@ -52,7 +53,8 @@ function authorLabel(author: Author) {
 
 export default function CommunityFeed() {
   const [canReview, setCanReview] = useState(false);
-  const [view, setView] = useState<"feed" | "moderation" | "blocks">("feed");
+  const [view, setView] = useState<"feed" | "moderation" | "blocks" | "notifications">("feed");
+  const [focusedPost, setFocusedPost] = useState<string>();
   const [feedVersion, setFeedVersion] = useState(0);
   const [blockNotice, setBlockNotice] = useState("");
 
@@ -68,9 +70,19 @@ export default function CommunityFeed() {
 
   if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
   if (view === "blocks") return <BlockedAccounts onClose={() => setView("feed")} />;
+  if (view === "notifications") {
+    return (
+      <NotificationInbox
+        onClose={() => setView("feed")}
+        onOpenPost={(postId) => { setFocusedPost(postId); setView("feed"); }}
+      />
+    );
+  }
   return (
     <Feed
-      key={feedVersion}
+      key={`${feedVersion}-${focusedPost ?? "feed"}`}
+      focusedPost={focusedPost}
+      onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
       blockNotice={blockNotice}
       onReview={canReview ? () => setView("moderation") : undefined}
       onManageBlocks={() => { setBlockNotice(""); setView("blocks"); }}
@@ -83,8 +95,15 @@ export default function CommunityFeed() {
 }
 
 function Feed({
-  blockNotice, onReview, onManageBlocks, onBlocked,
-}: { blockNotice: string; onReview?: () => void; onManageBlocks: () => void; onBlocked: () => void }) {
+  blockNotice, focusedPost, onNotifications, onReview, onManageBlocks, onBlocked,
+}: {
+  blockNotice: string;
+  focusedPost?: string;
+  onNotifications: () => void;
+  onReview?: () => void;
+  onManageBlocks: () => void;
+  onBlocked: () => void;
+}) {
   const [items, setItems] = useState<Post[]>([]);
   const [body, setBody] = useState("");
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
@@ -102,6 +121,18 @@ function Feed({
   const [busyPosts, setBusyPosts] = useState<Record<string, boolean>>({});
 
   const loadFeed = useCallback(async (cursor?: { before: string; before_id: string }) => {
+    if (focusedPost) {
+      const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${focusedPost}`));
+      if (response.status === 404) {
+        setItems([]);
+        setError("La publicación ya no está disponible.");
+        return;
+      }
+      if (!response.ok) throw new Error("No se pudo cargar la publicación.");
+      setItems([await response.json() as Post]);
+      setEligible(true);
+      return;
+    }
     const params = new URLSearchParams({ limit: "20" });
     if (cursor) {
       params.set("before", cursor.before);
@@ -123,7 +154,7 @@ function Feed({
         ? { before: page.next_before, before_id: page.next_before_id }
         : null,
     );
-  }, []);
+  }, [focusedPost]);
 
   useEffect(() => {
     let active = true;
@@ -283,16 +314,19 @@ function Feed({
       <header className="feed-heading">
         <div>
           <div className="eyebrow">TU COMUNIDAD</div>
-          <h2 id="feed-title">Publicaciones</h2>
+          <h2 id="feed-title">{focusedPost ? "Publicación" : "Publicaciones"}</h2>
           <p>Contenido compartido por miembros aprobados de tu misma unidad.</p>
         </div>
         <div>
-          <button className="feed-action" type="button" onClick={onManageBlocks}>Cuentas bloqueadas</button>
-          {onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
+          <button className="feed-action" type="button" onClick={onNotifications}>
+            {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
+          </button>
+          {!focusedPost && <button className="feed-action" type="button" onClick={onManageBlocks}>Cuentas bloqueadas</button>}
+          {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>
 
-      {eligible && (
+      {eligible && !focusedPost && (
         <form className="post-composer" onSubmit={publish}>
           <label htmlFor="post-body">¿Qué querés compartir?</label>
           <textarea
@@ -352,7 +386,7 @@ function Feed({
           <h3>Tu comunidad todavía no está habilitada</h3>
           <p>Para ver y compartir publicaciones necesitás una vinculación comunitaria aprobada. La creación de cuenta y la verificación del correo no reemplazan esa aprobación.</p>
         </div>
-      ) : items.length === 0 ? (
+      ) : focusedPost && items.length === 0 ? null : items.length === 0 ? (
         <div className="feed-state">
           <h3>Tu feed está listo</h3>
           <p>Todavía no hay publicaciones en tu unidad. Podés iniciar la conversación compartiendo algo.</p>

@@ -27,6 +27,8 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 
 - Los miembros pueden reportar publicaciones y comentarios visibles de su unidad. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
 
+- El autor recibe una notificación interna cuando otra cuenta comenta su publicación. Al abrir el aviso se registra como leído.
+
 ## Fuera del MVP
 Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles funcionales del chat y de los aportes deben especificarse antes de sus respectivas implementaciones.
 

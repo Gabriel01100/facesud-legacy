@@ -74,11 +74,12 @@ Incluye:
 - Comentarios, reacciones y hasta cuatro imágenes por publicación.
 - Reportes de publicaciones y comentarios, cola de revisión por unidad y resoluciones auditadas.
 - Bloqueos entre cuentas desde el feed y gestión privada de bloqueos propios.
+- Notificaciones internas al autor cuando otra persona comenta su publicación.
 - Imágenes normalizadas a WebP, almacenadas en volumen privado local o bucket S3-compatible privado en producción.
 
 Las publicaciones, comentarios, reacciones e imágenes solo son accesibles para cuentas activas con vinculación aprobada en la misma unidad. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
-Todavía no incluye perfiles ajenos, directorios, búsquedas, amistades, chat, notificaciones de producto, aportes/pagos ni integraciones externas. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
+Todavía no incluye perfiles ajenos, directorios, búsquedas, amistades, chat, aportes/pagos ni integraciones externas. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 
 ## Documentación
 

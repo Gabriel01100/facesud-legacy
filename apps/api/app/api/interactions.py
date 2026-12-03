@@ -9,6 +9,7 @@ from app.api.schemas.interactions import (
 )
 from app.core.database import get_db
 from app.models.identity import UserSession
+from app.notifications.service import notify_post_author
 from app.social.service import (
     SocialRuleError, add_reaction, create_comment, delete_own_comment, interaction_summaries,
     list_post_comments, remove_reaction,
@@ -78,11 +79,15 @@ def add_comment(
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
     try:
-        comment, profile = create_comment(
+        comment, profile, post = create_comment(
             db, post_id=post_id, author_id=session.account_id, body=data.body
         )
     except SocialRuleError as exc:
         raise _rule_http_error(exc) from None
+    notify_post_author(
+        db, comment_id=comment.id, author_id=session.account_id, recipient_id=post.author_account_id
+    )
+    db.commit()
     return _comment_response(comment, profile, session.account_id)
 
 

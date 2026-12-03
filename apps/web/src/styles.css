@@ -983,3 +983,15 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   border: 1px solid var(--fs-color-border);
   border-radius: var(--fs-radius-sm);
 }
+
+.notification-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-list time {
+  display: block;
+  color: var(--fs-color-text-secondary);
+}
