@@ -1,12 +1,24 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app.community.access import has_unit_access
+from app.friends.policy import are_friends
 from app.models.comment import Comment
 from app.models.identity import Account, AccountStatus
 from app.models.post import Post
 from app.safety.policy import accounts_can_interact
+
+
+def can_access_post_scope(account_id):
+    return or_(
+        and_(Post.unit_id.is_not(None), has_unit_access(account_id, Post.unit_id)),
+        and_(
+            Post.unit_id.is_(None),
+            or_(Post.author_account_id == account_id, are_friends(account_id, Post.author_account_id)),
+            accounts_can_interact(account_id, Post.author_account_id),
+        ),
+    )
 
 
 def visible_comment_conditions(viewer_id: UUID):
@@ -15,7 +27,7 @@ def visible_comment_conditions(viewer_id: UUID):
         Comment.hidden_at.is_(None),
         accounts_can_interact(viewer_id, Comment.author_account_id),
         Account.status == AccountStatus.ACTIVE,
-        has_unit_access(Comment.author_account_id, Post.unit_id),
+        can_access_post_scope(Comment.author_account_id),
     )
 
 
@@ -28,7 +40,7 @@ def visible_comments_on_own_posts(viewer_id: UUID):
         .where(
             Post.author_account_id == viewer_id,
             Post.hidden_at.is_(None),
-            has_unit_access(viewer_id, Post.unit_id),
+            can_access_post_scope(viewer_id),
             *visible_comment_conditions(viewer_id),
         )
     )

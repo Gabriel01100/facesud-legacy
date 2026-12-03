@@ -9,7 +9,7 @@ from app.api.schemas.community import (
 )
 from app.community.access import has_unit_access
 from app.community.service import (
-    CommunityRuleError, create_unit, get_own_memberships, list_active_units,
+    CommunityRuleError, DuplicateUnitName, create_unit, get_own_memberships, list_active_units,
     list_review_requests, request_membership, review_membership,
 )
 from app.core.config import settings
@@ -78,6 +78,8 @@ def add_unit(
         )
         db.commit()
         return UnitCreatedResponse(**_unit(unit).model_dump(), joined=joined)
+    except DuplicateUnitName as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except CommunityRuleError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

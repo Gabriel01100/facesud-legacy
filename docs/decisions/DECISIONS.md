@@ -190,3 +190,8 @@ Al crear una rama, barrio o estaca, la cuenta revisora queda vinculada provision
 ### Feed de amigos y selección de comunidad
 
 Las amistades son bilaterales y se activan cuando el destinatario acepta la solicitud. Inicio muestra publicaciones de amigos que el lector ya puede ver en su comunidad de publicación. Comunidad permite seleccionar la unidad vinculada o una unidad superior activa. Al seleccionar una estaca se muestran las publicaciones hechas en esa estaca. La selección y la amistad respetan el alcance de cada publicación, los bloqueos y la moderación.
+
+
+### Publicaciones personales y chat deshabilitado
+
+Inicio contiene publicaciones personales propias y de amistades aceptadas. Comunidad contiene publicaciones exclusivamente de la unidad seleccionada. Las publicaciones personales conservan su audiencia aunque el autor o el lector cambien de comunidad. El chat permanece deshabilitado hasta aprobar la política de edad y las salvaguardas.

@@ -255,8 +255,8 @@ La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y v
 
 - `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
 - `GET /api/v1/community/units/me` devuelve todas las unidades con vinculación aprobada y sus unidades superiores activas, sin duplicados.
-- `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones de amistades aceptadas en cualquiera de las comunidades accesibles para el lector. El mismo filtro se aplica a las actualizaciones de Inicio en segundo plano.
-- `POST /api/v1/social/posts` admite `unit_id` si la cuenta tiene acceso. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
+- `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones personales propias y de amistades aceptadas. Una publicación personal carece de unidad comunitaria. El mismo filtro se aplica a las actualizaciones de Inicio en segundo plano.
+- `POST /api/v1/social/posts` acepta `audience: "friends"` sin unidad o `audience: "community"` con una unidad accesible. Si se omite la audiencia se conserva el comportamiento comunitario. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
 - `GET /api/v1/friends` lista amistades y solicitudes de la sesión. Admite cursor `after` y devuelve `next_after`.
 - `POST /api/v1/friends` crea una solicitud mediante `kind` y `content_id` de una publicación o comentario visible. Solo el destinatario puede aceptarla mediante `PUT /api/v1/friends/{id}/accept`. Cualquiera de los participantes puede cancelar, rechazar o quitar la relación con `DELETE /api/v1/friends/{id}`.
 
@@ -269,4 +269,8 @@ El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras
 - `PUT /{id}/accept` acepta la solicitud. Solo puede hacerlo el destinatario mientras ambas cuentas sigan compartiendo una comunidad y puedan interactuar.
 - `DELETE /{id}` permite a un participante rechazar, cancelar o retirar el permiso anterior.
 
-La bandeja aplica acceso comunitario vigente y bloqueos. En esta etapa registra el consentimiento mediante solicitudes; las conversaciones siguen pendientes.
+La bandeja aplica acceso comunitario vigente y bloqueos. Los endpoints de conversación verifican que los participantes sigan compartiendo una comunidad y que el destinatario haya aceptado la solicitud. El chat permanece deshabilitado hasta aprobar la política de edad y salvaguardas. La bandeja expone ese estado como `chat_enabled`. Las rutas de conversación devuelven 403 mientras esté deshabilitado.
+
+Los nombres de unidad se reservan por tipo después de normalizar espacios, mayúsculas y variantes Unicode. Un duplicado nuevo devuelve 409. La migración conserva unidades históricas duplicadas y reserva el nombre de la unidad más antigua de cada conjunto.
+
+Los avatares del feed apuntan a rutas privadas ligadas al contenido. Los reportes de publicaciones personales requieren una asignación explícita en `PERSONAL_MODERATOR_ACCOUNTS` para ser visibles en la cola.

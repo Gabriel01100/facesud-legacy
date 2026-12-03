@@ -12,7 +12,7 @@ import { apiUrl, authenticatedFetch } from "../../api/client";
 import { latestComments, useLiveInteractions } from "./liveInteractions";
 import type { Comment, InteractionSummary, InteractionUpdate } from "./liveInteractions";
 
-type Author = { display_name: string | null; username: string | null };
+type Author = { display_name: string | null; username: string | null; avatar_url: string | null };
 type PostImage = {
   id: string;
   url: string;
@@ -40,6 +40,16 @@ function authorLabel(author: Author) {
   const username = author.username ? `@${author.username}` : null;
   if (author.display_name && username) return `${author.display_name} · ${username}`;
   return author.display_name || username || "Miembro de la comunidad";
+}
+
+function AuthorAvatar({ author }: { author: Author }) {
+  return (
+    <div className="feed-author-mark" aria-hidden="true">
+      {author.avatar_url
+        ? <PrivateImage key={author.avatar_url} url={author.avatar_url} alt="" width={38} height={38} />
+        : (author.display_name || author.username || "M").charAt(0).toUpperCase()}
+    </div>
+  );
 }
 
 export default function CommunityFeed({ unitId }: { unitId?: string }) {
@@ -204,7 +214,7 @@ function Feed({
       const response = await authenticatedFetch(apiUrl("/api/v1/social/posts"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ body, unit_id: unitId }),
+        body: JSON.stringify({ body, unit_id: unitId, audience: friendsOnly ? "friends" : "community" }),
       });
       if (response.status === 403) {
         setEligible(false);
@@ -231,7 +241,7 @@ function Feed({
       if (imageInputRef.current) imageInputRef.current.value = "";
       setNotice(imageUploadFailed
         ? "La publicación se creó, pero alguna imagen no pudo cargarse."
-        : "Tu publicación se compartió con tu unidad.");
+        : friendsOnly ? "Tu publicación se compartió con tus amigos." : "Tu publicación se compartió con tu unidad.");
       await loadFeed();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo publicar.");
@@ -368,7 +378,7 @@ function Feed({
         <div>
           <div className="eyebrow">TU COMUNIDAD</div>
           <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : "Publicaciones de la comunidad"}</h2>
-          {!focusedPost && <p>{friendsOnly ? "Publicaciones de tus amigos en comunidades a las que tenés acceso." : "Contenido compartido en la comunidad seleccionada."}</p>}
+          {!focusedPost && <p>{friendsOnly ? "Publicaciones personales tuyas y de tus amigos." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
           {friendsOnly && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
@@ -379,7 +389,7 @@ function Feed({
         </div>
       </header>
 
-      {eligible && !focusedPost && !friendsOnly && (
+      {eligible && !focusedPost && (
         <form className="post-composer" onSubmit={publish}>
           <label htmlFor="post-body">¿Qué querés compartir?</label>
           <textarea
@@ -388,7 +398,7 @@ function Feed({
             onChange={(event) => setBody(event.target.value)}
             maxLength={2000}
             rows={4}
-            placeholder="Escribí una publicación para tu comunidad…"
+            placeholder={friendsOnly ? "Escribí una publicación para tus amigos…" : "Escribí una publicación para tu comunidad…"}
             required
           />
           <label className="post-image-picker">
@@ -452,9 +462,7 @@ function Feed({
           {items.map((post) => (
             <article className="feed-post" key={post.id}>
               <header className="feed-post-header">
-                <div className="feed-author-mark" aria-hidden="true">
-                  {(post.author.display_name || post.author.username || "M").charAt(0).toUpperCase()}
-                </div>
+                <AuthorAvatar author={post.author} />
                 <div className="feed-author">
                   <CommunityProfileLink
                     kind="post" contentId={post.id} label={authorLabel(post.author)}
@@ -496,7 +504,8 @@ function Feed({
                   <div className="feed-comment-list">
                     {(comments[post.id] || []).map((comment) => (
                       <div className="feed-comment" key={comment.id}>
-                        <div>
+                        <AuthorAvatar author={comment.author} />
+                        <div className="feed-comment-content">
                           <CommunityProfileLink
                             kind="comment" contentId={comment.id} label={authorLabel(comment.author)}
                             canOpen={!comment.is_mine}

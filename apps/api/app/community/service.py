@@ -1,7 +1,9 @@
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
@@ -9,6 +11,10 @@ from app.models.identity import Account, AccountStatus
 
 
 class CommunityRuleError(Exception):
+    pass
+
+
+class DuplicateUnitName(CommunityRuleError):
     pass
 
 
@@ -33,12 +39,21 @@ def create_unit(
             raise CommunityRuleError("Invalid parent unit type.")
         if parent.country_code != country_code:
             raise CommunityRuleError("Parent and child units must belong to the same country.")
+    name_key = " ".join(unicodedata.normalize("NFKC", name).casefold().split())
     unit = OrganizationUnit(
-        name=name, unit_type=unit_type, country_code=country_code, parent_id=parent_id,
+        name=name, name_key=name_key, unit_type=unit_type, country_code=country_code, parent_id=parent_id,
         administrative_area=administrative_area, locality=locality, status=UnitStatus.ACTIVE,
     )
-    db.add(unit)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(unit)
+            db.flush()
+    except IntegrityError:
+        if db.scalar(select(OrganizationUnit.id).where(
+            OrganizationUnit.unit_type == unit_type, OrganizationUnit.name_key == name_key
+        )) is not None:
+            raise DuplicateUnitName("Ya existe una unidad de este tipo con ese nombre.") from None
+        raise
     db.add(UnitMembership(
         account_id=creator_id, unit_id=unit.id, status=MembershipStatus.APPROVED,
         reviewed_at=datetime.now(timezone.utc), review_note="Provisional membership granted on unit creation.",

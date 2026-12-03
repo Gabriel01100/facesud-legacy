@@ -15,6 +15,7 @@ from app.models.media import MediaAsset
 from app.media.service import list_post_media, delete_post_images_for_owner
 from app.media.storage import get_media_storage
 from app.models.profile import UserProfile
+from app.profiles.avatar_service import accounts_with_avatar
 from app.social.service import (
     SocialRuleError, create_post, delete_own_post, interaction_summaries, list_unit_feed, require_visible_post,
 )
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/api/v1/social", tags=["social"])
 
 def _post_response(
     post: Post, profile: UserProfile | None, viewer_id: uuid.UUID, summary: dict | None = None,
-    images: list[MediaAsset] | None = None,
+    images: list[MediaAsset] | None = None, has_avatar: bool = False,
 ) -> PostResponse:
     return PostResponse(
         id=post.id,
@@ -32,6 +33,7 @@ def _post_response(
         created_at=post.created_at,
         is_mine=post.author_account_id == viewer_id,
         author=PostAuthorResponse(
+            avatar_url=f"/api/v1/profile/from-content/post/{post.id}/avatar" if has_avatar else None,
             display_name=profile.display_name if profile and profile.display_name else None,
             username=profile.username if profile and profile.username else None,
         ),
@@ -79,8 +81,12 @@ def get_feed(
         db, post_ids=[post.id for post, _ in rows], viewer_id=session.account_id
     )
     media_by_post = list_post_media(db, [post.id for post, _ in rows])
+    avatars = accounts_with_avatar(db, {post.author_account_id for post, _ in rows})
     items = [
-        _post_response(post, profile, session.account_id, summaries.get(post.id), media_by_post.get(post.id, []))
+        _post_response(
+            post, profile, session.account_id, summaries.get(post.id), media_by_post.get(post.id, []),
+            post.author_account_id in avatars,
+        )
         for post, profile in rows
     ]
     last_item = items[-1] if items else None
@@ -105,7 +111,8 @@ def get_post(
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == post.author_account_id))
     summaries = interaction_summaries(db, post_ids=[post_id], viewer_id=viewer_id)
     media = list_post_media(db, [post_id])
-    return _post_response(post, profile, viewer_id, summaries.get(post_id), media.get(post_id))
+    avatars = accounts_with_avatar(db, {post.author_account_id})
+    return _post_response(post, profile, viewer_id, summaries.get(post_id), media.get(post_id), bool(avatars))
 
 
 @router.post("/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
@@ -118,10 +125,13 @@ def add_post(
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
     try:
-        post, profile = create_post(db, author_id=session.account_id, body=data.body, unit_id=data.unit_id)
+        post, profile = create_post(
+            db, author_id=session.account_id, body=data.body, unit_id=data.unit_id, personal=data.audience == "friends"
+        )
     except SocialRuleError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
-    return _post_response(post, profile, session.account_id)
+    avatars = accounts_with_avatar(db, {post.author_account_id})
+    return _post_response(post, profile, session.account_id, has_avatar=bool(avatars))
 
 
 @router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)

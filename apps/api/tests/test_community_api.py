@@ -304,3 +304,19 @@ def test_independent_requests_and_approvals_for_two_communities(monkeypatch):
         assert member.get("/api/v1/profile/me").status_code == 200
     finally:
         cleanup(member, reviewer, engine=engine)
+
+
+def test_unit_name_is_unique_by_type_after_normalization(monkeypatch):
+    reviewer, unused, engine = build_clients()
+    try:
+        seed_account(engine, "reviewer@example.com")
+        monkeypatch.setattr(settings, "community_reviewer_emails", "reviewer@example.com")
+        headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": login(reviewer, "reviewer@example.com")}
+        path = "/api/v1/community/units"
+        initial = {"name": "Estaca Varela", "unit_type": "stake", "country_code": "AR"}
+        assert reviewer.post(path, json=initial, headers=headers).status_code == 201
+        repeated = {**initial, "name": "  ESTACA   VARELA  ", "country_code": "UY"}
+        assert reviewer.post(path, json=repeated, headers=headers).status_code == 409
+        assert len(reviewer.get(path).json()) == 1
+    finally:
+        cleanup(reviewer, unused, engine=engine)

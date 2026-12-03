@@ -7,7 +7,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.community.access import has_unit_access
-from app.friends.policy import are_friends
 from app.models.comment import Comment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
@@ -15,7 +14,7 @@ from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
 from app.safety.policy import accounts_can_interact
-from app.social.visibility import visible_comment_conditions
+from app.social.visibility import can_access_post_scope, visible_comment_conditions
 
 
 class SocialRuleError(Exception):
@@ -66,8 +65,8 @@ def _visible_posts(viewer_id: uuid.UUID):
         .where(
             Post.hidden_at.is_(None),
             Account.status == AccountStatus.ACTIVE,
-            has_unit_access(viewer_id, Post.unit_id),
-            has_unit_access(Post.author_account_id, Post.unit_id),
+            can_access_post_scope(viewer_id),
+            or_(Post.unit_id.is_(None), has_unit_access(Post.author_account_id, Post.unit_id)),
             accounts_can_interact(viewer_id, Post.author_account_id),
         )
     )
@@ -76,26 +75,31 @@ def _visible_posts(viewer_id: uuid.UUID):
 def require_visible_post(
     db: Session, *, post_id: uuid.UUID, viewer_id: uuid.UUID, lock: bool = False
 ) -> Post:
-    _active_direct_unit(db, viewer_id)
-    query = _visible_posts(viewer_id).where(Post.id == post_id)
+    query = _visible_posts(viewer_id)
+    if db.scalar(select(Account.status).where(Account.id == viewer_id)) != AccountStatus.ACTIVE:
+        raise SocialRuleError("An active account is required.")
+    query = query.where(Post.id == post_id)
     if lock:
         query = query.with_for_update(of=Post)
     post = db.scalar(query)
     if post is None:
+        _active_direct_unit(db, viewer_id)
         raise SocialRuleError("Post not found.")
     return post
 
 
 def create_post(
-    db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None
+    db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, personal: bool = False
 ) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
     if account is None or account.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
-    membership = _approved_membership(db, author_id)
-    target_unit = unit_id or membership.unit_id
-    if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
-        raise SocialRuleError("This community is unavailable.")
+    target_unit = None
+    if not personal:
+        membership = _approved_membership(db, author_id)
+        target_unit = unit_id or membership.unit_id
+        if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
+            raise SocialRuleError("This community is unavailable.")
     post = Post(author_account_id=author_id, unit_id=target_unit, body=body)
     db.add(post)
     db.flush()
@@ -108,7 +112,6 @@ def list_unit_feed(
     before_id: uuid.UUID | None = None, post_ids: list[uuid.UUID] | None = None,
     unit_id: uuid.UUID | None = None, friends_only: bool = False,
 ):
-    direct_unit = _active_direct_unit(db, viewer_id)
     if (before is None) != (before_id is None):
         raise SocialRuleError("Both cursor values must be provided together.")
 
@@ -116,8 +119,9 @@ def list_unit_feed(
         UserProfile, UserProfile.account_id == Post.author_account_id
     )
     if friends_only:
-        query = query.where(are_friends(viewer_id, Post.author_account_id))
+        query = query.where(Post.unit_id.is_(None))
     elif post_ids is None or unit_id is not None:
+        direct_unit = _active_direct_unit(db, viewer_id)
         query = query.where(Post.unit_id == (unit_id or direct_unit))
     if post_ids is not None:
         query = query.where(Post.id.in_(post_ids))
@@ -166,7 +170,7 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
             Reaction.post_id.in_(post_ids),
             accounts_can_interact(viewer_id, Reaction.account_id),
             Account.status == AccountStatus.ACTIVE,
-            has_unit_access(Reaction.account_id, Post.unit_id),
+            can_access_post_scope(Reaction.account_id),
         )
         .group_by(Reaction.post_id)
     ).all()

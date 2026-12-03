@@ -53,3 +53,36 @@ def test_messages_require_current_shared_access_and_respect_blocks(community):
     assert reader.post(REQUESTS, json=data, headers=reader_headers).status_code == 404
     assert author.get(REQUESTS).json()["items"] == []
     assert author.put(url, headers=author_headers).status_code == 404
+
+
+def test_private_conversation_requires_flag_consent_and_current_access(community, monkeypatch):
+    from app.api import messaging
+
+    (reader, author, neighbor), (reader_headers, author_headers, neighbor_headers), _, _ = community
+    post_id = make_post(author, author_headers, "Publicación")
+    assert reader.post(REQUESTS, json={"kind": "post", "content_id": post_id}, headers=reader_headers).status_code == 204
+    request, = author.get(REQUESTS).json()["items"]
+    consent = f'{REQUESTS}/{request["id"]}/accept'
+    messages = f'{REQUESTS}/{request["id"]}/messages'
+
+    monkeypatch.setattr(messaging, "PRIVATE_CHAT_ENABLED", False)
+    assert reader.get(messages).status_code == 403
+    assert not reader.get(REQUESTS).json()["chat_enabled"]
+    monkeypatch.setattr(messaging, "PRIVATE_CHAT_ENABLED", True)
+    assert reader.get(messages).status_code == 404
+    assert reader.post(messages, json={"body": "Antes"}, headers=reader_headers).status_code == 404
+    assert author.put(consent, headers=author_headers).status_code == 204
+
+    assert neighbor.get(messages).status_code == 404
+    assert neighbor.post(messages, json={"body": "Tercero"}, headers=neighbor_headers).status_code == 404
+    assert reader.post(messages, json={"body": "Sin CSRF"}, headers=ORIGIN).status_code == 403
+    assert reader.post(messages, json={"body": " "}, headers=reader_headers).status_code == 422
+    first = reader.post(messages, json={"body": "Hola"}, headers=reader_headers)
+    assert first.status_code == 201
+    assert author.post(messages, json={"body": "Hola, ¿cómo estás?"}, headers=author_headers).status_code == 201
+    last = reader.get(messages, params={"limit": 1}).json()
+    assert last["items"][0]["is_mine"] is False
+    assert reader.get(messages, params={"before": last["next_before"]}).json()["items"] == [first.json()]
+    assert create_block(reader, reader_headers, post_id).status_code == 204
+    assert author.get(messages).status_code == 404
+    assert author.post(messages, json={"body": "Bloqueado"}, headers=author_headers).status_code == 404

@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import case, delete, or_, select
+from sqlalchemy import and_, case, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.community.access import share_community
 from app.models.identity import Account, AccountStatus
 from app.models.message_request import MessageRequest
+from app.models.private_message import PrivateMessage
 from app.models.profile import UserProfile
 from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
@@ -38,7 +39,7 @@ def _visible_requests(account_id: UUID):
 
 def request_contact(db: Session, *, sender_id: UUID, kind: TargetKind, content_id: UUID) -> None:
     other_id, _ = visible_content_author(db, viewer_id=sender_id, kind=kind, target_id=content_id)
-    if other_id == sender_id:
+    if other_id == sender_id or not db.scalar(select(share_community(sender_id, other_id))):
         raise SocialRuleError("Content not found.")
     low, high = sorted((sender_id, other_id))
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
@@ -75,3 +76,37 @@ def accept_request(db: Session, *, account_id: UUID, request_id: UUID) -> bool:
 
 def remove_request(db: Session, *, account_id: UUID, request_id: UUID) -> None:
     db.execute(delete(MessageRequest).where(MessageRequest.id == request_id, _participant(account_id)))
+
+
+def require_conversation(db: Session, *, account_id: UUID, request_id: UUID, lock: bool = False) -> None:
+    query = _visible_requests(account_id).where(
+        MessageRequest.id == request_id, MessageRequest.accepted_at.is_not(None)
+    )
+    if lock:
+        query = query.with_for_update(of=MessageRequest)
+    if db.scalar(query) is None:
+        raise SocialRuleError("Conversation not found.")
+
+
+def list_messages(
+    db: Session, *, account_id: UUID, request_id: UUID, before: UUID | None, limit: int
+) -> list[PrivateMessage]:
+    require_conversation(db, account_id=account_id, request_id=request_id)
+    query = select(PrivateMessage).where(PrivateMessage.request_id == request_id)
+    if before is not None:
+        anchor = db.scalar(query.where(PrivateMessage.id == before))
+        if anchor is None:
+            raise SocialRuleError("Conversation cursor not found.")
+        query = query.where(or_(
+            PrivateMessage.created_at < anchor.created_at,
+            and_(PrivateMessage.created_at == anchor.created_at, PrivateMessage.id < anchor.id),
+        ))
+    return list(db.scalars(query.order_by(PrivateMessage.created_at.desc(), PrivateMessage.id.desc()).limit(limit)))
+
+
+def send_message(db: Session, *, account_id: UUID, request_id: UUID, body: str) -> PrivateMessage:
+    require_conversation(db, account_id=account_id, request_id=request_id, lock=True)
+    message = PrivateMessage(request_id=request_id, sender_id=account_id, body=body)
+    db.add(message)
+    db.flush()
+    return message

@@ -30,6 +30,7 @@ class MembershipStatus(str, enum.Enum):
 
 class OrganizationUnit(Base):
     __tablename__ = "community_organization_units"
+    __table_args__ = (Index("uq_community_unit_name", "unit_type", "name_key", unique=True),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -37,6 +38,7 @@ class OrganizationUnit(Base):
     )
     unit_type: Mapped[UnitType] = mapped_column(Enum(UnitType, native_enum=False, length=16, values_callable=lambda members: [item.value for item in members]), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    name_key: Mapped[str | None] = mapped_column(Text)
     country_code: Mapped[str] = mapped_column(String(2), nullable=False)
     administrative_area: Mapped[str | None] = mapped_column(String(120), nullable=True)
     locality: Mapped[str | None] = mapped_column(String(120), nullable=True)

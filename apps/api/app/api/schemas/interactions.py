@@ -18,6 +18,7 @@ class CommentCreateRequest(BaseModel):
 
 
 class CommentAuthorResponse(BaseModel):
+    avatar_url: str | None = None
     display_name: str | None
     username: str | None
 

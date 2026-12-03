@@ -13,7 +13,7 @@ export async function listMessageRequests(after?: string) {
   const query = after ? `?${new URLSearchParams({ after })}` : "";
   const response = await authenticatedFetch(apiUrl(path + query));
   if (!response.ok) throw new Error("No se pudieron cargar las solicitudes.");
-  return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null }>;
+  return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null; chat_enabled: boolean }>;
 }
 
 export async function sendMessageRequest(kind: "post" | "comment", contentId: string) {
@@ -30,4 +30,30 @@ export async function decideMessageRequest(id: string, accept: boolean) {
     method: accept ? "PUT" : "DELETE",
   });
   if (!response.ok) throw new Error("No se pudo actualizar la solicitud.");
+}
+
+export type Message = {
+  id: string;
+  body: string;
+  created_at: string;
+  is_mine: boolean;
+};
+
+export async function getMessages(requestId: string, before?: string, signal?: AbortSignal) {
+  const query = before ? `?${new URLSearchParams({ before })}` : "";
+  const response = await authenticatedFetch(apiUrl(`${path}/${requestId}/messages${query}`), { signal });
+  if (response.status === 403 || response.status === 404) return null;
+  if (!response.ok) throw new Error("No se pudieron cargar los mensajes.");
+  return response.json() as Promise<{ items: Message[]; next_before: string | null }>;
+}
+
+export async function sendMessage(requestId: string, body: string) {
+  const response = await authenticatedFetch(apiUrl(`${path}/${requestId}/messages`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body }),
+  });
+  if (response.status === 403 || response.status === 404) return null;
+  if (!response.ok) throw new Error("No se pudo enviar el mensaje.");
+  return response.json() as Promise<Message>;
 }

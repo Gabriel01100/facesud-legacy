@@ -15,7 +15,7 @@ TargetKind = Literal["post", "comment"]
 
 def visible_content_author(
     db: Session, *, kind: TargetKind, target_id: uuid.UUID, viewer_id: uuid.UUID, lock: bool = True
-) -> tuple[uuid.UUID, uuid.UUID]:
+) -> tuple[uuid.UUID, uuid.UUID | None]:
     if kind == "post":
         post = require_visible_post(db, post_id=target_id, viewer_id=viewer_id, lock=lock)
         return post.author_account_id, post.unit_id

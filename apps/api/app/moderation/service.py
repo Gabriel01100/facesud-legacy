@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -24,12 +24,13 @@ class ModerationError(Exception):
         self.status_code = status_code
 
 
-def moderator_units(db: Session, account_id: uuid.UUID) -> list[uuid.UUID]:
+def moderator_units(db: Session, account_id: uuid.UUID) -> list[uuid.UUID | None]:
     assignments = settings.moderation_unit_accounts or {}
     assigned = [unit_id for unit_id, accounts in assignments.items() if account_id in accounts]
+    authorized: list[uuid.UUID | None] = [None] if account_id in (settings.personal_moderator_accounts or set()) else []
     if not assigned:
-        return []
-    return list(db.scalars(
+        return authorized
+    authorized.extend(db.scalars(
         select(UnitMembership.unit_id)
         .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
         .where(
@@ -39,6 +40,12 @@ def moderator_units(db: Session, account_id: uuid.UUID) -> list[uuid.UUID]:
             UnitMembership.unit_id.in_(assigned),
         )
     ))
+    return authorized
+
+
+def _unit_scope(unit_ids: list[uuid.UUID | None]):
+    community = ContentReport.unit_id.in_([unit_id for unit_id in unit_ids if unit_id is not None])
+    return or_(community, ContentReport.unit_id.is_(None)) if None in unit_ids else community
 
 
 def submit_report(
@@ -63,10 +70,10 @@ def submit_report(
         db.flush()
 
 
-def pending_reports(db: Session, *, unit_ids: list[uuid.UUID]) -> list[tuple[ContentReport, str | None, list[uuid.UUID]]]:
+def pending_reports(db: Session, *, unit_ids: list[uuid.UUID | None]) -> list[tuple[ContentReport, str | None, list[uuid.UUID]]]:
     reports = db.scalars(
         select(ContentReport)
-        .where(ContentReport.unit_id.in_(unit_ids), ContentReport.resolved_at.is_(None))
+        .where(_unit_scope(unit_ids), ContentReport.resolved_at.is_(None))
         .order_by(ContentReport.created_at, ContentReport.id)
         .limit(50)
     ).all()
@@ -88,22 +95,22 @@ def pending_reports(db: Session, *, unit_ids: list[uuid.UUID]) -> list[tuple[Con
     ]
 
 
-def pending_report_post(db: Session, *, unit_ids: list[uuid.UUID], report_id: uuid.UUID):
+def pending_report_post(db: Session, *, unit_ids: list[uuid.UUID | None], report_id: uuid.UUID):
     return db.execute(
         select(ContentReport.target_id, ContentReport.unit_id).where(
-            ContentReport.id == report_id, ContentReport.unit_id.in_(unit_ids),
+            ContentReport.id == report_id, _unit_scope(unit_ids),
             ContentReport.target_kind == "post", ContentReport.resolved_at.is_(None),
         )
     ).one_or_none()
 
 
 def resolve_report(
-    db: Session, *, unit_ids: list[uuid.UUID], report_id: uuid.UUID, resolver_id: uuid.UUID,
+    db: Session, *, unit_ids: list[uuid.UUID | None], report_id: uuid.UUID, resolver_id: uuid.UUID,
     decision: Decision, note: str,
 ) -> None:
     report = db.scalar(
         select(ContentReport)
-        .where(ContentReport.id == report_id, ContentReport.unit_id.in_(unit_ids))
+        .where(ContentReport.id == report_id, _unit_scope(unit_ids))
         .with_for_update()
     )
     if report is None:

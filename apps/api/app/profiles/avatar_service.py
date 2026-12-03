@@ -95,3 +95,9 @@ def read_profile_avatar(
     except MediaStorageError:
         raise
     return avatar, content
+
+
+def accounts_with_avatar(db: Session, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    if not account_ids:
+        return set()
+    return set(db.scalars(select(ProfileAvatar.account_id).where(ProfileAvatar.account_id.in_(account_ids))))

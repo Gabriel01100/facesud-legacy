@@ -16,7 +16,7 @@ from app.moderation.service import (
 router = APIRouter(prefix="/api/v1/moderation", tags=["moderation"])
 
 
-def _require_moderator(db: Session, account_id: UUID) -> list[UUID]:
+def _require_moderator(db: Session, account_id: UUID) -> list[UUID | None]:
     unit_ids = moderator_units(db, account_id)
     if not unit_ids:
         raise HTTPException(status_code=403, detail="Unit moderator permission required.")

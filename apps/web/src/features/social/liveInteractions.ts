@@ -15,7 +15,7 @@ export type Comment = {
   body: string;
   created_at: string;
   is_mine: boolean;
-  author: { display_name: string | null; username: string | null };
+  author: { display_name: string | null; username: string | null; avatar_url: string | null };
 };
 
 export async function latestComments(postId: string, signal?: AbortSignal): Promise<Comment[] | null> {

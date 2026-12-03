@@ -75,12 +75,12 @@ Incluye:
 - Reportes de publicaciones y comentarios, cola de revisión por unidad y resoluciones auditadas.
 - Bloqueos entre cuentas desde el feed y gestión privada de bloqueos propios.
 - Notificaciones internas al autor cuando otra persona comenta su publicación.
-- Solicitudes de amistad y feed de amigos en Inicio. Comunidad permite elegir la unidad vinculada o una unidad superior activa.
+- Solicitudes de amistad y publicaciones personales en Inicio, visibles para el autor y sus amistades aceptadas. Comunidad permite elegir la unidad vinculada o una unidad superior activa.
 - Imágenes normalizadas a WebP, almacenadas en volumen privado local o bucket S3-compatible privado en producción.
 
-Las publicaciones, comentarios, reacciones e imágenes solo son accesibles para cuentas activas con acceso a la comunidad donde se publicó el contenido. La aprobación comunitaria es provisional y no equivale a verificación institucional.
+Las publicaciones y sus interacciones respetan su audiencia. Las publicaciones comunitarias requieren acceso a su unidad. Las personales se comparten con amistades aceptadas. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
-Mensajes incluye una bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. Las conversaciones, los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
+Mensajes incluye una bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. El chat permanece deshabilitado hasta definir la política de edad y salvaguardas. Los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 
 ## Documentación
 

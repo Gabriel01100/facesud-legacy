@@ -22,7 +22,7 @@ class ContentReport(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("community_organization_units.id", ondelete="RESTRICT"))
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("community_organization_units.id", ondelete="RESTRICT"))
     reporter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("identity_accounts.id", ondelete="SET NULL"))
     target_kind: Mapped[str] = mapped_column(String(8))
     # Keep the report and its resolution if the author later deletes the target.
