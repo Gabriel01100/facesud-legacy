@@ -85,7 +85,9 @@ export default function CommunityProfileLink({
                   {messageState === "sending" ? "Enviando…" : "Solicitar conversación"}
                 </button>
               )}
-              {messageState === "error" && <span role="alert">No se pudo enviar la solicitud de mensaje.</span>}
+              {messageState === "error" && (
+                <span role="alert">No se pudo enviar la solicitud. <a href="#mensajes">Revisá tus datos en Mensajes</a>.</span>
+              )}
               {requestState === "sent" ? <span role="status">Solicitud registrada. Consultá Amistades en Inicio.</span> : (
                 <button className="feed-action" type="button" disabled={requestState === "sending"} onClick={() => void sendRequest()}>
                   {requestState === "sending" ? "Enviando…" : "Solicitar amistad"}

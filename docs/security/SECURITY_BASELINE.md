@@ -24,7 +24,7 @@ No almacenar número de miembro, documentos ni pruebas documentales en el MVP. N
 Validar entrada/salida; DTOs explícitos; CORS limitado; consultas parametrizadas; paginación y límites. Validar tipo real y tamaño de archivos, renombrar, almacenar fuera del webroot y usar URLs controladas. No confiar en Content-Type del cliente.
 
 ## Comunidad
-Reportar, bloquear y moderar; auditar acciones administrativas; preparar respuesta a incidentes. No habilitar menores hasta completar evaluación legal y salvaguardas.
+Reportar, bloquear y moderar; auditar acciones administrativas; preparar respuesta a incidentes. Aplicar la edad mínima declarada de 12 años y reevaluar la compatibilidad de edades en cada operación de mensajes. La evaluación legal y las salvaguardas operativas siguen pendientes.
 
 ## Operación
 Dependencias actualizadas, escaneo de secretos, backups cifrados y pruebas de restauración, TLS, monitoreo y revisión de permisos. No lanzar con secretos de ejemplo, endpoints sin autorización o cargas inseguras.

@@ -13,7 +13,7 @@ export async function listMessageRequests(after?: string) {
   const query = after ? `?${new URLSearchParams({ after })}` : "";
   const response = await authenticatedFetch(apiUrl(path + query));
   if (!response.ok) throw new Error("No se pudieron cargar las solicitudes.");
-  return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null; chat_enabled: boolean }>;
+  return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null; needs_birth_date: boolean }>;
 }
 
 export async function sendMessageRequest(kind: "post" | "comment", contentId: string) {
@@ -22,6 +22,9 @@ export async function sendMessageRequest(kind: "post" | "comment", contentId: st
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind, content_id: contentId }),
   });
+  if (response.status === 404) {
+    throw new Error("La solicitud no está disponible. Revisá tus datos en Mensajes y los requisitos de acceso.");
+  }
   if (!response.ok) throw new Error("No se pudo enviar la solicitud de mensaje.");
 }
 

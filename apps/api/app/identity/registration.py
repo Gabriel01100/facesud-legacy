@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,14 +11,14 @@ EMAIL_VERIFICATION_TTL = timedelta(hours=24)
 
 
 def create_pending_account(
-    db: Session, *, email: str, password: str, now: datetime | None = None
+    db: Session, *, email: str, password: str, birth_date: date, now: datetime | None = None
 ) -> tuple[Account, str] | None:
     normalized_email = normalize_email(email)
     current_time = now or datetime.now(timezone.utc)
     if db.scalar(select(Account.id).where(Account.email_normalized == normalized_email)) is not None:
         return None
 
-    account = Account(email_normalized=normalized_email, status=AccountStatus.PENDING_EMAIL)
+    account = Account(email_normalized=normalized_email, status=AccountStatus.PENDING_EMAIL, birth_date=birth_date)
     db.add(account)
     db.flush()
     db.add(PasswordCredential(account_id=account.id, password_hash=hash_password(password)))

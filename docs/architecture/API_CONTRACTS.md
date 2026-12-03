@@ -269,7 +269,9 @@ El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras
 - `PUT /{id}/accept` acepta la solicitud. Solo puede hacerlo el destinatario mientras ambas cuentas sigan compartiendo una comunidad y puedan interactuar.
 - `DELETE /{id}` permite a un participante rechazar, cancelar o retirar el permiso anterior.
 
-La bandeja aplica acceso comunitario vigente y bloqueos. Los endpoints de conversación verifican que los participantes sigan compartiendo una comunidad y que el destinatario haya aceptado la solicitud. El chat permanece deshabilitado hasta aprobar la política de edad y salvaguardas. La bandeja expone ese estado como `chat_enabled`. Las rutas de conversación devuelven 403 mientras esté deshabilitado.
+La bandeja aplica acceso comunitario vigente, bloqueos y compatibilidad de edades. Indica solo al titular si debe completar su fecha con `needs_birth_date`. Tras aceptar la solicitud, `GET /api/v1/messaging/requests/{id}/messages` lista mensajes paginados y `POST` envía texto de hasta 2.000 caracteres. La API vuelve a comprobar el acceso al listar, aceptar, leer y enviar. Una conversación inaccesible devuelve 404.
+
+El registro requiere `birth_date` en formato `AAAA-MM-DD` y una edad declarada de al menos 12 años. Cuentas anteriores pueden completar el dato una vez con `PUT /api/v1/auth/me/birth-date`, con sesión y CSRF. La fecha se usa internamente y no se devuelve en sesión, perfiles, solicitudes ni conversaciones. La edad se calcula al consultar, con el día UTC.
 
 Los nombres de unidad se reservan por tipo después de normalizar espacios, mayúsculas y variantes Unicode. Un duplicado nuevo devuelve 409. La migración conserva unidades históricas duplicadas y reserva el nombre de la unidad más antigua de cada conjunto.
 

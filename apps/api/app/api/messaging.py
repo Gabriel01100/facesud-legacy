@@ -8,15 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.core.database import get_db
-from app.messaging.service import accept_request, list_messages, list_requests, remove_request, request_contact, send_message
+from app.messaging.service import (
+    accept_request, list_messages, list_requests, needs_birth_date, remove_request, request_contact, send_message,
+)
 from app.models.identity import UserSession
 from app.social.content import TargetKind
 from app.social.service import SocialRuleError
 
 router = APIRouter(prefix="/api/v1/messaging/requests", tags=["messaging"])
-
-# Pending approval of the age and safeguarding policy.
-PRIVATE_CHAT_ENABLED = False
 
 
 class CreateRequest(BaseModel):
@@ -35,7 +34,7 @@ class RequestItem(BaseModel):
 class RequestPage(BaseModel):
     items: list[RequestItem]
     next_after: UUID | None
-    chat_enabled: bool
+    needs_birth_date: bool
 
 
 @router.get("", response_model=RequestPage)
@@ -53,7 +52,7 @@ def get_requests(
     ]
     return RequestPage(
         items=items, next_after=items[-1].id if len(rows) > limit else None,
-        chat_enabled=PRIVATE_CHAT_ENABLED,
+        needs_birth_date=needs_birth_date(db, session.account_id),
     )
 
 
@@ -64,7 +63,7 @@ def send_request(
     try:
         request_contact(db, sender_id=session.account_id, kind=data.kind, content_id=data.content_id)
     except SocialRuleError:
-        raise HTTPException(status_code=404, detail="Content not found.") from None
+        raise HTTPException(status_code=404, detail="Message request unavailable.") from None
 
 
 @router.put("/{request_id}/accept", status_code=204)
@@ -107,17 +106,11 @@ def _message_item(message, viewer_id: UUID) -> MessageItem:
     )
 
 
-def _require_chat_enabled() -> None:
-    if not PRIVATE_CHAT_ENABLED:
-        raise HTTPException(status_code=403, detail="Private messages are disabled.")
-
-
 @router.get("/{request_id}/messages", response_model=MessagePage)
 def get_messages(
     request_id: UUID, before: UUID | None = None, limit: int = Query(default=30, ge=1, le=50),
     session: UserSession = Depends(get_passive_session), db: Session = Depends(get_db),
 ) -> MessagePage:
-    _require_chat_enabled()
     try:
         rows = list_messages(db, account_id=session.account_id, request_id=request_id, before=before, limit=limit + 1)
     except SocialRuleError:
@@ -131,7 +124,6 @@ def create_message(
     request_id: UUID, data: MessageCreate,
     session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
 ) -> MessageItem:
-    _require_chat_enabled()
     try:
         message = send_message(db, account_id=session.account_id, request_id=request_id, body=data.body)
         db.commit()

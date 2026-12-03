@@ -1,3 +1,4 @@
+import BirthDateForm from "./BirthDateForm";
 import Conversation from "./Conversation";
 import { useEffect, useState } from "react";
 import { decideMessageRequest, listMessageRequests } from "./api";
@@ -7,7 +8,7 @@ const status = { incoming: "Recibida", outgoing: "Enviada", accepted: "Aceptada"
 const removeLabel = { incoming: "Rechazar", outgoing: "Cancelar", accepted: "Retirar permiso" };
 
 export default function MessageRequests() {
-  const [chatEnabled, setChatEnabled] = useState(false);
+  const [needsBirthDate, setNeedsBirthDate] = useState(false);
   const [conversation, setConversation] = useState<MessageRequest>();
   const [items, setItems] = useState<MessageRequest[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export default function MessageRequests() {
     let active = true;
     void listMessageRequests().then((page) => {
       if (!active) return;
-      setChatEnabled(page.chat_enabled);
+      setNeedsBirthDate(page.needs_birth_date);
       setItems(page.items);
       setNext(page.next_after);
     }).catch(() => { if (active) setError("No se pudieron cargar las solicitudes."); })
@@ -34,7 +35,7 @@ export default function MessageRequests() {
     setError("");
     try {
       const page = await listMessageRequests(next);
-      setChatEnabled(page.chat_enabled);
+      setNeedsBirthDate(page.needs_birth_date);
       setItems((current) => [...current, ...page.items]);
       setNext(page.next_after);
     } catch (cause) {
@@ -59,6 +60,14 @@ export default function MessageRequests() {
     }
   }
 
+  if (needsBirthDate) {
+    return <BirthDateForm onSaved={() => {
+      setNeedsBirthDate(false);
+      setLoading(true);
+      setVersion((current) => current + 1);
+    }} />;
+  }
+
   if (conversation) {
     return <Conversation key={conversation.id} request={conversation} onClose={() => setConversation(undefined)} />;
   }
@@ -68,7 +77,7 @@ export default function MessageRequests() {
       <header className="feed-heading">
         <div>
           <h2 id="message-requests-title">Solicitudes de mensajes</h2>
-          <p>{chatEnabled ? "Abrí una conversación después de aceptar su solicitud." : "El chat está deshabilitado en esta instancia."}</p>
+          <p>Abrí una conversación después de aceptar su solicitud.</p>
         </div>
         <button type="button" className="feed-action" disabled={loading || busy} onClick={() => {
           setError("");
@@ -88,7 +97,7 @@ export default function MessageRequests() {
             {item.state === "incoming" && (
               <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item.id, true)}>Aceptar</button>
             )}
-            {chatEnabled && item.state === "accepted" && (
+            {item.state === "accepted" && (
               <button className="feed-action" type="button" disabled={busy || loading} onClick={() => setConversation(item)}>
                 Abrir conversación
               </button>

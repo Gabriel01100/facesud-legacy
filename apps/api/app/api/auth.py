@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.identity import get_current_session, require_allowed_origin, require_csrf
 from app.api.schemas.identity import (
     AuthenticatedAccount,
+    BirthDateRequest,
     CsrfTokenResponse,
     LoginRequest,
     LoginResponse,
@@ -22,6 +23,7 @@ from app.api.schemas.identity import (
 )
 from app.core.config import settings
 from app.core.database import get_db
+from app.identity.age import meets_minimum_age
 from app.identity.authentication import authenticate_local_account
 from app.identity.email import EmailDeliveryError, send_password_reset_email, send_verification_email
 from app.identity.rate_limit import (
@@ -85,6 +87,26 @@ def _clear_session_cookie(response: Response) -> None:
     )
 
 
+def _validate_birth_date(data: BirthDateRequest) -> None:
+    if not meets_minimum_age(data.birth_date):
+        raise HTTPException(status_code=422, detail="Ingresá una fecha válida. La edad mínima es 12 años.")
+
+
+@router.put("/me/birth-date", status_code=204)
+def declare_birth_date(
+    data: BirthDateRequest, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+) -> None:
+    _validate_birth_date(data)
+    account = db.scalar(select(Account).where(Account.id == session.account_id).with_for_update())
+    if account is None or account.status != AccountStatus.ACTIVE:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if account.birth_date is None:
+        account.birth_date = data.birth_date
+        db.commit()
+    elif account.birth_date != data.birth_date:
+        raise HTTPException(status_code=409, detail="La fecha de nacimiento ya está registrada.")
+
+
 @router.post("/register", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
 def register(
     data: RegisterRequest,
@@ -94,6 +116,7 @@ def register(
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
+    _validate_birth_date(data)
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
@@ -108,7 +131,9 @@ def register(
         )
 
     try:
-        created = create_pending_account(db, email=str(data.email), password=data.password)
+        created = create_pending_account(
+            db, email=str(data.email), password=data.password, birth_date=data.birth_date
+        )
         if created is None:
             return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
         account, raw_token = created

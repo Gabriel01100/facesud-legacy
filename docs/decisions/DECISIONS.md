@@ -192,6 +192,16 @@ Al crear una rama, barrio o estaca, la cuenta revisora queda vinculada provision
 Las amistades son bilaterales y se activan cuando el destinatario acepta la solicitud. Inicio muestra publicaciones de amigos que el lector ya puede ver en su comunidad de publicación. Comunidad permite seleccionar la unidad vinculada o una unidad superior activa. Al seleccionar una estaca se muestran las publicaciones hechas en esa estaca. La selección y la amistad respetan el alcance de cada publicación, los bloqueos y la moderación.
 
 
-### Publicaciones personales y chat deshabilitado
+### Publicaciones personales
 
-Inicio contiene publicaciones personales propias y de amistades aceptadas. Comunidad contiene publicaciones exclusivamente de la unidad seleccionada. Las publicaciones personales conservan su audiencia aunque el autor o el lector cambien de comunidad. El chat permanece deshabilitado hasta aprobar la política de edad y las salvaguardas.
+Inicio contiene publicaciones personales propias y de amistades aceptadas. Comunidad contiene publicaciones exclusivamente de la unidad seleccionada. Las publicaciones personales conservan su audiencia aunque el autor o el lector cambien de comunidad.
+
+### Edad y mensajes privados
+
+La fecha de nacimiento declarada es privada. El registro admite cuentas desde los 12 años. Las cuentas existentes deben completar la fecha antes de usar Mensajes. La edad se vuelve a calcular cuando se usan estos permisos.
+
+- Entre 12 y 16 años, los mensajes solo se habilitan dentro de ese rango.
+- Una persona de 17 años puede comunicarse con personas de 17 a 31 años inclusive. La regla se aplica en ambas direcciones.
+- Entre personas de 18 años o más se permite conversar sin límite de diferencia de edad.
+
+El servidor aplica estas reglas a la solicitud y a la conversación además del consentimiento, el acceso vigente a una comunidad compartida y los bloqueos. Comunidad mantiene sus permisos de unidad para publicaciones y comentarios, sin filtrar por edad.

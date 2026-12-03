@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -8,7 +9,11 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
-class RegisterRequest(BaseModel):
+class BirthDateRequest(BaseModel):
+    birth_date: date
+
+
+class RegisterRequest(BirthDateRequest):
     email: EmailStr
     password: str = Field(min_length=12, max_length=1024)
 

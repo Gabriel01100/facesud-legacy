@@ -30,7 +30,7 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 - El autor recibe una notificación interna cuando otra cuenta comenta su publicación. Al abrir el aviso se registra como leído.
 
 ## Fuera del MVP
-Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles funcionales del chat y de los aportes deben especificarse antes de sus respectivas implementaciones.
+Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles de aportes y las salvaguardas operativas adicionales siguen pendientes.
 
 ## Privacidad de perfiles
 - Los perfiles son privados por defecto.
@@ -41,7 +41,7 @@ Marketplace, publicidad, integración con sistemas/directorios institucionales y
 - La autorización debe verificarse en el servidor para vistas individuales, listados, búsquedas y recursos relacionados.
 
 ## Restricciones
-La verificación de unidad será provisional/administrativa, no institucional. No recopilar número de miembro ni documentos en esta etapa; nunca exponerlos en perfiles. Un número por sí solo no prueba identidad. No habilitar menores hasta resolver edad/consentimiento, obligaciones legales, moderación reforzada y respuesta a incidentes.
+La verificación de unidad será provisional/administrativa, no institucional. No recopilar número de miembro ni documentos en esta etapa; nunca exponerlos en perfiles. Un número por sí solo no prueba identidad. El registro exige una edad declarada de al menos 12 años. Los mensajes aplican compatibilidad de edades y consentimiento del destinatario. Siguen pendientes las obligaciones legales de consentimiento, moderación reforzada y respuesta a incidentes.
 
 ## Criterios de aceptación
 Las operaciones se autorizan en servidor; los perfiles respetan D-023 y no son visibles para usuarios sin vinculación comunitaria aprobada; las respuestas API solo exponen campos permitidos; usuarios pueden gestionar contenido propio, amistades, reportes y bloqueos; acciones de moderación quedan auditadas; funcionalidades críticas tienen pruebas automatizadas.

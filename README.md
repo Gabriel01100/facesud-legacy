@@ -80,7 +80,7 @@ Incluye:
 
 Las publicaciones y sus interacciones respetan su audiencia. Las publicaciones comunitarias requieren acceso a su unidad. Las personales se comparten con amistades aceptadas. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
-Mensajes incluye una bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. El chat permanece deshabilitado hasta definir la política de edad y salvaguardas. Los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
+Mensajes incluye una bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. Las conversaciones requieren consentimiento, acceso comunitario vigente y edades compatibles según la fecha de nacimiento privada. Los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 
 ## Documentación
 

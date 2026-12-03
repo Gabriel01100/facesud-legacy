@@ -7,6 +7,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.community.access import share_community
+from app.messaging.age_policy import eligible_ages
 from app.models.identity import Account, AccountStatus
 from app.models.message_request import MessageRequest
 from app.models.private_message import PrivateMessage
@@ -18,6 +19,14 @@ from app.social.service import SocialRuleError
 
 def _participant(account_id: UUID):
     return or_(MessageRequest.account_low == account_id, MessageRequest.account_high == account_id)
+
+
+def _birth_date(account_id: UUID):
+    return select(Account.birth_date).where(Account.id == account_id).correlate(None).scalar_subquery()
+
+
+def needs_birth_date(db: Session, account_id: UUID) -> bool:
+    return db.scalar(select(_birth_date(account_id))) is None
 
 
 def _visible_requests(account_id: UUID):
@@ -33,13 +42,22 @@ def _visible_requests(account_id: UUID):
             Account.status == AccountStatus.ACTIVE,
             accounts_can_interact(account_id, Account.id),
             share_community(account_id, Account.id),
+            eligible_ages(_birth_date(account_id), Account.birth_date),
         )
     )
 
 
 def request_contact(db: Session, *, sender_id: UUID, kind: TargetKind, content_id: UUID) -> None:
     other_id, _ = visible_content_author(db, viewer_id=sender_id, kind=kind, target_id=content_id)
-    if other_id == sender_id or not db.scalar(select(share_community(sender_id, other_id))):
+    eligible = db.scalar(
+        select(Account.id).where(
+            Account.id == other_id,
+            Account.status == AccountStatus.ACTIVE,
+            share_community(sender_id, Account.id),
+            eligible_ages(_birth_date(sender_id), Account.birth_date),
+        )
+    )
+    if other_id == sender_id or eligible is None:
         raise SocialRuleError("Content not found.")
     low, high = sorted((sender_id, other_id))
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
