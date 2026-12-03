@@ -67,3 +67,5 @@ Las pruebas de bloqueos cubren la visibilidad bilateral, los conteos en conversa
 ## Notificaciones de comentarios
 
 Las pruebas HTTP cubren el destinatario correcto, la lectura idempotente, CSRF, paginación, reversión de la transacción, eliminación del comentario y revocación de visibilidad por ocultamiento, bloqueo o cambio de vinculación.
+
+Las pruebas HTTP de fichas comunitarias cubren la lista de campos permitidos, acceso desde publicaciones y comentarios, denegación sin sesión, cambios de unidad y vinculación, ocultamiento, eliminación y bloqueos bilaterales.

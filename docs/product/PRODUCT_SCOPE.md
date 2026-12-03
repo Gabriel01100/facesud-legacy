@@ -37,7 +37,7 @@ Marketplace, publicidad, integración con sistemas/directorios institucionales y
 - El titular puede consultar su propio perfil.
 - Otros usuarios solo pueden consultar un perfil cuando su propia vinculación comunitaria haya sido aprobada.
 - La autenticación de una cuenta no equivale a aprobación comunitaria.
-- Hasta que exista un procedimiento operativo de aprobación, no exponer perfiles a otros usuarios ni habilitar endpoints públicos de perfiles.
+- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra el nombre visible y el usuario dentro de la misma unidad.
 - La autorización debe verificarse en el servidor para vistas individuales, listados, búsquedas y recursos relacionados.
 
 ## Restricciones

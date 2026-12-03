@@ -995,3 +995,26 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   display: block;
   color: var(--fs-color-text-secondary);
 }
+
+.community-profile-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fs-color-navy);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.community-profile-card {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+  background: var(--fs-color-surface);
+  overflow-wrap: anywhere;
+}

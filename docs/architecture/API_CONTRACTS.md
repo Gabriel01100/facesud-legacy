@@ -72,7 +72,7 @@ Requiere Origin permitido. Si la sesión sigue activa, exige X-CSRF-Token válid
 
 ## Profiles
 
-Los perfiles se consultan exclusivamente por el titular en esta etapa, conforme a D-023. No existen rutas por ID, username, listados, búsquedas ni directorios.
+El perfil completo se consulta desde la propia sesión. La ficha comunitaria de otro autor se puede abrir a partir de contenido que el lector tenga permiso de ver. Las rutas de perfil respetan D-023.
 
 ### GET /api/v1/profile/me
 Requiere sesión válida. Devuelve el perfil propio o valores vacíos si todavía no se guardó información. No crea un registro de perfil al consultar.
@@ -99,7 +99,7 @@ Validaciones:
 
 La fila de perfil se crea al guardar por primera vez. La unicidad se garantiza también mediante restricción de base de datos. Respuesta limitada a los campos permitidos indicados en GET.
 
-No se implementan perfiles ajenos ni se interpreta autenticación como aprobación de vinculación comunitaria. La unidad comunitaria no puede editarse desde este endpoint.
+La unidad comunitaria se administra mediante el flujo de vinculación.
 
 ### POST /api/v1/profile/me/avatar
 Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Recibe un archivo multipart `file`. Acepta JPEG, PNG y WebP estáticos; el servidor valida, recodifica a WebP y elimina EXIF mediante el normalizador compartido con imágenes sociales. El límite de entrada es 5 MiB y 20 megapíxeles. Reemplaza la fotografía anterior de forma transaccional. Devuelve HTTP 201 y una ruta relativa autenticada. Archivo inválido HTTP 422; tamaño excedido HTTP 413.
@@ -109,6 +109,10 @@ Requiere sesión válida y solo entrega la fotografía de la cuenta autenticada.
 
 ### DELETE /api/v1/profile/me/avatar
 Requiere sesión válida, Origin permitido y CSRF. Elimina la metadata y programa la eliminación del objeto privado después del commit. HTTP 204; operación idempotente.
+
+### GET /api/v1/profile/from-content/{kind}/{content_id}
+
+Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve únicamente `display_name` y `username`, que pueden ser nulos. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
 
 ## Community
 
@@ -172,7 +176,7 @@ Requiere sesión válida y vinculación aprobada en la misma unidad que la publi
 
 El feed incluye un arreglo `images` con identificador de medio, ruta relativa, dimensiones, tamaño y fecha. El navegador descarga cada imagen mediante el cliente autenticado, no mediante una URL pública. Al eliminar una publicación se programan las eliminaciones de objetos para después del commit de base de datos.
 
-No se implementan edición de publicaciones, perfiles ajenos ni búsquedas.
+La edición de publicaciones y las búsquedas siguen pendientes.
 
 ## Política de sesiones
 - Expiración absoluta: 7 días.

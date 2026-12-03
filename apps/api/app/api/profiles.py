@@ -1,10 +1,12 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.api.schemas.profile import ProfileResponse, ProfileUpdateRequest
+from app.api.schemas.profile import CommunityProfileResponse, ProfileResponse, ProfileUpdateRequest
 from app.core.config import settings
 from app.core.database import get_db
 from app.media.images import InvalidImageError
@@ -18,7 +20,9 @@ from app.profiles.avatar_service import (
     read_profile_avatar,
     replace_profile_avatar,
 )
-from app.profiles.service import get_profile_for_owner, update_profile_for_owner
+from app.profiles.service import get_community_profile, get_profile_for_owner, update_profile_for_owner
+from app.social.content import TargetKind
+from app.social.service import SocialRuleError
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
 
@@ -146,3 +150,19 @@ def remove_my_avatar(
     except MediaStorageError:
         raise HTTPException(status_code=503, detail="Media storage is temporarily unavailable.") from None
     return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "no-store", "Vary": "Cookie"})
+
+
+@router.get("/from-content/{kind}/{content_id}", response_model=CommunityProfileResponse)
+def get_profile_from_content(
+    kind: TargetKind,
+    content_id: UUID,
+    session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+) -> CommunityProfileResponse:
+    try:
+        name, username = get_community_profile(
+            db, viewer_id=session.account_id, kind=kind, content_id=content_id
+        )
+    except SocialRuleError:
+        raise HTTPException(status_code=404, detail="Profile not found.") from None
+    return CommunityProfileResponse(display_name=name, username=username)
