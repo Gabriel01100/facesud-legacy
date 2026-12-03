@@ -31,6 +31,8 @@ def _approved_membership(db: Session, account_id: uuid.UUID) -> UnitMembership:
             UnitMembership.status == MembershipStatus.APPROVED,
             OrganizationUnit.status == UnitStatus.ACTIVE,
         )
+        .order_by(UnitMembership.requested_at, UnitMembership.id)
+        .limit(1)
         .with_for_update()
     )
     if membership is None:
@@ -49,6 +51,8 @@ def _active_direct_unit(db: Session, account_id: uuid.UUID) -> uuid.UUID:
             OrganizationUnit.status == UnitStatus.ACTIVE,
             Account.status == AccountStatus.ACTIVE,
         )
+        .order_by(UnitMembership.requested_at, UnitMembership.id)
+        .limit(1)
     )
     if unit_id is None:
         raise SocialRuleError("An approved community membership is required.")

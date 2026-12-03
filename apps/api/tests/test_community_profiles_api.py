@@ -1,8 +1,10 @@
 from datetime import UTC, datetime
+from io import BytesIO
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,7 +22,7 @@ def profile_url(kind, content_id):
     return f"/api/v1/profile/from-content/{kind}/{content_id}"
 
 
-def test_profile_card_only_returns_fields_already_visible_from_the_content(community):
+def test_profile_card_returns_approved_fields_and_protects_avatar(community):
     (reader, author, _), (_, author_headers, _), engine, ids = community
     with Session(engine) as db:
         profile = db.scalar(select(UserProfile).where(UserProfile.account_id == ids[1]))
@@ -30,24 +32,41 @@ def test_profile_card_only_returns_fields_already_visible_from_the_content(commu
 
     post_id = make_post(author, author_headers, "Publicación")
     url = profile_url("post", post_id)
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, format="PNG")
+    uploaded = author.post(
+        "/api/v1/profile/me/avatar", files={"file": ("avatar.png", image.getvalue(), "image/png")},
+        headers=author_headers,
+    )
+    assert uploaded.status_code == 201
     response = reader.get(url)
     assert response.status_code == 200
-    assert response.json() == {"display_name": "Autora", "username": "autora"}
+    assert response.json() == {
+        "display_name": "Autora", "username": "autora", "bio": "Biografía privada",
+        "avatar_url": f"{url}/avatar",
+    }
+    avatar = reader.get(f"{url}/avatar")
+    assert avatar.status_code == 200
+    assert avatar.headers["Content-Type"] == "image/webp"
+    assert avatar.headers["Cache-Control"] == "private, no-store"
     assert response.headers["Cache-Control"] == "no-store"
     assert "Cookie" in response.headers["Vary"]
     assert reader.get("/api/v1/profile/autora").status_code == 404
     assert reader.get(f"/api/v1/profile/{ids[1]}").status_code == 404
     with TestClient(app) as anonymous:
         assert anonymous.get(url).status_code == 401
+        assert anonymous.get(f"{url}/avatar").status_code == 401
 
     comment = author.post(f"{SOCIAL}/posts/{post_id}/comments", headers=author_headers, json={"body": "Comentario"})
     assert comment.status_code == 201
     comment_url = profile_url("comment", comment.json()["id"])
-    assert reader.get(comment_url).json() == response.json()
+    assert reader.get(comment_url).json() == {**response.json(), "avatar_url": f"{comment_url}/avatar"}
+    assert reader.get(f"{comment_url}/avatar").content == avatar.content
     with Session(engine) as db:
         db.get(Comment, UUID(comment.json()["id"])).hidden_at = datetime.now(UTC)
         db.commit()
     assert reader.get(comment_url).status_code == 404
+    assert reader.get(f"{comment_url}/avatar").status_code == 404
     assert reader.get(url).status_code == 200
 
 

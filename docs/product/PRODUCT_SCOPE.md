@@ -23,7 +23,7 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 - La vinculación aprobada permite elegir la unidad propia o una unidad superior activa. Cada feed de Comunidad muestra publicaciones de la unidad seleccionada. Inicio muestra publicaciones visibles de amistades aceptadas.
 - Solo el autor puede eliminar su publicación.
 - Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a cuentas con acceso a la unidad de la publicación.
-- Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo las cuentas con acceso a la publicación pueden verlas. La fotografía de perfil se almacena como WebP privado y solo el titular puede consultarla; no se expone en el feed ni a otros usuarios hasta definir el acceso a perfiles ajenos conforme a D-023.
+- Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo las cuentas con acceso a la publicación pueden verlas. La fotografía de perfil se almacena como WebP privado y se comparte en la ficha comunitaria autorizada.
 
 - Los miembros pueden reportar publicaciones y comentarios que tengan permiso de ver. Los moderadores configurados para el piloto pueden desestimar los reportes u ocultar el contenido.
 
@@ -37,7 +37,7 @@ Marketplace, publicidad, integración con sistemas/directorios institucionales y
 - El titular puede consultar su propio perfil.
 - Otros usuarios solo pueden consultar un perfil cuando su propia vinculación comunitaria haya sido aprobada.
 - La autenticación de una cuenta no equivale a aprobación comunitaria.
-- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra el nombre visible y el usuario en el contexto de esa publicación.
+- En el piloto, una vinculación provisional aprobada permite abrir una ficha de otro autor desde una publicación o comentario visible. La ficha muestra nombre visible, usuario, biografía y foto en el contexto de ese contenido.
 - La autorización debe verificarse en el servidor para vistas individuales, listados, búsquedas y recursos relacionados.
 
 ## Restricciones

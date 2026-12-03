@@ -1,3 +1,4 @@
+import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -17,6 +18,7 @@ const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
   { id: "comunidad", name: "Comunidad" },
+  { id: "mensajes", name: "Mensajes" },
   { id: "configuracion", name: "Configuración" },
   { id: "seguridad", name: "Seguridad" },
 ] as const;
@@ -288,6 +290,7 @@ export default function App() {
             {error && <div className="feedback error" role="alert">{error}</div>}
             {view.id === "inicio" && <CommunityFeed />}
             {view.id === "comunidad" && <CommunityWorkspace />}
+            {view.id === "mensajes" && <MessageRequests />}
             {view.id === "configuracion" && <ProfileEditor />}
             {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} />}
           </div>

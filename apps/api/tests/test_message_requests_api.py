@@ -1,0 +1,55 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.community import MembershipStatus, UnitMembership
+from tests import test_account_blocks_api
+from tests.test_account_blocks_api import BLOCKS, ORIGIN, create_block, make_post
+
+community = test_account_blocks_api.community
+REQUESTS = "/api/v1/messaging/requests"
+
+
+def test_message_request_is_private_and_requires_recipient_consent(community):
+    (reader, author, neighbor), (reader_headers, author_headers, neighbor_headers), _, _ = community
+    post_id = make_post(author, author_headers, "Publicación visible")
+    data = {"kind": "post", "content_id": post_id}
+    assert reader.post(REQUESTS, json=data, headers=ORIGIN).status_code == 403
+    assert reader.post(REQUESTS, json=data, headers=reader_headers).status_code == 204
+    assert reader.post(REQUESTS, json=data, headers=reader_headers).status_code == 204
+    assert neighbor.get(REQUESTS).json()["items"] == []
+    received = author.get(REQUESTS)
+    assert received.headers["Cache-Control"] == "no-store"
+    request, = received.json()["items"]
+    assert request["state"] == "incoming"
+    assert reader.get(REQUESTS).json()["items"][0]["state"] == "outgoing"
+    url = f'{REQUESTS}/{request["id"]}'
+    assert reader.put(f"{url}/accept", headers=reader_headers).status_code == 404
+    assert neighbor.put(f"{url}/accept", headers=neighbor_headers).status_code == 404
+    assert author.put(f"{url}/accept", headers=author_headers).status_code == 204
+    assert reader.get(REQUESTS).json()["items"][0]["state"] == "accepted"
+    assert neighbor.delete(url, headers=neighbor_headers).status_code == 204
+    assert reader.get(REQUESTS).json()["items"][0]["state"] == "accepted"
+    assert author.delete(url, headers=author_headers).status_code == 204
+    assert reader.get(REQUESTS).json()["items"] == []
+
+
+def test_messages_require_current_shared_access_and_respect_blocks(community):
+    (reader, author, _), (reader_headers, author_headers, _), engine, ids = community
+    post_id = make_post(author, author_headers, "Publicación")
+    data = {"kind": "post", "content_id": post_id}
+    assert reader.post(REQUESTS, json=data, headers=reader_headers).status_code == 204
+    request, = author.get(REQUESTS).json()["items"]
+    url = f'{REQUESTS}/{request["id"]}/accept'
+    assert create_block(reader, reader_headers, post_id).status_code == 204
+    assert author.get(REQUESTS).json()["items"] == []
+    assert reader.get(REQUESTS).json()["items"] == []
+    assert author.put(url, headers=author_headers).status_code == 404
+    block, = reader.get(BLOCKS).json()["items"]
+    assert reader.delete(f'{BLOCKS}/{block["id"]}', headers=reader_headers).status_code == 204
+    with Session(engine) as db:
+        link = db.scalar(select(UnitMembership).where(UnitMembership.account_id == ids[0]))
+        link.status = MembershipStatus.REVOKED
+        db.commit()
+    assert reader.post(REQUESTS, json=data, headers=reader_headers).status_code == 404
+    assert author.get(REQUESTS).json()["items"] == []
+    assert author.put(url, headers=author_headers).status_code == 404

@@ -24,3 +24,12 @@ def has_unit_access(account_id, unit_id):
         .correlate_except(UnitMembership, direct, parent, grandparent)
         .exists()
     )
+
+
+def share_community(account_id, other_id):
+    return (
+        select(OrganizationUnit.id)
+        .where(has_unit_access(account_id, OrganizationUnit.id), has_unit_access(other_id, OrganizationUnit.id))
+        .correlate_except(OrganizationUnit)
+        .exists()
+    )

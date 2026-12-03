@@ -21,6 +21,7 @@ async function readError(response: Response): Promise<string> {
 }
 
 export default function CommunityWorkspace() {
+  const [section, setSection] = useState<"feed" | "memberships" | "admin">("feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>([]);
   const [feedUnit, setFeedUnit] = useState("");
@@ -57,7 +58,7 @@ export default function CommunityWorkspace() {
 
   const refreshReviews = useCallback(async () => {
     const response = await authenticatedFetch(apiUrl("/api/v1/community/review/requests"));
-    if (response.status === 403) { setReviewerMode(false); setReviews([]); return; }
+    if (response.status === 403) { setReviewerMode(false); setReviews([]); setSection("feed"); return; }
     if (!response.ok) throw new Error(await readError(response));
     setReviews(await response.json() as ReviewItem[]);
     setReviewerMode(true);
@@ -100,11 +101,10 @@ export default function CommunityWorkspace() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: unitName, unit_type: unitType, country_code: countryCode, parent_id: parentUnit || null, locality: locality || null, administrative_area: area || null }),
     }), async (response) => {
-      const unit = await response.json() as Unit & { joined: boolean };
+      const unit = await response.json() as Unit;
       setUnitName("");
-      return unit.joined
-        ? "Unidad creada. Ya tenés una vinculación aprobada. Podés entrar al feed desde Inicio."
-        : "Unidad creada. Tu vinculación aprobada sigue en tu unidad actual.";
+      setFeedUnit(unit.id);
+      return "Unidad creada. Tu vinculación aprobada ya está disponible en Publicaciones.";
     });
   }
 
@@ -117,84 +117,93 @@ export default function CommunityWorkspace() {
 
   return (
     <>
-    {feedUnit && (
-      <section className="community-feed-picker" aria-label="Feed de comunidad">
-        <label htmlFor="community-feed-unit">Elegí qué comunidad querés ver</label>
-        <select id="community-feed-unit" value={feedUnit} onChange={(event) => setFeedUnit(event.target.value)}>
-          {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
-        </select>
-        <CommunityFeed key={feedUnit} unitId={feedUnit} />
-      </section>
-    )}
-    <section className="workspace-panel community-workspace" aria-labelledby="community-title">
-      <div className="eyebrow">COMUNIDAD</div>
-      <h2 id="community-title">Tu vinculación comunitaria</h2>
-      <p className="workspace-panel-copy">Elegí la unidad a la que pertenecés para solicitar una vinculación en FaceSud. La revisión administrativa no verifica la membresía institucional.</p>
+      <nav className="community-sections" aria-label="Secciones de Comunidad">
+        <button className="feed-action" type="button" aria-pressed={section === "feed"} onClick={() => setSection("feed")}>Publicaciones</button>
+        <button className="feed-action" type="button" aria-pressed={section === "memberships"} onClick={() => setSection("memberships")}>Mis vinculaciones</button>
+        {reviewerMode && <button className="feed-action" type="button" aria-pressed={section === "admin"} onClick={() => setSection("admin")}>Administración</button>}
+      </nav>
       {error && <div className="feedback error" role="alert">{error}</div>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
+      {section === "feed" && (feedUnit ? (
+        <section className="community-feed-picker" aria-label="Feed de comunidad">
+          <label htmlFor="community-feed-unit">Elegí qué comunidad querés ver</label>
+          <select id="community-feed-unit" value={feedUnit} onChange={(event) => setFeedUnit(event.target.value)}>
+            {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
+          </select>
+          <CommunityFeed key={feedUnit} unitId={feedUnit} />
+        </section>
+      ) : (
+        <p className="feed-state">Para ver el feed, solicitá acceso en <button className="feed-action" type="button" onClick={() => setSection("memberships")}>Mis vinculaciones</button>.</p>
+      ))}
+      {section === "memberships" && (
+        <section className="workspace-panel community-workspace" aria-labelledby="community-title">
+          <h2 id="community-title">Tu vinculación comunitaria</h2>
+          <p className="workspace-panel-copy">Elegí la unidad a la que pertenecés para solicitar una vinculación en FaceSud. La revisión administrativa no verifica la membresía institucional.</p>
 
-      <div className="community-request">
-        <label htmlFor="community-unit">Unidad comunitaria</label>
-        <select id="community-unit" value={selectedUnit} onChange={(event) => setSelectedUnit(event.target.value)}>
-          <option value="">Seleccioná una rama, barrio o estaca</option>
-          {units.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}{unit.locality ? ` — ${unit.locality}` : ""}</option>)}
-        </select>
-        <button className="primary-button" type="button" onClick={requestLink} disabled={busy || !selectedUnit || memberships.some((item) => item.status === "pending" || item.status === "approved")}>Solicitar vinculación</button>
-      </div>
-
-      <div className="community-memberships">
-        <h3>Estado de tus solicitudes</h3>
-        {memberships.length === 0 ? <p className="workspace-panel-copy">Todavía no tenés solicitudes de vinculación.</p> : memberships.map((item) => (
-          <article className="community-membership-item" key={item.id}>
-            <div><strong>{unitLabel[item.unit.unit_type]} · {item.unit.name}</strong><span>{statusLabel[item.status]}</span></div>
-            <small>{new Date(item.requested_at).toLocaleDateString("es-AR")}</small>
-          </article>
-        ))}
-      </div>
-
-      {reviewerMode && (
-        <div className="community-review">
-          <h3>Solicitudes para revisar</h3>
-          {reviews.length === 0 ? <p className="workspace-panel-copy">No hay solicitudes pendientes.</p> : reviews.map((item) => (
-            <article className="community-review-item" key={item.id}>
-              <div><strong>{item.account_reference}</strong><span>{unitLabel[item.unit.unit_type]} · {item.unit.name}</span></div>
-              <div className="community-review-actions">
-                <button type="button" className="primary-button" disabled={busy} onClick={() => decide(item.id, "approved")}>Aprobar</button>
-                <button type="button" className="text-button" disabled={busy} onClick={() => decide(item.id, "rejected")}>Rechazar</button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      {reviewerMode && (
-        <details className="community-unit-admin">
-          <summary>Administrar catálogo de unidades</summary>
-          <form className="profile-form" onSubmit={createUnit}>
-            <label htmlFor="unit-name">Nombre de la unidad</label>
-            <input id="unit-name" value={unitName} onChange={(event) => setUnitName(event.target.value)} minLength={2} maxLength={120} required />
-            <label htmlFor="unit-type">Tipo</label>
-            <select id="unit-type" value={unitType} onChange={(event) => setUnitType(event.target.value as Unit["unit_type"])}>
-              <option value="branch">Rama</option><option value="ward">Barrio</option><option value="stake">Estaca</option>
+          <div className="community-request">
+            <label htmlFor="community-unit">Unidad comunitaria</label>
+            <select id="community-unit" value={selectedUnit} onChange={(event) => setSelectedUnit(event.target.value)}>
+              <option value="">Seleccioná una rama, barrio o estaca</option>
+              {units.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}{unit.locality ? ` — ${unit.locality}` : ""}</option>)}
             </select>
-            <label htmlFor="unit-parent">Unidad superior (opcional)</label>
-            <select id="unit-parent" value={parentUnit} onChange={(event) => setParentUnit(event.target.value)}>
-              <option value="">Sin unidad superior</option>
-              {units.filter((unit) => unit.country_code === countryCode.toUpperCase()).map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
-            </select>
-            <label htmlFor="unit-country">País (código ISO)</label>
-            <input id="unit-country" value={countryCode} onChange={(event) => setCountryCode(event.target.value.toUpperCase())} minLength={2} maxLength={2} required />
-            <label htmlFor="unit-area">Provincia / área administrativa (opcional)</label>
-            <input id="unit-area" value={area} onChange={(event) => setArea(event.target.value)} maxLength={120} />
-            <label htmlFor="unit-locality">Localidad (opcional)</label>
-            <input id="unit-locality" value={locality} onChange={(event) => setLocality(event.target.value)} maxLength={120} />
-            <p className="workspace-panel-copy">Si todavía no tenés una unidad aprobada, vas a quedar vinculado al crear esta unidad.</p>
-            <button className="primary-button" type="submit" disabled={busy}>Crear unidad</button>
-          </form>
-        </details>
+            <button className="primary-button" type="button" onClick={requestLink} disabled={busy || !selectedUnit || memberships.some((item) => item.unit.id === selectedUnit && (item.status === "pending" || item.status === "approved"))}>Solicitar vinculación</button>
+          </div>
+
+          <div className="community-memberships">
+            <h3>Estado de tus solicitudes</h3>
+            {memberships.length === 0 ? <p className="workspace-panel-copy">Todavía no tenés solicitudes de vinculación.</p> : memberships.map((item) => (
+              <article className="community-membership-item" key={item.id}>
+                <div><strong>{unitLabel[item.unit.unit_type]} · {item.unit.name}</strong><span>{statusLabel[item.status]}</span></div>
+                <small>{new Date(item.requested_at).toLocaleDateString("es-AR")}</small>
+              </article>
+            ))}
+          </div>
+
+          <p className="community-disclaimer">La vinculación aprobada habilita la participación en FaceSud y tiene carácter provisional.</p>
+        </section>
       )}
-      <p className="community-disclaimer">La vinculación aprobada habilita la participación en FaceSud y tiene carácter provisional.</p>
-    </section>
+      {section === "admin" && reviewerMode && (
+        <section className="workspace-panel community-workspace" aria-labelledby="community-admin-title">
+          <h2 id="community-admin-title">Administración de Comunidad</h2>
+          <div className="community-review">
+            <h3>Solicitudes para revisar</h3>
+            {reviews.length === 0 ? <p className="workspace-panel-copy">No hay solicitudes pendientes.</p> : reviews.map((item) => (
+              <article className="community-review-item" key={item.id}>
+                <div><strong>{item.account_reference}</strong><span>{unitLabel[item.unit.unit_type]} · {item.unit.name}</span></div>
+                <div className="community-review-actions">
+                  <button type="button" className="primary-button" disabled={busy} onClick={() => decide(item.id, "approved")}>Aprobar</button>
+                  <button type="button" className="text-button" disabled={busy} onClick={() => decide(item.id, "rejected")}>Rechazar</button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <section className="community-unit-admin" aria-labelledby="unit-admin-title">
+            <h3 id="unit-admin-title">Crear unidad</h3>
+            <form className="profile-form" onSubmit={createUnit}>
+              <label htmlFor="unit-name">Nombre de la unidad</label>
+              <input id="unit-name" value={unitName} onChange={(event) => setUnitName(event.target.value)} minLength={2} maxLength={120} required />
+              <label htmlFor="unit-type">Tipo</label>
+              <select id="unit-type" value={unitType} onChange={(event) => setUnitType(event.target.value as Unit["unit_type"])}>
+                <option value="branch">Rama</option><option value="ward">Barrio</option><option value="stake">Estaca</option>
+              </select>
+              <label htmlFor="unit-parent">Unidad superior (opcional)</label>
+              <select id="unit-parent" value={parentUnit} onChange={(event) => setParentUnit(event.target.value)}>
+                <option value="">Sin unidad superior</option>
+                {units.filter((unit) => unit.country_code === countryCode.toUpperCase()).map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
+              </select>
+              <label htmlFor="unit-country">País (código ISO)</label>
+              <input id="unit-country" value={countryCode} onChange={(event) => setCountryCode(event.target.value.toUpperCase())} minLength={2} maxLength={2} required />
+              <label htmlFor="unit-area">Provincia / área administrativa (opcional)</label>
+              <input id="unit-area" value={area} onChange={(event) => setArea(event.target.value)} maxLength={120} />
+              <label htmlFor="unit-locality">Localidad (opcional)</label>
+              <input id="unit-locality" value={locality} onChange={(event) => setLocality(event.target.value)} maxLength={120} />
+              <p className="workspace-panel-copy">Al crear una unidad, quedás vinculado provisionalmente y conservás tus vinculaciones anteriores.</p>
+              <button className="primary-button" type="submit" disabled={busy}>Crear unidad</button>
+            </form>
+          </section>
+        </section>
+      )}
     </>
   );
 }

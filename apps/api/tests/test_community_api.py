@@ -242,11 +242,11 @@ def test_creating_unit_joins_unaffiliated_reviewer_and_preserves_existing_member
         new_unit = creation.json()
         assert new_unit["joined"] is True
         memberships = reviewer.get("/api/v1/community/membership/me").json()
-        assert {item["status"] for item in memberships} == {"approved", "revoked"}
+        assert {item["status"] for item in memberships} == {"approved", "pending"}
         approved = next(item for item in memberships if item["status"] == "approved")
         assert approved["unit"]["id"] == new_unit["id"]
         assert approved["provisional"] is True
-        assert reviewer.get("/api/v1/community/review/requests").json() == []
+        assert len(reviewer.get("/api/v1/community/review/requests").json()) == 1
         assert reviewer.post("/api/v1/social/posts", json={"body": "Ya puedo publicar"}, headers=headers).status_code == 201
 
         another = reviewer.post(
@@ -254,7 +254,53 @@ def test_creating_unit_joins_unaffiliated_reviewer_and_preserves_existing_member
             headers=headers,
         )
         assert another.status_code == 201
-        assert another.json()["joined"] is False
-        assert reviewer.get("/api/v1/community/membership/me").json() == memberships
+        assert another.json()["joined"] is True
+        current = reviewer.get("/api/v1/community/membership/me").json()
+        assert {item["unit"]["id"] for item in current if item["status"] == "approved"} == {
+            new_unit["id"], another.json()["id"]
+        }
     finally:
         cleanup(reviewer, unused_client, engine=engine)
+
+
+def test_independent_requests_and_approvals_for_two_communities(monkeypatch):
+    member, reviewer, engine = build_clients()
+    try:
+        seed_account(engine, "member@example.com")
+        seed_account(engine, "reviewer@example.com")
+        monkeypatch.setattr(settings, "community_reviewer_emails", "reviewer@example.com")
+        origin = {"Origin": "http://localhost:5173"}
+        member_headers = {**origin, "X-CSRF-Token": login(member, "member@example.com")}
+        reviewer_headers = {**origin, "X-CSRF-Token": login(reviewer, "reviewer@example.com")}
+        community_path = "/api/v1/community"
+        unit_ids = []
+        request_ids = []
+        for name in ("Rama Primera", "Rama Segunda"):
+            response = reviewer.post(
+                f"{community_path}/units", json={"name": name, "unit_type": "branch", "country_code": "AR"},
+                headers=reviewer_headers,
+            )
+            assert response.status_code == 201
+            unit_id = response.json()["id"]
+            unit_ids.append(unit_id)
+            path = f"{community_path}/membership-requests"
+            request = member.post(path, json={"unit_id": unit_id}, headers=member_headers)
+            assert request.status_code == 201
+            request_ids.append(request.json()["id"])
+            assert member.post(path, json={"unit_id": unit_id}, headers=member_headers).status_code == 409
+        for request_id in request_ids:
+            response = reviewer.post(
+                f"{community_path}/review/requests/{request_id}", json={"decision": "approved"},
+                headers=reviewer_headers,
+            )
+            assert response.status_code == 200
+        available = member.get(f"{community_path}/units/me").json()
+        assert {item["id"] for item in available} == set(unit_ids)
+        for unit_id in unit_ids:
+            response = member.post(
+                "/api/v1/social/posts", json={"body": "Publicación", "unit_id": unit_id}, headers=member_headers
+            )
+            assert response.status_code == 201
+        assert member.get("/api/v1/profile/me").status_code == 200
+    finally:
+        cleanup(member, reviewer, engine=engine)

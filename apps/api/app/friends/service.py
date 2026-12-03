@@ -6,8 +6,7 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from app.community.access import has_unit_access
-from app.models.community import OrganizationUnit
+from app.community.access import share_community
 from app.models.friendship import Friendship
 from app.models.identity import Account, AccountStatus
 from app.models.profile import UserProfile
@@ -46,16 +45,10 @@ def _visible_connections(account_id: UUID):
 
 
 def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: int):
-    shared_scope = (
-        select(OrganizationUnit.id)
-        .where(has_unit_access(account_id, OrganizationUnit.id), has_unit_access(Account.id, OrganizationUnit.id))
-        .correlate(Account)
-        .exists()
-    )
     query = (
         _visible_connections(account_id)
         .add_columns(UserProfile.display_name, UserProfile.username)
-        .outerjoin(UserProfile, (UserProfile.account_id == Account.id) & shared_scope)
+        .outerjoin(UserProfile, (UserProfile.account_id == Account.id) & share_community(account_id, Account.id))
         .order_by(Friendship.id)
     )
     if after is not None:

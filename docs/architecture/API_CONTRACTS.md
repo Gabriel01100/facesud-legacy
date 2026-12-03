@@ -83,7 +83,7 @@ Campos de respuesta permitidos:
 - bio: biografía o null.
 - account_created_at: fecha de creación derivada de Identity.Account; solo lectura.
 - avatar_url: ruta relativa autenticada `/api/v1/profile/me/avatar` cuando existe fotografía; null cuando no existe. No es una URL pública.
-- community_unit: objeto con name y kind derivado exclusivamente de la vinculación aprobada propia; null cuando no existe una vinculación aprobada. No es editable desde Profiles.
+- community_unit: objeto con name y kind de la vinculación directa activa más antigua; null cuando no existe ninguna. No es editable desde Profiles.
 
 Respuesta privada: Cache-Control: no-store y Vary: Cookie.
 
@@ -112,7 +112,7 @@ Requiere sesión válida, Origin permitido y CSRF. Elimina la metadata y program
 
 ### GET /api/v1/profile/from-content/{kind}/{content_id}
 
-Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve únicamente `display_name` y `username`, que pueden ser nulos. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
+Requiere sesión activa. `kind` es `post` o `comment`. El servidor autoriza la publicación o el comentario según las reglas vigentes del feed y devuelve `display_name`, `username`, `bio` y `avatar_url`, que pueden ser nulos. La ruta de foto agrega `/avatar` y vuelve a comprobar la visibilidad antes de entregar la imagen privada. Devuelve 404 para contenido inexistente, oculto o inaccesible por unidad, vinculación o bloqueo. Responde con `Cache-Control: no-store` y `Vary: Cookie`.
 
 ## Community
 
@@ -122,10 +122,10 @@ Las rutas de Community aplican `Cache-Control: no-store` y `Vary: Cookie` cuando
 Lista unidades activas disponibles. No expone cuentas ni vinculaciones.
 
 ### POST /api/v1/community/units
-Solo cuentas cuyo correo figure en `COMMUNITY_REVIEWER_EMAILS` pueden crear unidades. Request: `name`, `unit_type` (branch/ward/stake), `country_code` ISO alpha-2, y ubicación opcional. Una unidad hija solo puede tener como padre una unidad compatible del mismo país. La respuesta incluye `joined`. Si el creador no tiene una vinculación aprobada, la creación le concede una vinculación provisional a la unidad en la misma transacción y revoca cualquier solicitud pendiente. Si ya está vinculado, conserva su unidad y `joined` vale `false`. No hay borrado físico ni edición pública de unidades.
+Solo cuentas cuyo correo figure en `COMMUNITY_REVIEWER_EMAILS` pueden crear unidades. Request: `name`, `unit_type` (branch/ward/stake), `country_code` ISO alpha-2, y ubicación opcional. Una unidad hija solo puede tener como padre una unidad compatible del mismo país. La respuesta incluye `joined`. La creación concede al creador una vinculación provisional a la unidad nueva en la misma transacción. Las vinculaciones y solicitudes de otras unidades se conservan. No hay borrado físico ni edición pública de unidades.
 
 ### POST /api/v1/community/membership-requests
-Requiere sesión y CSRF. Request: `unit_id`. Solo cuentas activas pueden solicitar. Se permite una solicitud pendiente por cuenta y una vinculación aprobada por cuenta. La respuesta marca `provisional: true`; no se solicita ni almacena cédula ni documentos.
+Requiere sesión y CSRF. Request: `unit_id`. Solo cuentas activas pueden solicitar. Cada cuenta puede tener solicitudes y vinculaciones en varias unidades. Se permite una solicitud pendiente o una vinculación aprobada por unidad. La respuesta marca `provisional: true`; no se solicita ni almacena cédula ni documentos.
 
 ### GET /api/v1/community/membership/me
 Devuelve únicamente el historial de vinculaciones de la cuenta autenticada.
@@ -254,8 +254,19 @@ La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y v
 ## Selección de comunidad y amistades
 
 - `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
-- `GET /api/v1/community/units/me` devuelve la unidad con vinculación aprobada y sus unidades superiores activas a las que puede acceder la cuenta.
+- `GET /api/v1/community/units/me` devuelve todas las unidades con vinculación aprobada y sus unidades superiores activas, sin duplicados.
 - `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones de amistades aceptadas en cualquiera de las comunidades accesibles para el lector. El mismo filtro se aplica a las actualizaciones de Inicio en segundo plano.
 - `POST /api/v1/social/posts` admite `unit_id` si la cuenta tiene acceso. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
 - `GET /api/v1/friends` lista amistades y solicitudes de la sesión. Admite cursor `after` y devuelve `next_after`.
 - `POST /api/v1/friends` crea una solicitud mediante `kind` y `content_id` de una publicación o comentario visible. Solo el destinatario puede aceptarla mediante `PUT /api/v1/friends/{id}/accept`. Cualquiera de los participantes puede cancelar, rechazar o quitar la relación con `DELETE /api/v1/friends/{id}`.
+
+## Solicitudes de mensajes
+
+El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras validan origen y CSRF. Las respuestas son privadas y varían por cookie.
+
+- `GET` devuelve solicitudes recibidas, enviadas y aceptadas de la sesión. Usa `after`, `limit` y `next_after` para paginar.
+- `POST` recibe `kind` y `content_id` de contenido visible. Solo registra una solicitud por pareja de cuentas. La amistad no es un requisito.
+- `PUT /{id}/accept` acepta la solicitud. Solo puede hacerlo el destinatario mientras ambas cuentas sigan compartiendo una comunidad y puedan interactuar.
+- `DELETE /{id}` permite a un participante rechazar, cancelar o retirar el permiso anterior.
+
+La bandeja aplica acceso comunitario vigente y bloqueos. En esta etapa registra el consentimiento mediante solicitudes; las conversaciones siguen pendientes.

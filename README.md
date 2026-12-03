@@ -6,9 +6,9 @@ FaceSud es una plataforma social independiente orientada a la comunidad SUD. No 
 
 ## Estado del proyecto
 
-`main` contiene una aplicación funcional con autenticación por correo/contraseña, verificación de correo, perfiles propios, vinculación comunitaria provisional y un feed social privado por unidad. Las publicaciones admiten texto, comentarios, reacciones e imágenes WebP protegidas. El registro local y la verificación de correo funcionan mediante Mailpit, que captura los mensajes sin enviarlos a destinatarios reales. Desde un contenido visible se puede consultar una ficha comunitaria con el nombre visible y el usuario de su autor.
+`main` contiene una aplicación funcional con autenticación por correo/contraseña, verificación de correo, perfiles propios, vinculación comunitaria provisional y un feed social privado por unidad. Las publicaciones admiten texto, comentarios, reacciones e imágenes WebP protegidas. El registro local y la verificación de correo funcionan mediante Mailpit, que captura los mensajes sin enviarlos a destinatarios reales. Desde un contenido visible se puede consultar una ficha comunitaria con el nombre visible, el usuario, la biografía y la foto de su autor.
 
-La fotografía de perfil ya puede cargarse, reemplazarse y eliminarse; en esta etapa solo su titular puede verla. La vinculación comunitaria disponible es administrativa/provisional y no verifica membresía institucional. La base visual FaceSud v1.0 orienta las pantallas.
+La fotografía de perfil ya puede cargarse, reemplazarse y eliminarse; la ficha comunitaria vuelve a autorizar cada consulta de la foto. La vinculación comunitaria disponible es administrativa/provisional y no verifica membresía institucional. La base visual FaceSud v1.0 orienta las pantallas.
 
 ## Stack de la primera versión ejecutable
 
@@ -80,7 +80,7 @@ Incluye:
 
 Las publicaciones, comentarios, reacciones e imágenes solo son accesibles para cuentas activas con acceso a la comunidad donde se publicó el contenido. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
-Todavía no incluye directorios, búsquedas, chat, aportes/pagos ni integraciones externas. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
+Mensajes incluye una bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. Las conversaciones, los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 
 ## Documentación
 

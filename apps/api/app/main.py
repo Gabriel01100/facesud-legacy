@@ -7,6 +7,7 @@ from app.api.community import router as community_router
 from app.api.friends import router as friends_router
 from app.api.health import router as health_router
 from app.api.media import router as media_router
+from app.api.messaging import router as messaging_router
 from app.api.moderation import router as moderation_router
 from app.api.notifications import router as notifications_router
 from app.api.posts import router as posts_router
@@ -22,12 +23,12 @@ app = FastAPI(title=settings.app_name, version="0.1.0")
 async def prevent_private_response_caching(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith((
-        "/api/v1/auth/", "/api/v1/profile/", "/api/v1/community/", "/api/v1/social/", "/api/v1/moderation/", "/api/v1/safety/", "/api/v1/notifications", "/api/v1/friends"
+        "/api/v1/auth/", "/api/v1/profile/", "/api/v1/community/", "/api/v1/social/", "/api/v1/moderation/", "/api/v1/safety/", "/api/v1/notifications", "/api/v1/friends", "/api/v1/messaging/"
     )):
         if not response.headers.get("Cache-Control"):
             response.headers["Cache-Control"] = "no-store"
     if request.url.path.startswith((
-        "/api/v1/profile/", "/api/v1/community/", "/api/v1/social/", "/api/v1/moderation/", "/api/v1/safety/", "/api/v1/notifications", "/api/v1/friends"
+        "/api/v1/profile/", "/api/v1/community/", "/api/v1/social/", "/api/v1/moderation/", "/api/v1/safety/", "/api/v1/notifications", "/api/v1/friends", "/api/v1/messaging/"
     )):
         vary = response.headers.get("Vary")
         response.headers["Vary"] = f"{vary}, Cookie" if vary and "cookie" not in vary.lower() else (vary or "Cookie")
@@ -52,3 +53,4 @@ app.include_router(moderation_router)
 app.include_router(blocks_router)
 app.include_router(notifications_router)
 app.include_router(friends_router)
+app.include_router(messaging_router)

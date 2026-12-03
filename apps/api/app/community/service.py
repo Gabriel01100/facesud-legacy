@@ -39,23 +39,9 @@ def create_unit(
     )
     db.add(unit)
     db.flush()
-    memberships = db.scalars(
-        select(UnitMembership).where(
-            UnitMembership.account_id == creator_id,
-            UnitMembership.status.in_([MembershipStatus.APPROVED, MembershipStatus.PENDING]),
-        )
-    ).all()
-    if any(item.status == MembershipStatus.APPROVED for item in memberships):
-        return unit, False
-
-    now = datetime.now(timezone.utc)
-    for pending in memberships:
-        pending.status = MembershipStatus.REVOKED
-        pending.reviewed_at = now
-        pending.review_note = "Superseded by joining a newly created unit."
     db.add(UnitMembership(
         account_id=creator_id, unit_id=unit.id, status=MembershipStatus.APPROVED,
-        reviewed_at=now, review_note="Provisional membership granted on unit creation.",
+        reviewed_at=datetime.now(timezone.utc), review_note="Provisional membership granted on unit creation.",
     ))
     db.flush()
     return unit, True
@@ -75,15 +61,17 @@ def request_membership(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -
     if unit is None:
         raise CommunityRuleError("Unit not found or inactive.")
     existing_pending = db.scalar(select(UnitMembership).where(
-        UnitMembership.account_id == account_id, UnitMembership.status == MembershipStatus.PENDING,
+        UnitMembership.account_id == account_id, UnitMembership.unit_id == unit_id,
+        UnitMembership.status == MembershipStatus.PENDING,
     ))
     if existing_pending:
-        raise CommunityRuleError("A pending community request already exists.")
+        raise CommunityRuleError("A request for this community already exists.")
     approved = db.scalar(select(UnitMembership).where(
-        UnitMembership.account_id == account_id, UnitMembership.status == MembershipStatus.APPROVED,
+        UnitMembership.account_id == account_id, UnitMembership.unit_id == unit_id,
+        UnitMembership.status == MembershipStatus.APPROVED,
     ))
     if approved:
-        raise CommunityRuleError("An approved community link already exists.")
+        raise CommunityRuleError("An approved link to this community already exists.")
     request = UnitMembership(account_id=account_id, unit_id=unit_id, status=MembershipStatus.PENDING)
     db.add(request)
     db.flush()
@@ -130,7 +118,8 @@ def review_membership(
         raise CommunityRuleError("Pending request not found.")
     if decision == MembershipStatus.APPROVED:
         approved = db.scalar(select(UnitMembership).where(
-            UnitMembership.account_id == request.account_id, UnitMembership.status == MembershipStatus.APPROVED,
+            UnitMembership.account_id == request.account_id, UnitMembership.unit_id == request.unit_id,
+            UnitMembership.status == MembershipStatus.APPROVED,
         ))
         if approved:
             raise CommunityRuleError("This account already has an approved community link.")

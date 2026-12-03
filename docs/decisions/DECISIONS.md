@@ -30,7 +30,7 @@ Este registro conserva decisiones anteriores y deja explícitos los cambios apro
 | D-024 | Publicaciones y feed cronológico sujetos al acceso a la comunidad de publicación | Confirmada por el propietario |
 | D-025 | Comentarios y reacciones restringidos a miembros aprobados de la unidad de la publicación | Implementada como extensión de D-024 |
 | D-026 | Imágenes en almacenamiento privado, con normalización del lado servidor | Implementada para publicaciones y fotografías de perfil; la autorización de cada recurso sigue D-023/D-024 |
-| D-027 | Fotografía de perfil privada, visible solo para su titular hasta definir el acceso a perfiles ajenos | Implementada en la etapa de perfiles |
+| D-027 | Fotografía de perfil privada, visible para el titular y mediante ficha comunitaria autorizada | Implementada en la etapa de perfiles |
 
 ## Historial y contexto de cambios
 
@@ -147,7 +147,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 - **Implementación diferida:** mientras no exista un procedimiento definido y operativo para aprobar la vinculación comunitaria, no habilitar perfiles públicos ni endpoints que expongan perfiles a usuarios no aprobados. El titular podrá acceder a su propio perfil.
 - **Autorización:** la regla debe aplicarse en el servidor/API, no solo ocultando elementos en la interfaz. Las consultas, listados, búsquedas y recursos derivados del perfil deberán respetar la misma política.
 - **Alcance pendiente:** esta decisión no define todavía los campos individuales del perfil, la visibilidad de publicaciones, ni las excepciones de acceso administrativo; esos aspectos requieren decisiones separadas.
-- **Implementación del piloto:** la ficha abierta desde contenido visible reutiliza el nombre y usuario que D-024 ya permite mostrar. Social valida la visibilidad del contenido antes de que Profiles entregue esos campos.
+- **Implementación del piloto:** la ficha abierta desde contenido visible muestra nombre, usuario, biografía y foto. Social valida la visibilidad del contenido antes de consultar el perfil y vuelve a comprobar permisos en cada descarga de foto.
 - **Justificación:** reducir la exposición de datos personales y evitar que una cuenta autenticada se interprete como una membresía comunitaria aprobada.
 
 
@@ -184,7 +184,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 
 ### Vinculación inicial al crear una unidad
 
-Al crear una rama, barrio o estaca, la cuenta revisora sin vinculación aprobada queda vinculada provisionalmente a la unidad nueva. La operación concede acceso a esa unidad en la misma transacción que la crea. Si la cuenta ya tiene una vinculación aprobada, la conserva. Las solicitudes de vinculación ordinarias siguen requiriendo la decisión de otro revisor.
+Al crear una rama, barrio o estaca, la cuenta revisora queda vinculada provisionalmente a la unidad nueva en la misma transacción. La cuenta conserva las otras vinculaciones aprobadas o pendientes. Las solicitudes de vinculación ordinarias siguen requiriendo la decisión de otro revisor.
 
 
 ### Feed de amigos y selección de comunidad

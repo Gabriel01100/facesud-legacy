@@ -1,4 +1,5 @@
 import uuid
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -23,20 +24,21 @@ class ModerationError(Exception):
         self.status_code = status_code
 
 
-def moderator_unit(db: Session, account_id: uuid.UUID) -> uuid.UUID | None:
-    unit_id = db.scalar(
+def moderator_units(db: Session, account_id: uuid.UUID) -> list[uuid.UUID]:
+    assignments = settings.moderation_unit_accounts or {}
+    assigned = [unit_id for unit_id, accounts in assignments.items() if account_id in accounts]
+    if not assigned:
+        return []
+    return list(db.scalars(
         select(UnitMembership.unit_id)
         .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
         .where(
             UnitMembership.account_id == account_id,
             UnitMembership.status == MembershipStatus.APPROVED,
             OrganizationUnit.status == UnitStatus.ACTIVE,
+            UnitMembership.unit_id.in_(assigned),
         )
-    )
-    assignments = settings.moderation_unit_accounts or {}
-    if unit_id is not None and account_id in assignments.get(unit_id, ()):
-        return unit_id
-    return None
+    ))
 
 
 def submit_report(
@@ -61,14 +63,19 @@ def submit_report(
         db.flush()
 
 
-def pending_reports(db: Session, *, unit_id: uuid.UUID) -> list[tuple[ContentReport, str | None, list[uuid.UUID]]]:
+def pending_reports(db: Session, *, unit_ids: list[uuid.UUID]) -> list[tuple[ContentReport, str | None, list[uuid.UUID]]]:
     reports = db.scalars(
         select(ContentReport)
-        .where(ContentReport.unit_id == unit_id, ContentReport.resolved_at.is_(None))
+        .where(ContentReport.unit_id.in_(unit_ids), ContentReport.resolved_at.is_(None))
         .order_by(ContentReport.created_at, ContentReport.id)
         .limit(50)
     ).all()
-    bodies = review_bodies(db, unit_id=unit_id, targets=[(report.target_kind, report.target_id) for report in reports])
+    targets_by_unit = defaultdict(list)
+    for report in reports:
+        targets_by_unit[report.unit_id].append((report.target_kind, report.target_id))
+    bodies = {}
+    for unit_id, targets in targets_by_unit.items():
+        bodies.update(review_bodies(db, unit_id=unit_id, targets=targets))
     images = list_post_media(db, [target_id for kind, target_id in bodies if kind == "post"])
     image_ids = {("post", post_id): [image.id for image in assets] for post_id, assets in images.items()}
     return [
@@ -81,22 +88,22 @@ def pending_reports(db: Session, *, unit_id: uuid.UUID) -> list[tuple[ContentRep
     ]
 
 
-def pending_report_post(db: Session, *, unit_id: uuid.UUID, report_id: uuid.UUID) -> uuid.UUID | None:
-    return db.scalar(
-        select(ContentReport.target_id).where(
-            ContentReport.id == report_id, ContentReport.unit_id == unit_id,
+def pending_report_post(db: Session, *, unit_ids: list[uuid.UUID], report_id: uuid.UUID):
+    return db.execute(
+        select(ContentReport.target_id, ContentReport.unit_id).where(
+            ContentReport.id == report_id, ContentReport.unit_id.in_(unit_ids),
             ContentReport.target_kind == "post", ContentReport.resolved_at.is_(None),
         )
-    )
+    ).one_or_none()
 
 
 def resolve_report(
-    db: Session, *, unit_id: uuid.UUID, report_id: uuid.UUID, resolver_id: uuid.UUID,
+    db: Session, *, unit_ids: list[uuid.UUID], report_id: uuid.UUID, resolver_id: uuid.UUID,
     decision: Decision, note: str,
 ) -> None:
     report = db.scalar(
         select(ContentReport)
-        .where(ContentReport.id == report_id, ContentReport.unit_id == unit_id)
+        .where(ContentReport.id == report_id, ContentReport.unit_id.in_(unit_ids))
         .with_for_update()
     )
     if report is None:
@@ -107,7 +114,7 @@ def resolve_report(
         raise ModerationError(409, "The report was already resolved.")
     resolved_at = datetime.now(UTC)
     if decision == "hide" and not hide_content(
-        db, kind=report.target_kind, target_id=report.target_id, unit_id=unit_id, hidden_at=resolved_at
+        db, kind=report.target_kind, target_id=report.target_id, unit_id=report.unit_id, hidden_at=resolved_at
     ):
         raise ModerationError(409, "Content no longer exists. Dismiss the report instead.")
     report.decision = decision
