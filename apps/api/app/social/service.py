@@ -12,6 +12,7 @@ from app.models.identity import Account, AccountStatus
 from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
+from app.safety.policy import accounts_can_interact
 
 
 class SocialRuleError(Exception):
@@ -67,6 +68,7 @@ def require_visible_post(
             Post.id == post_id,
             Post.unit_id == membership.unit_id,
             Post.hidden_at.is_(None),
+            accounts_can_interact(viewer_id, Post.author_account_id),
             OrganizationUnit.status == UnitStatus.ACTIVE,
             Account.status == AccountStatus.ACTIVE,
         )
@@ -121,6 +123,7 @@ def list_unit_feed(
         .where(
             Post.unit_id == membership.unit_id,
             Post.hidden_at.is_(None),
+            accounts_can_interact(viewer_id, Post.author_account_id),
             OrganizationUnit.status == UnitStatus.ACTIVE,
             UnitMembership.unit_id == membership.unit_id,
             UnitMembership.status == MembershipStatus.APPROVED,
@@ -157,6 +160,7 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
             .where(
                 Comment.post_id.in_(post_ids),
                 Comment.hidden_at.is_(None),
+                accounts_can_interact(viewer_id, Comment.author_account_id),
                 Account.status == AccountStatus.ACTIVE,
                 UnitMembership.status == MembershipStatus.APPROVED,
                 UnitMembership.unit_id == Post.unit_id,
@@ -175,6 +179,7 @@ def interaction_summaries(db: Session, *, post_ids: list[uuid.UUID], viewer_id: 
         .join(Post, Post.id == Reaction.post_id)
         .where(
             Reaction.post_id.in_(post_ids),
+            accounts_can_interact(viewer_id, Reaction.account_id),
             Account.status == AccountStatus.ACTIVE,
             UnitMembership.status == MembershipStatus.APPROVED,
             UnitMembership.unit_id == Post.unit_id,
@@ -204,6 +209,7 @@ def list_post_comments(
         .where(
             Comment.post_id == post_id,
             Comment.hidden_at.is_(None),
+            accounts_can_interact(viewer_id, Comment.author_account_id),
             Account.status == AccountStatus.ACTIVE,
             UnitMembership.status == MembershipStatus.APPROVED,
             UnitMembership.unit_id == Post.unit_id,

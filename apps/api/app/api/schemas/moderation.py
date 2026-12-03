@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.moderation.service import Decision, ReportReason
-from app.social.moderation import TargetKind
+from app.social.content import TargetKind
 
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 

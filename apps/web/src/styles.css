@@ -951,3 +951,35 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .feed-comment:has(.moderation-form) > .comment-actions {
   flex-basis: 100%;
 }
+
+.block-confirmation {
+  flex-basis: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+}
+
+.feed-comment:has(.block-confirmation) {
+  flex-wrap: wrap;
+}
+
+.feed-comment:has(.block-confirmation) > .comment-actions {
+  flex-basis: 100%;
+}
+
+.blocked-accounts {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked-accounts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-sm);
+}

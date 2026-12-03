@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import BlockControl from "../blocks/BlockControl";
+import BlockedAccounts from "../blocks/BlockedAccounts";
 import { getModerationAccess } from "../moderation/api";
 import ModerationQueue from "../moderation/ModerationQueue";
 import ReportControl from "../moderation/ReportControl";
@@ -50,7 +52,9 @@ function authorLabel(author: Author) {
 
 export default function CommunityFeed() {
   const [canReview, setCanReview] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [view, setView] = useState<"feed" | "moderation" | "blocks">("feed");
+  const [feedVersion, setFeedVersion] = useState(0);
+  const [blockNotice, setBlockNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -62,11 +66,25 @@ export default function CommunityFeed() {
     return () => { active = false; };
   }, []);
 
-  if (reviewing) return <ModerationQueue onClose={() => setReviewing(false)} />;
-  return <Feed onReview={canReview ? () => setReviewing(true) : undefined} />;
+  if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
+  if (view === "blocks") return <BlockedAccounts onClose={() => setView("feed")} />;
+  return (
+    <Feed
+      key={feedVersion}
+      blockNotice={blockNotice}
+      onReview={canReview ? () => setView("moderation") : undefined}
+      onManageBlocks={() => { setBlockNotice(""); setView("blocks"); }}
+      onBlocked={() => {
+        setBlockNotice("Cuenta bloqueada.");
+        setFeedVersion((version) => version + 1);
+      }}
+    />
+  );
 }
 
-function Feed({ onReview }: { onReview?: () => void }) {
+function Feed({
+  blockNotice, onReview, onManageBlocks, onBlocked,
+}: { blockNotice: string; onReview?: () => void; onManageBlocks: () => void; onBlocked: () => void }) {
   const [items, setItems] = useState<Post[]>([]);
   const [body, setBody] = useState("");
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
@@ -268,9 +286,10 @@ function Feed({ onReview }: { onReview?: () => void }) {
           <h2 id="feed-title">Publicaciones</h2>
           <p>Contenido compartido por miembros aprobados de tu misma unidad.</p>
         </div>
-        {onReview && (
-          <button className="feed-action" type="button" onClick={onReview}>Moderación</button>
-        )}
+        <div>
+          <button className="feed-action" type="button" onClick={onManageBlocks}>Cuentas bloqueadas</button>
+          {onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
+        </div>
       </header>
 
       {eligible && (
@@ -323,6 +342,7 @@ function Feed({ onReview }: { onReview?: () => void }) {
       )}
 
       {error && <div className="feedback error" role="alert">{error}</div>}
+      {blockNotice && <p className="feedback success" role="status">{blockNotice}</p>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
 
       {loading ? (
@@ -376,6 +396,7 @@ function Feed({ onReview }: { onReview?: () => void }) {
                   Comentarios · {post.comment_count}
                 </button>
                 <ReportControl kind="post" id={post.id} />
+                {!post.is_mine && <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
               </div>
               {openComments[post.id] && (
                 <div className="feed-comments">
@@ -388,6 +409,7 @@ function Feed({ onReview }: { onReview?: () => void }) {
                         </div>
                         <div className="comment-actions">
                           <ReportControl kind="comment" id={comment.id} />
+                          {!comment.is_mine && <BlockControl kind="comment" id={comment.id} onBlocked={onBlocked} />}
                           {comment.is_mine && (
                             <button type="button" className="feed-delete" onClick={() => void removeComment(post.id, comment.id)}>
                               Eliminar

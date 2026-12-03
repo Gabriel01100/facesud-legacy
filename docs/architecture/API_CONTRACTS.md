@@ -222,3 +222,13 @@ Las respuestas usan `Cache-Control: no-store` y `Vary: Cookie`. Todas las rutas 
 - `POST /api/v1/moderation/queue/{report_id}/resolve` recibe `decision` (`dismiss` o `hide`) y `note` obligatoria de 1 a 500 caracteres. Devuelve 204 al resolver o al repetir la misma resolución con la misma cuenta y nota. Devuelve 409 si hay una resolución incompatible o si se intenta ocultar contenido eliminado. La resolución registra moderador, fecha, acción y motivo.
 
 Las rutas de revisión devuelven 403 sin permiso de moderación y 404 cuando el reporte o la imagen quedan fuera de la unidad autorizada. Ocultar una publicación revoca el acceso social a su contenido, comentarios, reacciones e imágenes. Ocultar un comentario lo retira del listado y del conteo.
+
+## Bloqueos entre cuentas
+
+Las rutas bajo `/api/v1/safety/blocks` requieren sesión activa y responden con `Cache-Control: no-store` y `Vary: Cookie`. Las operaciones de escritura validan origen y CSRF.
+
+- `POST /api/v1/safety/blocks` recibe `target_kind` (`post` o `comment`) y `target_id` de contenido visible. El servidor deduce la cuenta del autor. Devuelve 204 al crear el bloqueo, 404 si el contenido queda fuera de la vista y 422 al intentar bloquear la propia cuenta.
+- `GET /api/v1/safety/blocks` devuelve los bloqueos iniciados por el titular. Acepta `after` y `limit`; devuelve `items` y `next_after`. Usa el identificador del bloqueo y los mismos nombres visibles en el feed cuando ambas cuentas siguen activas y aprobadas en la misma unidad activa.
+- `DELETE /api/v1/safety/blocks/{block_id}` devuelve 204 y solo elimina bloqueos propios.
+
+Mientras exista un bloqueo, ambas cuentas dejan de ver las publicaciones y los comentarios de la otra. Los conteos de interacciones reflejan lo visible para cada cuenta, y los endpoints de imágenes, comentarios y reacciones aplican la misma regla. La cola de moderación conserva su autorización específica y puede tramitar reportes previos.

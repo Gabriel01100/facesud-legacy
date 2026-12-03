@@ -9,7 +9,8 @@ from app.core.config import settings
 from app.media.service import list_post_media
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.moderation import ContentReport
-from app.social.moderation import TargetKind, hide_content, reportable_unit, review_bodies
+from app.social.content import TargetKind, visible_content_author
+from app.social.moderation import hide_content, review_bodies
 from app.social.service import SocialRuleError
 
 ReportReason = Literal["spam", "harassment", "inappropriate", "other"]
@@ -43,7 +44,7 @@ def submit_report(
     reason: ReportReason, note: str | None,
 ) -> None:
     try:
-        unit_id = reportable_unit(db, kind=kind, target_id=target_id, viewer_id=reporter_id)
+        _, unit_id = visible_content_author(db, kind=kind, target_id=target_id, viewer_id=reporter_id)
     except SocialRuleError:
         raise ModerationError(404, "Content not found.") from None
     existing = db.scalar(
