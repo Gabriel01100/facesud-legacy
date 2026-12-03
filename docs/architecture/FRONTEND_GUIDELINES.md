@@ -47,3 +47,9 @@ No incorporar librerías de UI, iconos, estado global, routing o formularios sin
 
 ## Pruebas
 Cada flujo visual debe cubrir estados de carga, error y éxito. Los formularios deben poder operarse con teclado. Incorporar pruebas de navegador para los primeros flujos de producto.
+
+## Navegación del espacio autenticado
+
+Inicio contiene el feed, las notificaciones y la moderación de contenido. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
+
+El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.

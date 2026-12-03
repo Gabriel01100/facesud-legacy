@@ -180,3 +180,8 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 - **Entrega:** todas las descargas pasan por la API autenticada; no exponer rutas de filesystem, URLs públicas ni URLs presignadas. Aplicar no-store, Vary: Cookie y nosniff.
 - **Ciclo de vida:** coordinar altas y bajas de objetos con commit/rollback de la transacción SQLAlchemy.
 - **Justificación:** evitar que la capa social conozca el proveedor de almacenamiento y preservar el aislamiento de unidad ya definido por D-024.
+
+
+### Vinculación inicial al crear una unidad
+
+Al crear una rama, barrio o estaca, la cuenta revisora sin vinculación aprobada queda vinculada provisionalmente a la unidad nueva. La operación concede acceso a esa unidad en la misma transacción que la crea. Si la cuenta ya tiene una vinculación aprobada, la conserva. Las solicitudes de vinculación ordinarias siguen requiriendo la decisión de otro revisor.

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.schemas.community import (
     MembershipRequestCreate, MembershipResponse, MembershipReviewRequest,
-    ReviewQueueItem, UnitCreateRequest, UnitResponse,
+    ReviewQueueItem, UnitCreateRequest, UnitCreatedResponse, UnitResponse,
 )
 from app.community.service import (
     CommunityRuleError, create_unit, get_own_memberships, list_active_units,
@@ -44,7 +44,7 @@ def get_units(db: Session = Depends(get_db)):
     return [_unit(unit) for unit in list_active_units(db)]
 
 
-@router.post("/units", response_model=UnitResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/units", response_model=UnitCreatedResponse, status_code=status.HTTP_201_CREATED)
 def add_unit(
     data: UnitCreateRequest,
     session: UserSession = Depends(require_csrf),
@@ -52,11 +52,12 @@ def add_unit(
 ):
     _require_reviewer(session, db)
     try:
-        unit = create_unit(
-            db, name=data.name, unit_type=data.unit_type, country_code=data.country_code,
+        unit, joined = create_unit(
+            db, creator_id=session.account_id, name=data.name, unit_type=data.unit_type, country_code=data.country_code,
             parent_id=data.parent_id, administrative_area=data.administrative_area, locality=data.locality,
         )
-        return _unit(unit)
+        db.commit()
+        return UnitCreatedResponse(**_unit(unit).model_dump(), joined=joined)
     except CommunityRuleError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

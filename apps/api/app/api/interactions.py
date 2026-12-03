@@ -1,18 +1,18 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import require_csrf, get_current_session
+from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.schemas.interactions import (
-    CommentAuthorResponse, CommentCreateRequest, CommentListResponse, CommentResponse,
+    CommentAuthorResponse, CommentCreateRequest, CommentListResponse, CommentResponse, InteractionSummary,
 )
 from app.core.database import get_db
 from app.models.identity import UserSession
 from app.notifications.service import notify_post_author
 from app.social.service import (
     SocialRuleError, add_reaction, create_comment, delete_own_comment, interaction_summaries,
-    list_post_comments, remove_reaction,
+    list_post_comments, list_unit_feed, remove_reaction,
 )
 
 router = APIRouter(prefix="/api/v1/social", tags=["social"])
@@ -43,23 +43,46 @@ def _summary(db: Session, post_id: uuid.UUID, viewer_id: uuid.UUID) -> dict:
     )
 
 
+def _comments_session(request: Request, background: bool = False, db: Session = Depends(get_db)) -> UserSession:
+    if background:
+        return get_passive_session(request, db)
+    return get_current_session(request, db)
+
+
+@router.get("/interactions", response_model=dict[uuid.UUID, InteractionSummary])
+def get_interactions(
+    post_ids: list[uuid.UUID] = Query(min_length=1, max_length=50),
+    session: UserSession = Depends(get_passive_session),
+    db: Session = Depends(get_db),
+):
+    try:
+        rows = list_unit_feed(db, viewer_id=session.account_id, limit=len(post_ids), post_ids=post_ids)
+    except SocialRuleError as exc:
+        raise _rule_http_error(exc) from None
+    return interaction_summaries(db, post_ids=[post.id for post, _ in rows], viewer_id=session.account_id)
+
+
 @router.get("/posts/{post_id}/comments", response_model=CommentListResponse)
 def get_comments(
     post_id: uuid.UUID,
     response: Response,
     limit: int = Query(default=50, ge=1, le=100),
-    session: UserSession = Depends(get_current_session),
+    latest: bool = False,
+    session: UserSession = Depends(_comments_session),
     db: Session = Depends(get_db),
 ):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
     try:
-        rows = list_post_comments(db, post_id=post_id, viewer_id=session.account_id, limit=limit + 1)
+        rows = list_post_comments(db, post_id=post_id, viewer_id=session.account_id, limit=limit + 1, latest=latest)
     except SocialRuleError as exc:
         raise _rule_http_error(exc) from None
     has_more = len(rows) > limit
+    page = rows[:limit]
+    if latest:
+        page.reverse()
     return CommentListResponse(
-        items=[_comment_response(comment, profile, session.account_id) for comment, profile in rows[:limit]],
+        items=[_comment_response(comment, profile, session.account_id) for comment, profile in page],
         has_more=has_more,
     )
 

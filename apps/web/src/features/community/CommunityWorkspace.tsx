@@ -58,12 +58,12 @@ export default function CommunityWorkspace() {
     void refreshReviews().catch(() => setReviewerMode(false));
   }, [refresh, refreshReviews]);
 
-  async function perform(action: () => Promise<Response>, success: string) {
+  async function perform(action: () => Promise<Response>, success: string | ((response: Response) => Promise<string>)) {
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await action();
       if (!response.ok) throw new Error(await readError(response));
-      setNotice(success);
+      setNotice(typeof success === "function" ? await success(response) : success);
       await refresh();
       if (reviewerMode) await refreshReviews();
     } catch (cause) {
@@ -83,8 +83,13 @@ export default function CommunityWorkspace() {
     void perform(() => authenticatedFetch(apiUrl("/api/v1/community/units"), {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: unitName, unit_type: unitType, country_code: countryCode, parent_id: parentUnit || null, locality: locality || null, administrative_area: area || null }),
-    }), "Unidad creada correctamente.");
-    setUnitName("");
+    }), async (response) => {
+      const unit = await response.json() as Unit & { joined: boolean };
+      setUnitName("");
+      return unit.joined
+        ? "Unidad creada. Ya tenés una vinculación aprobada. Podés entrar al feed desde Inicio."
+        : "Unidad creada. Tu vinculación aprobada sigue en tu unidad actual.";
+    });
   }
 
   function decide(id: string, decision: "approved" | "rejected") {
@@ -157,11 +162,12 @@ export default function CommunityWorkspace() {
             <input id="unit-area" value={area} onChange={(event) => setArea(event.target.value)} maxLength={120} />
             <label htmlFor="unit-locality">Localidad (opcional)</label>
             <input id="unit-locality" value={locality} onChange={(event) => setLocality(event.target.value)} maxLength={120} />
+            <p className="workspace-panel-copy">Si todavía no tenés una unidad aprobada, vas a quedar vinculado al crear esta unidad.</p>
             <button className="primary-button" type="submit" disabled={busy}>Crear unidad</button>
           </form>
         </details>
       )}
-      <p className="community-disclaimer">Una aprobación significa únicamente que un responsable aceptó tu vinculación dentro de FaceSud. No constituye una verificación oficial de membresía.</p>
+      <p className="community-disclaimer">La vinculación aprobada habilita la participación en FaceSud y tiene carácter provisional.</p>
     </section>
   );
 }

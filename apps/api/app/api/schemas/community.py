@@ -44,6 +44,10 @@ class UnitResponse(BaseModel):
     locality: str | None
 
 
+class UnitCreatedResponse(UnitResponse):
+    joined: bool
+
+
 class MembershipRequestCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     unit_id: uuid.UUID

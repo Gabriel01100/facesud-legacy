@@ -1,6 +1,8 @@
 import os
 import uuid
 
+import pytest
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -11,7 +13,7 @@ from app.core.database import get_db
 from app.identity.security import hash_password
 from app.main import app
 from app.models.base import Base
-from app.models.community import UnitMembership
+from app.models.community import OrganizationUnit, UnitMembership, UnitType
 from app.models.identity import Account, AccountStatus, PasswordCredential
 
 
@@ -183,22 +185,16 @@ def test_reviewer_cannot_approve_own_membership_request(monkeypatch):
         monkeypatch.setattr(settings, "community_reviewer_emails", "reviewer@example.com")
         csrf = login(reviewer, "reviewer@example.com")
 
-        unit_response = reviewer.post(
-            "/api/v1/community/units",
-            json={
-                "name": "Rama del revisor",
-                "unit_type": "branch",
-                "country_code": "AR",
-                "locality": "San Juan Bautista",
-                "administrative_area": "Buenos Aires",
-            },
-            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf},
-        )
-        assert unit_response.status_code == 201
+        with Session(engine) as db:
+            unit = OrganizationUnit(name="Rama existente", unit_type=UnitType.BRANCH, country_code="AR")
+            db.add(unit)
+            db.flush()
+            unit_id = str(unit.id)
+            db.commit()
 
         request_response = reviewer.post(
             "/api/v1/community/membership-requests",
-            json={"unit_id": unit_response.json()["id"]},
+            json={"unit_id": unit_id},
             headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf},
         )
         assert request_response.status_code == 201
@@ -217,5 +213,48 @@ def test_reviewer_cannot_approve_own_membership_request(monkeypatch):
             assert record.status.value == "pending"
             assert record.reviewer_account_id is None
             assert record.account_id == reviewer_id
+    finally:
+        cleanup(reviewer, unused_client, engine=engine)
+
+@pytest.mark.parametrize("unit_type", ["branch", "stake"])
+def test_creating_unit_joins_unaffiliated_reviewer_and_preserves_existing_membership(monkeypatch, unit_type):
+    reviewer, unused_client, engine = build_clients()
+    try:
+        seed_account(engine, "reviewer@example.com")
+        monkeypatch.setattr(settings, "community_reviewer_emails", "reviewer@example.com")
+        headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": login(reviewer, "reviewer@example.com")}
+        with Session(engine) as db:
+            unit = OrganizationUnit(name="Rama previa", unit_type=UnitType.BRANCH, country_code="AR")
+            db.add(unit)
+            db.flush()
+            previous_id = str(unit.id)
+            db.commit()
+        pending = reviewer.post(
+            "/api/v1/community/membership-requests", json={"unit_id": previous_id}, headers=headers
+        )
+        assert pending.status_code == 201
+
+        creation = reviewer.post(
+            "/api/v1/community/units", json={"name": "Mi unidad", "unit_type": unit_type, "country_code": "AR"},
+            headers=headers,
+        )
+        assert creation.status_code == 201
+        new_unit = creation.json()
+        assert new_unit["joined"] is True
+        memberships = reviewer.get("/api/v1/community/membership/me").json()
+        assert {item["status"] for item in memberships} == {"approved", "revoked"}
+        approved = next(item for item in memberships if item["status"] == "approved")
+        assert approved["unit"]["id"] == new_unit["id"]
+        assert approved["provisional"] is True
+        assert reviewer.get("/api/v1/community/review/requests").json() == []
+        assert reviewer.post("/api/v1/social/posts", json={"body": "Ya puedo publicar"}, headers=headers).status_code == 201
+
+        another = reviewer.post(
+            "/api/v1/community/units", json={"name": "Otra unidad", "unit_type": "branch", "country_code": "AR"},
+            headers=headers,
+        )
+        assert another.status_code == 201
+        assert another.json()["joined"] is False
+        assert reviewer.get("/api/v1/community/membership/me").json() == memberships
     finally:
         cleanup(reviewer, unused_client, engine=engine)

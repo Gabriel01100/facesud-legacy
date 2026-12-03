@@ -172,14 +172,9 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   min-height: 43px;
   padding: 0 12px;
   border-radius: var(--fs-radius-md);
-  color: var(--fs-color-primary);
-  background: var(--fs-color-primary-soft);
+  color: var(--fs-color-text-secondary);
   font-size: 12px;
   font-weight: 700;
-}
-.workspace-nav-item span:first-child {
-  font-size: 18px;
-  line-height: 1;
 }
 .workspace-sidebar-account {
   display: flex;
@@ -1017,4 +1012,14 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   border-radius: var(--fs-radius-sm);
   background: var(--fs-color-surface);
   overflow-wrap: anywhere;
+}
+
+.workspace-security {
+  width: min(100%, 860px);
+  margin-top: 1.5rem;
+}
+
+.workspace-nav-item[aria-current="page"] {
+  background: var(--fs-color-primary-soft);
+  color: var(--fs-color-navy);
 }
