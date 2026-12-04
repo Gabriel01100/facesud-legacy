@@ -342,7 +342,7 @@ function Feed({
       if (!response.ok) throw new Error("No se pudo publicar el comentario.");
       const comment = (await response.json()) as Comment;
       setComments((current) => ({ ...current, [postId]: [...(current[postId] || []), comment].slice(-50) }));
-      setCommentDrafts((current) => ({ ...current, [postId]: "" }));
+      setCommentDrafts((current) => current[postId] === draft ? { ...current, [postId]: "" } : current);
       setItems((current) => current.map((item) => item.id === postId
         ? { ...item, comment_count: item.comment_count + 1 } : item));
     } catch (cause) {

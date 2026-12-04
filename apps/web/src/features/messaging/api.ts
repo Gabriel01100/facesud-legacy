@@ -45,12 +45,15 @@ export type Message = {
   is_mine: boolean;
 };
 
-export async function getMessages(requestId: string, before?: string, signal?: AbortSignal) {
-  const query = before ? `?${new URLSearchParams({ before })}` : "";
-  const response = await authenticatedFetch(apiUrl(`${path}/${requestId}/messages${query}`), { signal });
+export async function getMessages(requestId: string, options: { before?: string; after?: string | null; signal?: AbortSignal } = {}) {
+  const query = new URLSearchParams();
+  if (options.before) query.set("before", options.before);
+  if (options.after === null) query.set("forward", "true");
+  else if (options.after) query.set("after", options.after);
+  const response = await authenticatedFetch(apiUrl(`${path}/${requestId}/messages?${query}`), { signal: options.signal });
   if (response.status === 403 || response.status === 404) return null;
   if (!response.ok) throw new Error("No se pudieron cargar los mensajes.");
-  return response.json() as Promise<{ items: Message[]; next_before: string | null }>;
+  return response.json() as Promise<{ items: Message[]; next_before: string | null; next_after: string | null }>;
 }
 
 export async function sendMessage(requestId: string, body: string) {

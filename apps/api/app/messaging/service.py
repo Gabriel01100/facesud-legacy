@@ -109,19 +109,25 @@ def require_conversation(db: Session, *, account_id: UUID, request_id: UUID, loc
 
 
 def list_messages(
-    db: Session, *, account_id: UUID, request_id: UUID, before: UUID | None, limit: int
+    db: Session, *, account_id: UUID, request_id: UUID, cursor: UUID | None, limit: int, forward: bool = False,
 ) -> list[PrivateMessage]:
     require_conversation(db, account_id=account_id, request_id=request_id)
     query = select(PrivateMessage).where(PrivateMessage.request_id == request_id)
-    if before is not None:
-        anchor = db.scalar(query.where(PrivateMessage.id == before))
+    if cursor is not None:
+        anchor = db.scalar(query.where(PrivateMessage.id == cursor))
         if anchor is None:
             raise SocialRuleError("Conversation cursor not found.")
-        query = query.where(or_(
-            PrivateMessage.created_at < anchor.created_at,
-            and_(PrivateMessage.created_at == anchor.created_at, PrivateMessage.id < anchor.id),
-        ))
-    return list(db.scalars(query.order_by(PrivateMessage.created_at.desc(), PrivateMessage.id.desc()).limit(limit)))
+        if forward:
+            earlier_or_later = PrivateMessage.created_at > anchor.created_at
+            next_id = PrivateMessage.id > anchor.id
+        else:
+            earlier_or_later = PrivateMessage.created_at < anchor.created_at
+            next_id = PrivateMessage.id < anchor.id
+        query = query.where(or_(earlier_or_later, and_(PrivateMessage.created_at == anchor.created_at, next_id)))
+    order = (PrivateMessage.created_at, PrivateMessage.id) if forward else (
+        PrivateMessage.created_at.desc(), PrivateMessage.id.desc()
+    )
+    return list(db.scalars(query.order_by(*order).limit(limit)))
 
 
 def send_message(db: Session, *, account_id: UUID, request_id: UUID, body: str) -> PrivateMessage:

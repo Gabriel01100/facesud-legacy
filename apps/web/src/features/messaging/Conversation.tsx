@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getMessages, sendMessage } from "./api";
 import type { Message, MessageRequest } from "./api";
 
+function sortableDate(value: string) {
+  // The API sends UTC. Ensure second-aligned dates sort before fractional dates.
+  return value.replace(/(?:\.(\d+))?Z$/, (_, fraction: string | undefined) => `.${(fraction ?? "").padEnd(6, "0")}Z`);
+}
+
 function mergeMessages(current: Message[], received: Message[]) {
   const rows = new Map(current.map((item) => [item.id, item]));
   for (const item of received) rows.set(item.id, item);
-  return [...rows.values()].sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+  return [...rows.values()].sort((left, right) => sortableDate(left.created_at).localeCompare(sortableDate(right.created_at)) || left.id.localeCompare(right.id));
 }
 
 export default function Conversation({ request, onClose }: {
@@ -18,30 +23,39 @@ export default function Conversation({ request, onClose }: {
   const [busy, setBusy] = useState(false);
   const [olderLoading, setOlderLoading] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const accessLost = useRef(false);
   const [error, setError] = useState("");
   const title = request.display_name || (request.username ? `@${request.username}` : "Miembro de la comunidad");
 
+  function markUnavailable() {
+    accessLost.current = true;
+    setItems([]);
+    setUnavailable(true);
+  }
+
   useEffect(() => {
     const controller = new AbortController();
-    let first = true;
+    let cursor: string | null | undefined;
     let inFlight = false;
     async function refresh() {
-      if (inFlight || controller.signal.aborted || document.hidden) return;
+      if (inFlight || accessLost.current || controller.signal.aborted || document.hidden) return;
       inFlight = true;
       try {
-        const page = await getMessages(request.id, undefined, controller.signal);
-        if (controller.signal.aborted) return;
+        const page = await getMessages(request.id, { after: cursor, signal: controller.signal });
+        if (controller.signal.aborted || accessLost.current) return;
         if (!page) {
-          setItems([]);
-          setUnavailable(true);
+          markUnavailable();
           controller.abort();
           return;
         }
         setItems((current) => mergeMessages(current, page.items));
-        if (first) setBefore(page.next_before);
-        first = false;
+        if (cursor === undefined) setBefore(page.next_before);
+        cursor = page.items.at(-1)?.id ?? cursor ?? null;
+        setError((current) => current === "No se pudieron cargar los mensajes." ? "" : current);
       } catch {
-        if (first && !controller.signal.aborted) setError("No se pudieron cargar los mensajes.");
+        if (cursor === undefined && !controller.signal.aborted && !accessLost.current) {
+          setError("No se pudieron cargar los mensajes.");
+        }
       } finally {
         inFlight = false;
       }
@@ -61,10 +75,10 @@ export default function Conversation({ request, onClose }: {
     setOlderLoading(true);
     setError("");
     try {
-      const page = await getMessages(request.id, before);
+      const page = await getMessages(request.id, { before });
+      if (accessLost.current) return;
       if (!page) {
-        setItems([]);
-        setUnavailable(true);
+        markUnavailable();
         return;
       }
       setItems((current) => mergeMessages(current, page.items));
@@ -78,18 +92,19 @@ export default function Conversation({ request, onClose }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.trim() || busy) return;
+    if (!draft.trim() || busy || accessLost.current) return;
+    const sentDraft = draft;
     setBusy(true);
     setError("");
     try {
-      const message = await sendMessage(request.id, draft);
+      const message = await sendMessage(request.id, sentDraft);
+      if (accessLost.current) return;
       if (!message) {
-        setItems([]);
-        setUnavailable(true);
+        markUnavailable();
         return;
       }
       setItems((current) => mergeMessages(current, [message]));
-      setDraft("");
+      setDraft((current) => current === sentDraft ? "" : current);
     } catch {
       setError("No se pudo enviar el mensaje.");
     } finally {

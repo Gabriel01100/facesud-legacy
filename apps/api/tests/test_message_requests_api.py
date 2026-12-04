@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from sqlalchemy import select
@@ -6,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.identity.age import birthday_cutoff
 from app.models.identity import Account
+from app.models.private_message import PrivateMessage
 from app.models.community import MembershipStatus, UnitMembership
 from tests import test_account_blocks_api
 from tests.test_account_blocks_api import BLOCKS, ORIGIN, create_block, make_post
@@ -172,3 +174,33 @@ def test_birthday_can_revoke_existing_conversation_access(community, monkeypatch
     assert author.get(f"{url}/messages").status_code == 404
     assert reader.post(f"{url}/messages", json={"body": "Otro"}, headers=reader_headers).status_code == 404
     assert author.put(f"{url}/accept", headers=author_headers).status_code == 404
+
+
+def test_conversation_forward_paging_does_not_skip_a_burst(dated_community):
+    (reader, author, _), (reader_headers, author_headers, _), engine, ids = dated_community
+    post_id = make_post(author, author_headers, "Publicación")
+    assert reader.post(REQUESTS, json={"kind": "post", "content_id": post_id}, headers=reader_headers).status_code == 204
+    request, = author.get(REQUESTS).json()["items"]
+    identifier = UUID(request["id"])
+    route = f"{REQUESTS}/{identifier}"
+    assert author.put(f"{route}/accept", headers=author_headers).status_code == 204
+    messages = f"{route}/messages"
+    assert reader.get(messages).json()["items"] == []
+
+    first = datetime(2026, 1, 1, tzinfo=UTC)
+    with Session(engine) as db:
+        for index in range(35):
+            db.add(PrivateMessage(
+                id=UUID(int=index + 1), request_id=identifier, sender_id=ids[1], body=f"Mensaje {index + 1}",
+                created_at=first,
+            ))
+        db.commit()
+
+    oldest = reader.get(messages, params={"forward": "true"}).json()
+    assert [item["body"] for item in oldest["items"]] == [f"Mensaje {n}" for n in range(1, 31)]
+    assert oldest["next_after"] == oldest["items"][-1]["id"]
+    newer = reader.get(messages, params={"after": oldest["next_after"]}).json()
+    assert [item["body"] for item in newer["items"]] == [f"Mensaje {n}" for n in range(31, 36)]
+    assert newer["next_after"] is None
+    assert reader.get(messages, params={"after": newer["items"][-1]["id"]}).json()["items"] == []
+    assert reader.get(messages, params={"after": oldest["next_after"], "before": newer["items"][-1]["id"]}).status_code == 422

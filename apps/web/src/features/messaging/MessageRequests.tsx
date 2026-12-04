@@ -46,7 +46,11 @@ export default function MessageRequests() {
     }
   }
 
-  async function decide(id: string, accept: boolean) {
+  async function decide(item: MessageRequest, accept: boolean) {
+    if (item.state === "accepted" && !accept && !window.confirm(
+      "Retirar el permiso elimina la conversación y sus mensajes para ambas personas. ¿Querés continuar?",
+    )) return;
+    const id = item.id;
     setBusy(true);
     setError("");
     try {
@@ -108,14 +112,14 @@ export default function MessageRequests() {
             {item.display_name && item.username && <span> · @{item.username}</span>}
             {section === "requests" && <p>{status[item.state]}</p>}
             {item.state === "incoming" && (
-              <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item.id, true)}>Aceptar</button>
+              <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item, true)}>Aceptar</button>
             )}
             {item.state === "accepted" && (
               <button className="feed-action" type="button" disabled={busy || loading} onClick={() => setConversation(item)}>
                 Abrir conversación
               </button>
             )}
-            <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item.id, false)}>
+            <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item, false)}>
               {removeLabel[item.state]}
             </button>
           </li>
