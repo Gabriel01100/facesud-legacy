@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.community import can_review, require_reviewer
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.schemas.community import (
     MembershipRequestCreate, MembershipResponse, MembershipReviewRequest,
@@ -12,10 +13,9 @@ from app.community.service import (
     CommunityRuleError, DuplicateUnitName, create_unit, get_own_memberships, list_active_units,
     list_review_requests, request_membership, review_membership,
 )
-from app.core.config import settings
 from app.core.database import get_db
 from app.models.community import OrganizationUnit, UnitMembership
-from app.models.identity import Account, UserSession
+from app.models.identity import UserSession
 
 router = APIRouter(prefix="/api/v1/community", tags=["community"])
 
@@ -34,19 +34,9 @@ def _membership(request: UnitMembership, unit: OrganizationUnit) -> MembershipRe
     )
 
 
-def _can_review(session: UserSession, db: Session) -> bool:
-    account = db.get(Account, session.account_id)
-    return account is not None and account.email_normalized in settings.community_reviewers
-
-
-def _require_reviewer(session: UserSession, db: Session) -> None:
-    if not _can_review(session, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Community reviewer permission required.")
-
-
 @router.get("/access")
 def get_access(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)) -> dict[str, bool]:
-    return {"can_review": _can_review(session, db)}
+    return {"can_review": can_review(session, db)}
 
 
 @router.get("/units/me", response_model=list[UnitResponse])
@@ -70,7 +60,7 @@ def add_unit(
     session: UserSession = Depends(require_csrf),
     db: Session = Depends(get_db),
 ):
-    _require_reviewer(session, db)
+    require_reviewer(session, db)
     try:
         unit, joined = create_unit(
             db, creator_id=session.account_id, name=data.name, unit_type=data.unit_type, country_code=data.country_code,
@@ -105,7 +95,7 @@ def my_memberships(session: UserSession = Depends(get_current_session), db: Sess
 
 @router.get("/review/requests", response_model=list[ReviewQueueItem])
 def review_queue(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
-    _require_reviewer(session, db)
+    require_reviewer(session, db)
     return [
         ReviewQueueItem(
             id=request.id, unit=_unit(unit), status=request.status,
@@ -122,7 +112,7 @@ def decide_request(
     session: UserSession = Depends(require_csrf),
     db: Session = Depends(get_db),
 ):
-    _require_reviewer(session, db)
+    require_reviewer(session, db)
     import uuid
     try:
         parsed_id = uuid.UUID(request_id)

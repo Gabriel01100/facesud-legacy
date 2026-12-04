@@ -55,7 +55,10 @@ export default function ProfileView({ target }: { target: ProfileTarget }) {
           {profile.display_name && profile.username && <span>@{profile.username}</span>}
         </div>
       </header>
-      {profile.bio && <p className="community-profile-bio">{profile.bio}</p>}
+      <section className="profile-about" aria-labelledby="profile-about-title">
+        <h3 id="profile-about-title">Biografía</h3>
+        <p className="community-profile-bio">{profile.bio || "Todavía no hay una biografía."}</p>
+      </section>
       <dl className="profile-readonly-grid">
         <div><dt>Etiqueta</dt><dd>{memberLabels[profile.member_label]}</dd></div>
         {profile.calling && <div><dt>Llamamiento</dt><dd>{profile.calling}</dd></div>}

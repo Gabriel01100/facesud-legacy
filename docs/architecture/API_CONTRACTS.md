@@ -283,3 +283,10 @@ Los avatares del feed apuntan a rutas privadas ligadas al contenido. Los reporte
 
 
 La lectura de conversaciones admite `before` para historial y `after` para recuperar mensajes posteriores a un identificador de la misma conversación. `forward=true` sin cursor inicia por el primer mensaje. La respuesta indica si hay más resultados en esa dirección con `next_before` o `next_after`. Retirar el permiso de una conversación aceptada elimina también sus mensajes.
+
+### Eventos comunitarios
+
+- `GET /api/v1/community/units/{unit_id}/events` lista los próximos eventos de la unidad y de sus superiores activos. Requiere acceso vigente a la unidad seleccionada; cada elemento incluye la unidad de origen y las preferencias del solicitante.
+- `POST /api/v1/community/units/{unit_id}/events` requiere CSRF, permiso de revisión comunitaria y acceso vigente a la unidad. Recibe `title`, `event_type`, `starts_at` (fecha futura ISO 8601 con zona horaria) y `presiding_authority`. El evento se almacena una vez y aparece en las agendas descendientes activas.
+- `PUT /api/v1/community/events/{event_id}/response` requiere CSRF y acceso al evento vigente. Guarda `attendance` (`accepted`, `declined` o `null`) y `reminder_enabled` (booleano, independiente de la asistencia). La preferencia es privada y única por cuenta y evento.
+- `GET /api/v1/community/events/reminders` devuelve los eventos todavía accesibles que empiezan en las próximas 24 horas y cuyo recordatorio activó la cuenta. La consulta no renueva la inactividad de la sesión. El recordatorio se muestra dentro de la aplicación.

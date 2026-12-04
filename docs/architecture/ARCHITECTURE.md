@@ -68,3 +68,7 @@ Trust & Safety también administra los bloqueos voluntarios entre cuentas. Socia
 ## Notificaciones internas
 
 El endpoint de comentarios registra el comentario y su aviso en una sola transacción PostgreSQL. Notifications administra la bandeja y el estado de lectura. Social proporciona la consulta que aplica las reglas actuales de visibilidad del comentario y de su publicación. La bandeja guarda referencias al contenido, sin duplicar texto ni datos de perfil. El alcance inicial cubre comentarios nuevos hechos por otra cuenta sobre una publicación propia.
+
+### Eventos de comunidad
+
+El módulo de eventos reutiliza los permisos de Comunidad y la jerarquía activa de unidades. Cada evento pertenece a una unidad de origen. Las agendas de unidades descendientes consultan los eventos de sus superiores, por lo que una modificación de la jerarquía se refleja sin duplicar eventos. La asistencia y la preferencia de recordatorio se almacenan por evento y cuenta. El recordatorio se calcula al consultar eventos próximos y aparece durante una sesión activa, sin un proceso de entrega externo.

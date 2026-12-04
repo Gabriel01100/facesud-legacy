@@ -1,3 +1,4 @@
+import EventReminders from "./features/events/EventReminders";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
 import { birthDateLimit } from "./features/accountAge";
@@ -28,6 +29,8 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  const calendar = /^comunidad\/eventos\/([0-9a-f-]{36})$/i.exec(id);
+  if (calendar) return { id: "comunidad" as const, name: "Comunidad", eventUnit: calendar[1] };
   const details = /^perfil\/(post|comment|friend)\/([0-9a-f-]{36})$/i.exec(id);
   if (details) {
     return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
@@ -37,6 +40,7 @@ function currentWorkspaceView() {
 
 export default function App() {
   const [view, setView] = useState(currentWorkspaceView);
+  const [reminderRevision, setReminderRevision] = useState(0);
 
   useEffect(() => {
     const update = () => setView(currentWorkspaceView());
@@ -262,7 +266,7 @@ export default function App() {
   }[apiState];
 
   return (
-    <main className="page-shell">
+    <main className={`page-shell${account ? " signed-in-shell" : ""}`}>
       <header className="topbar">
         <a className="brand" href={account ? "#inicio" : "/"} aria-label="FaceSud, inicio">
           <span className="brand-mark">F</span>
@@ -274,10 +278,6 @@ export default function App() {
       {account ? (
         <section className="workspace-shell" aria-label="Espacio de FaceSud">
           <aside className="workspace-sidebar">
-            <div className="workspace-sidebar-heading">
-              <span className="brand-mark">F</span>
-              <span className="workspace-brand">FaceSud</span>
-            </div>
             <nav className="workspace-navigation" aria-label="Navegación principal">
               {workspaceViews.map((item) => (
                 <a className="workspace-nav-item" key={item.id} href={`#${item.id}`}
@@ -292,16 +292,19 @@ export default function App() {
           <div className="workspace-main">
             <header className="workspace-header">
               <div>
-                <div className="eyebrow">FACE SUD · COMUNIDAD</div>
                 <h1 className="workspace-title">{view.name}</h1>
               </div>
-              <div className="workspace-header-actions"><span className="workspace-user">{account.email}</span><button className="text-button" type="button" onClick={logout} disabled={loading}>Cerrar sesión</button></div>
+              <div className="workspace-header-actions"><button className="text-button" type="button" onClick={logout} disabled={loading}>Cerrar sesión</button></div>
             </header>
 
             {error && <div className="feedback error" role="alert">{error}</div>}
+            <EventReminders key={account.id} revision={reminderRevision} />
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && <CommunityFeed />}
-            {view.id === "comunidad" && <CommunityWorkspace />}
+            {view.id === "comunidad" && <CommunityWorkspace
+              key={"eventUnit" in view ? view.eventUnit : "community"}
+              eventUnit={"eventUnit" in view ? view.eventUnit : undefined}
+              onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && <MessageRequests />}
             {view.id === "configuracion" && <ProfileEditor />}
             {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} />}
