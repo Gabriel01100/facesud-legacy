@@ -1,14 +1,17 @@
-from app.api.schemas.media import PostMediaResponse
 import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.api.schemas.media import PostMediaResponse
+from app.api.schemas.scripture import ScriptureItem
 
 
 class PostCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    body: str = Field(min_length=1, max_length=2000)
+    body: str = Field(default="", max_length=2000)
+    scripture_id: int | None = Field(default=None, strict=True, ge=1, le=2_147_483_647)
     unit_id: uuid.UUID | None = None
     audience: Literal["community", "friends"] = "community"
 
@@ -16,15 +19,12 @@ class PostCreateRequest(BaseModel):
     def validate_audience(self):
         if self.audience == "friends" and self.unit_id is not None:
             raise ValueError("Friends-only posts do not belong to a community.")
-        return self
-
-    @field_validator("body")
-    @classmethod
-    def normalize_body(cls, value: str) -> str:
-        normalized = value.strip()
-        if not normalized:
+        if self.scripture_id is not None and self.audience != "friends":
+            raise ValueError("Las escrituras se comparten en el feed de amigos.")
+        self.body = self.body.strip()
+        if not self.body and self.scripture_id is None:
             raise ValueError("Post content cannot be empty.")
-        return normalized
+        return self
 
 
 class PostAuthorResponse(BaseModel):
@@ -38,6 +38,7 @@ class PostResponse(BaseModel):
     id: uuid.UUID
     body: str
     created_at: datetime
+    scripture: ScriptureItem | None = None
     author: PostAuthorResponse
     is_mine: bool
     comment_count: int = 0

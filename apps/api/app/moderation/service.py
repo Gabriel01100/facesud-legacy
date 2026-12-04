@@ -10,6 +10,8 @@ from app.core.config import settings
 from app.media.service import list_post_media
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.moderation import ContentReport
+from app.models.post import Post
+from app.models.scripture import ScriptureReference
 from app.social.content import TargetKind, visible_content_author
 from app.social.moderation import hide_content, review_bodies
 from app.social.service import SocialRuleError
@@ -70,7 +72,9 @@ def submit_report(
         db.flush()
 
 
-def pending_reports(db: Session, *, unit_ids: list[uuid.UUID | None]) -> list[tuple[ContentReport, str | None, list[uuid.UUID]]]:
+def pending_reports(
+    db: Session, *, unit_ids: list[uuid.UUID | None],
+) -> list[tuple[ContentReport, str | None, list[uuid.UUID], ScriptureReference | None]]:
     reports = db.scalars(
         select(ContentReport)
         .where(_unit_scope(unit_ids), ContentReport.resolved_at.is_(None))
@@ -83,13 +87,19 @@ def pending_reports(db: Session, *, unit_ids: list[uuid.UUID | None]) -> list[tu
     bodies = {}
     for unit_id, targets in targets_by_unit.items():
         bodies.update(review_bodies(db, unit_id=unit_id, targets=targets))
-    images = list_post_media(db, [target_id for kind, target_id in bodies if kind == "post"])
+    post_ids = [target_id for kind, target_id in bodies if kind == "post"]
+    images = list_post_media(db, post_ids)
+    scriptures = dict(db.execute(
+        select(Post.id, ScriptureReference).join(ScriptureReference, ScriptureReference.id == Post.scripture_id)
+        .where(Post.id.in_(post_ids))
+    ).all()) if post_ids else {}
     image_ids = {("post", post_id): [image.id for image in assets] for post_id, assets in images.items()}
     return [
         (
             report,
             bodies.get((report.target_kind, report.target_id)),
             image_ids.get((report.target_kind, report.target_id), []),
+            scriptures.get(report.target_id) if report.target_kind == "post" else None,
         )
         for report in reports
     ]

@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from app.api.schemas.scripture import ScriptureItem
 from app.moderation.service import Decision, ReportReason
 from app.social.content import TargetKind
 
@@ -30,6 +31,7 @@ class ReviewItem(BaseModel):
     id: UUID
     target_kind: TargetKind
     body: str | None
+    scripture: ScriptureItem | None = None
     reason: ReportReason
     note: str | None
     image_urls: list[str]

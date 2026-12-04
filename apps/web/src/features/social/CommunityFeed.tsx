@@ -1,3 +1,5 @@
+import ScriptureCitation from "../spiritual/ScriptureCitation";
+import type { Scripture } from "../spiritual/references";
 import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -23,6 +25,7 @@ type PostImage = {
 type Post = {
   id: string;
   body: string;
+  scripture: Scripture | null;
   created_at: string;
   author: Author;
   is_mine: boolean;
@@ -52,11 +55,11 @@ function AuthorAvatar({ author }: { author: Author }) {
   );
 }
 
-export default function CommunityFeed({ unitId }: { unitId?: string }) {
+export default function CommunityFeed({ unitId, initialPostId }: { unitId?: string; initialPostId?: string }) {
   const friendsOnly = !unitId;
   const [canReview, setCanReview] = useState(false);
   const [view, setView] = useState<"feed" | "moderation" | "notifications" | "friends">("feed");
-  const [focusedPost, setFocusedPost] = useState<string>();
+  const [focusedPost, setFocusedPost] = useState(initialPostId);
   const [feedVersion, setFeedVersion] = useState(0);
   const [blockNotice, setBlockNotice] = useState("");
 
@@ -84,6 +87,7 @@ export default function CommunityFeed({ unitId }: { unitId?: string }) {
     <Feed
       key={`${feedVersion}-${focusedPost ?? "feed"}`}
       focusedPost={focusedPost}
+      directPost={initialPostId !== undefined}
       unitId={unitId}
       friendsOnly={friendsOnly}
       onFriends={() => setView("friends")}
@@ -99,10 +103,11 @@ export default function CommunityFeed({ unitId }: { unitId?: string }) {
 }
 
 function Feed({
-  blockNotice, focusedPost, unitId, friendsOnly, onFriends, onNotifications, onReview, onBlocked,
+  blockNotice, focusedPost, directPost, unitId, friendsOnly, onFriends, onNotifications, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
+  directPost: boolean;
   unitId?: string;
   friendsOnly: boolean;
   onFriends: () => void;
@@ -382,9 +387,10 @@ function Feed({
         </div>
         <div>
           {friendsOnly && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
-          {friendsOnly && <button className="feed-action" type="button" onClick={onNotifications}>
-            {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
-          </button>}
+          {directPost ? <a className="feed-action" href="#inicio">Volver a Inicio</a> :
+            friendsOnly && <button className="feed-action" type="button" onClick={onNotifications}>
+              {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
+            </button>}
           {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>
@@ -472,7 +478,11 @@ function Feed({
                 </div>
                 {post.is_mine && <button className="feed-delete" type="button" onClick={() => void removePost(post.id)} aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>}
               </header>
-              <p className="feed-post-body">{post.body}</p>
+              {post.scripture && <ScriptureCitation scripture={post.scripture} />}
+              {post.body && <>
+                {post.scripture && <h3 className="reflection-label">Reflexión personal</h3>}
+                <p className="feed-post-body">{post.body}</p>
+              </>}
               {post.images.length > 0 && (
                 <div className="feed-post-images">
                   {post.images.map((image) => <PrivateImage key={image.id} {...image} alt="Imagen de la publicación" />)}

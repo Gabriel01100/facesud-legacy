@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.schemas.moderation import ModerationAccess, ReportCreate, ReviewItem, ReviewResolution
+from app.api.schemas.scripture import ScriptureItem
 from app.core.database import get_db
 from app.media.service import MediaRuleError, read_image_for_review
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
@@ -43,7 +44,7 @@ def create_report(
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
 
 
-@router.get("/queue", response_model=list[ReviewItem])
+@router.get("/queue", response_model=list[ReviewItem], response_model_exclude_unset=True)
 def get_queue(
     session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)
 ) -> list[ReviewItem]:
@@ -53,8 +54,9 @@ def get_queue(
             id=report.id, target_kind=report.target_kind, body=body, reason=report.reason,
             note=report.note, created_at=report.created_at,
             image_urls=[f"/api/v1/moderation/queue/{report.id}/media/{image_id}" for image_id in image_ids],
+            **({"scripture": ScriptureItem.from_reference(scripture)} if scripture else {}),
         )
-        for report, body, image_ids in pending_reports(db, unit_ids=unit_ids)
+        for report, body, image_ids, scripture in pending_reports(db, unit_ids=unit_ids)
     ]
 
 

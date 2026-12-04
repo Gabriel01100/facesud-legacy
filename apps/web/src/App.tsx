@@ -1,3 +1,4 @@
+import SpiritualWorkspace from "./features/spiritual/SpiritualWorkspace";
 import EventReminders from "./features/events/EventReminders";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
@@ -22,6 +23,7 @@ const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
   { id: "comunidad", name: "Comunidad" },
+  { id: "espiritualidad", name: "Espiritualidad" },
   { id: "mensajes", name: "Mensajes" },
   { id: "configuracion", name: "Configuración" },
   { id: "seguridad", name: "Seguridad" },
@@ -29,6 +31,8 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
+  if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
   const calendar = /^comunidad\/eventos\/([0-9a-f-]{36})$/i.exec(id);
   if (calendar) return { id: "comunidad" as const, name: "Comunidad", eventUnit: calendar[1] };
   const details = /^perfil\/(post|comment|friend)\/([0-9a-f-]{36})$/i.exec(id);
@@ -300,7 +304,9 @@ export default function App() {
             {error && <div className="feedback error" role="alert">{error}</div>}
             <EventReminders key={account.id} revision={reminderRevision} />
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
-            {view.id === "inicio" && <CommunityFeed />}
+            {view.id === "inicio" && <CommunityFeed key={"postId" in view ? view.postId : "home"}
+              initialPostId={"postId" in view ? view.postId : undefined} />}
+            {view.id === "espiritualidad" && <SpiritualWorkspace />}
             {view.id === "comunidad" && <CommunityWorkspace
               key={"eventUnit" in view ? view.eventUnit : "community"}
               eventUnit={"eventUnit" in view ? view.eventUnit : undefined}
