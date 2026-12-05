@@ -380,7 +380,7 @@ function Feed({
       <header className="feed-heading">
         <div>
           <h2 id="feed-title">{focusedPost ? "Publicación" : isHome ? "Para vos" : sectorName ? `Publicaciones de ${sectorName}` : "Publicaciones de la comunidad"}</h2>
-          {!focusedPost && <p>{isHome ? "Publicaciones de miembros de FaceSud, con prioridad para tus amistades." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
+          {!focusedPost && <p>{isHome ? "Publicaciones de miembros de nexud, con prioridad para tus amistades." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
           {isHome && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
@@ -401,7 +401,7 @@ function Feed({
             onChange={(event) => setBody(event.target.value)}
             maxLength={2000}
             rows={4}
-            placeholder={isHome ? "Escribí una publicación para los miembros de FaceSud…" : "Escribí una publicación para tu comunidad…"}
+            placeholder={isHome ? "Escribí una publicación para los miembros de nexud…" : "Escribí una publicación para tu comunidad…"}
             disabled={posting}
           />
           <label className="post-image-picker">

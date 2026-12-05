@@ -31,7 +31,7 @@ function SidebarList<T>({ state, empty, error, children }: {
 }
 
 function friendName(friend: ConnectedFriend) {
-  return friend.display_name || (friend.username ? `@${friend.username}` : "Miembro de FaceSud");
+  return friend.display_name || (friend.username ? `@${friend.username}` : "Miembro de nexud");
 }
 
 export default function HomeSidebar() {

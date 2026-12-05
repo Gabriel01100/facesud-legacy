@@ -37,7 +37,7 @@ function AccountList() {
 
   async function act(account: ManagedAccount, action: AccountAction) {
     const text = action === "delete"
-      ? `¿Eliminar permanentemente la cuenta de ${account.email} y sus datos de FaceSud?`
+      ? `¿Eliminar permanentemente la cuenta de ${account.email} y sus datos de nexud?`
       : `¿${labels[action]} la cuenta de ${account.email}?`;
     if (!window.confirm(text)) return;
     setBusy(true);

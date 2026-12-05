@@ -51,7 +51,6 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .page-shell { min-height: 100vh; display: flex; flex-direction: column; padding: 0 clamp(22px, 7vw, 108px); }
 .topbar { height: 84px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--fs-color-border); }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--fs-color-navy); text-decoration: none; font-size: 19px; font-weight: 750; letter-spacing: -.04em; }
-.brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: white; background: var(--fs-color-primary); font-weight: 800; }
 .service-status { display: inline-flex; align-items: center; gap: 9px; color: var(--fs-color-text-secondary); font-size: 12px; }
 .service-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--fs-color-warning); }
 .service-status.connected i { background: var(--fs-color-success); }
@@ -359,7 +358,6 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
     border-bottom: 1px solid var(--fs-color-border);
   }
   .workspace-sidebar-heading { padding: 0; }
-  .workspace-sidebar-heading .brand-mark { width: 34px; height: 34px; }
   .workspace-nav-label { display: none; }
   .workspace-nav-item {
     min-height: 34px;

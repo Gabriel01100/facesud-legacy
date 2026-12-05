@@ -144,7 +144,7 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
       {section === "memberships" && (
         <section className="workspace-panel community-workspace" aria-labelledby="community-title">
           <h2 id="community-title">Tu vinculación comunitaria</h2>
-          <p className="workspace-panel-copy">Elegí la unidad a la que pertenecés para solicitar una vinculación en FaceSud. La revisión administrativa no verifica la membresía institucional.</p>
+          <p className="workspace-panel-copy">Elegí la unidad a la que pertenecés para solicitar una vinculación en nexud. La revisión administrativa no verifica la membresía institucional.</p>
 
           <div className="community-request">
             <label htmlFor="community-unit">Unidad comunitaria</label>
@@ -165,7 +165,7 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
             ))}
           </div>
 
-          <p className="community-disclaimer">La vinculación aprobada habilita la participación en FaceSud y tiene carácter provisional.</p>
+          <p className="community-disclaimer">La vinculación aprobada habilita la participación en nexud y tiene carácter provisional.</p>
         </section>
       )}
       {section === "admin" && reviewerMode && (

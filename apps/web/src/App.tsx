@@ -312,15 +312,14 @@ export default function App() {
   return (
     <main className={`page-shell${account ? " signed-in-shell" : ""}`}>
       <header className="topbar">
-        <a className="brand" href={account ? "#inicio" : "/"} aria-label="FaceSud, inicio">
-          <span className="brand-mark">F</span>
-          <span>FaceSud</span>
+        <a className="brand" href={account ? "#inicio" : "/"} aria-label="nexud, inicio">
+          <span>nexud</span>
         </a>
         <span className={`service-status ${apiState}`} role="status" aria-live="polite"><i aria-hidden="true" />{statusText}</span>
       </header>
 
       {account ? (
-        <section className="workspace-shell" aria-label="Espacio de FaceSud">
+        <section className="workspace-shell" aria-label="Espacio de nexud">
           <aside className="workspace-sidebar">
             <nav className="workspace-navigation" aria-label="Navegación principal">
               {workspaceViews.map((item) => (
@@ -378,7 +377,7 @@ export default function App() {
             <p className="intro">Una comunidad digital para acercar personas, compartir experiencias y fortalecer vínculos.</p>
             <div className="intro-note">
               <span className="note-icon">✦</span>
-              <p>FaceSud es un proyecto independiente. No representa ni está integrado oficialmente con ninguna institución religiosa.</p>
+              <p>nexud es un proyecto independiente. No representa ni está integrado oficialmente con ninguna institución religiosa.</p>
             </div>
           </div>
 
@@ -451,7 +450,7 @@ export default function App() {
           </section>
         </section>
       )}
-      <footer>FaceSud es un proyecto independiente y no representa ni está integrado oficialmente con ninguna institución religiosa.</footer>
+      <footer>nexud es un proyecto independiente y no representa ni está integrado oficialmente con ninguna institución religiosa.</footer>
     </main>
   );
 }

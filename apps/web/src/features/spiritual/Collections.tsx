@@ -40,7 +40,7 @@ function CollectionForm({ selected, onSaved, onCancel }: {
       <label htmlFor="collection-visibility">Visibilidad</label>
       <select id="collection-visibility" name="visibility" defaultValue={selected?.visibility ?? "private"} disabled={busy}>
         <option value="private">Privada · solo vos</option>
-        <option value="public">Pública · cuentas de FaceSud</option>
+        <option value="public">Pública · cuentas de nexud</option>
       </select>
       {error && <p role="alert" className="feedback error">{error}</p>}
       <div className="spiritual-actions">
@@ -143,7 +143,7 @@ export default function Collections({ collections, references, renderCard, onCha
 
   return (
     <>
-      <p className="workspace-panel-copy">Elegí si querés mantener cada colección privada o compartirla con otras cuentas de FaceSud.</p>
+      <p className="workspace-panel-copy">Elegí si querés mantener cada colección privada o compartirla con otras cuentas de nexud.</p>
       <div className="spiritual-actions">
         <button className="feed-action" onClick={() => setForm("new")}>Nueva colección</button>
         {selected && <button className="feed-action" onClick={() => setForm("edit")}>Editar colección</button>}

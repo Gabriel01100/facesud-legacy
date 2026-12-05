@@ -10,7 +10,7 @@ export default function DeleteAccount({ onDeleted }: { onDeleted: () => void }) 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (!window.confirm("¿Eliminar tu cuenta de FaceSud permanentemente? Esta acción no se puede deshacer.")) return;
+    if (!window.confirm("¿Eliminar tu cuenta de nexud permanentemente? Esta acción no se puede deshacer.")) return;
     setBusy(true);
     setError("");
     try {
