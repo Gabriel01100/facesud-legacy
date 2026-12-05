@@ -313,6 +313,7 @@ export default function App() {
     <main className={`page-shell${account ? " signed-in-shell" : ""}`}>
       <header className="topbar">
         <a className="brand" href={account ? "#inicio" : "/"} aria-label="nexud, inicio">
+          <img src="/nexud-n.svg" alt="" width={38} height={38} />
           <span>nexud</span>
         </a>
         <span className={`service-status ${apiState}`} role="status" aria-live="polite"><i aria-hidden="true" />{statusText}</span>
