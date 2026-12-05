@@ -75,6 +75,7 @@ function PassageActions({ passage, excerpt, saved, canSave, favoriteError, toggl
         onClick={() => void save()}>{saved ? "Guardada" : "Guardar"}</button>
       <button className="primary-button" type="button" aria-expanded={sharing}
         onClick={() => { setNotice(""); setSharing(true); }} disabled={sharing}>Compartir</button>
+      <a className="feed-action" href="#espiritualidad" aria-label="Ver más de la escritura del día">Ver más</a>
     </div>
     {(error || favoriteError) && <p className="feedback error" role="alert">{error || favoriteError}</p>}
     {notice && <p className="feedback success" role="status">{notice}</p>}

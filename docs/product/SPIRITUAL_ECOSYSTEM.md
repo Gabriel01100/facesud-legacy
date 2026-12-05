@@ -71,6 +71,6 @@ Los planes usan las referencias disponibles en el catálogo de Espiritualidad. L
 
 ## Escritura del día y visibilidad de colecciones
 
-Inicio muestra la escritura del día antes del feed. Sus acciones son guardar y compartir. La rotación automática usa las referencias bíblicas con texto de la edición Reina Valera 1909 de dominio público distribuida por eBible. Las fechas programadas mantienen la selección editorial, y se muestra el texto solo cuando existe una cita autorizada para el pasaje programado. [Datos de la edición](https://ebible.org/bible/details.php?id=spaRV1909)
+Inicio muestra una vista breve de la escritura del día antes del feed. Desde la tarjeta se puede guardar, compartir o abrir el pasaje completo en Espiritualidad. La rotación automática usa las referencias bíblicas con texto de la edición Reina Valera 1909 de dominio público distribuida por eBible. Las fechas programadas mantienen la selección editorial, y se muestra el texto solo cuando existe una cita autorizada para el pasaje programado. [Datos de la edición](https://ebible.org/bible/details.php?id=spaRV1909)
 
 Podés compartir una colección de referencias con otras cuentas de FaceSud desde Mis colecciones. Si volvés a marcarla como privada, su vista pública queda deshabilitada. Las notas y otros registros personales vinculados a la colección se mantienen privados.

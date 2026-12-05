@@ -78,6 +78,7 @@ export default function App() {
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
   const [email, setEmail] = useState("");
+  const authEmail = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [verificationToken, setVerificationToken] = useState(
@@ -384,7 +385,7 @@ export default function App() {
                   {["login", "register", "reset-request"].includes(mode) && (
                     <>
                       <label htmlFor="email">Correo electrónico</label>
-                      <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
+                      <input ref={authEmail} id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
                   {mode === "register" && (
@@ -397,7 +398,13 @@ export default function App() {
 
                   {["login", "register", "reset-confirm"].includes(mode) && (
                     <>
-                      <label htmlFor="password">{mode === "reset-confirm" ? "Nueva contraseña" : "Contraseña"}</label>
+                      <div className="auth-password-heading">
+                        <label htmlFor="password">{mode === "reset-confirm" ? "Nueva contraseña" : "Contraseña"}</label>
+                        {mode === "login" && <button type="button" className="text-button" disabled={loading} onClick={() => {
+                          switchMode("reset-request");
+                          authEmail.current?.focus();
+                        }}>Olvidé mi contraseña</button>}
+                      </div>
                       <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : "Mínimo 12 caracteres"} minLength={mode === "login" ? 1 : 12} required />
                     </>
                   )}
@@ -419,11 +426,10 @@ export default function App() {
                   </button>
                 </form>
 
-                <div className="secondary-actions">
-                  {mode === "login" && <button type="button" className="text-button" onClick={() => switchMode("reset-request")}>¿Olvidaste tu contraseña?</button>}
+                {mode !== "login" && <div className="secondary-actions">
                   {mode === "verify" && <button type="button" className="text-button" onClick={resendVerification} disabled={loading || !email}>Reenviar correo de verificación</button>}
-                  {mode !== "login" && <button type="button" className="text-button muted" onClick={() => switchMode("login")}>Volver al inicio de sesión</button>}
-                </div>
+                  <button type="button" className="text-button muted" disabled={loading} onClick={() => switchMode("login")}>Volver al inicio de sesión</button>
+                </div>}
                 {mode === "register" && <p className="password-hint">La contraseña debe tener al menos 12 caracteres.</p>}
             </>
           </section>
