@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -86,6 +86,15 @@ def create_event(
     db.add(event)
     db.flush()
     return _item(event, unit.name)
+
+
+@router.get("/events/upcoming", response_model=list[EventItem])
+def get_upcoming(
+    limit: int = Query(default=5, ge=1, le=20), session: UserSession = Depends(get_passive_session),
+    db: Session = Depends(get_db),
+):
+    query = visible_events(session.account_id).where(CommunityEvent.starts_at > datetime.now(timezone.utc))
+    return [_item(*row) for row in db.execute(query.limit(limit))]
 
 
 @router.get("/events/reminders", response_model=list[EventItem])

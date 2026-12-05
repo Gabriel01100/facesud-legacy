@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { createEvent, formatEventTime, getEvents, saveEventResponse } from "./api";
 import type { CommunityEvent, EventPreference } from "./api";
+import { useUpcomingEvents } from "./useUpcomingEvents";
 
 function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorId?: string; onCreate: (event: CommunityEvent) => void }) {
   const [busy, setBusy] = useState(false);
@@ -109,6 +110,7 @@ export default function EventCalendar({ unitId, sectorId, canCreate, onPreferenc
   unitId: string; sectorId?: string; canCreate: boolean; onPreferencesChange: () => void;
 }) {
   const [events, setEvents] = useState<CommunityEvent[]>();
+  const upcoming = useUpcomingEvents(events);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -137,8 +139,8 @@ export default function EventCalendar({ unitId, sectorId, canCreate, onPreferenc
           <button className="feed-action" type="button" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Reintentar</button>
         </>
       ) : !events ? <p className="workspace-panel-copy" role="status">Cargando eventos…</p>
-        : events.length === 0 ? <p className="workspace-panel-copy">No hay próximos eventos en esta comunidad.</p>
-        : <div className="event-list">{events.map((event) => <EventCard key={event.id} event={event} onChange={(id, preference) => {
+        : upcoming.length === 0 ? <p className="workspace-panel-copy">No hay próximos eventos en esta comunidad.</p>
+        : <div className="event-list">{upcoming.map((event) => <EventCard key={event.id} event={event} onChange={(id, preference) => {
           setEvents((current) => current?.map((item) => item.id === id ? { ...item, ...preference } : item));
           onPreferencesChange();
         }} />)}</div>}

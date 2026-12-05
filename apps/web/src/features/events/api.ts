@@ -44,6 +44,12 @@ export function saveEventResponse(eventId: string, preference: EventPreference) 
   });
 }
 
+export const getUpcomingEvents = (signal: AbortSignal) => request<CommunityEvent[]>("events/upcoming", { signal });
+
+export function eventCalendarUrl(event: CommunityEvent) {
+  return `#comunidad/eventos/${event.unit_id}${event.sector_id ? `/${event.sector_id}` : ""}`;
+}
+
 export function getEventReminders(signal: AbortSignal) {
   return request<CommunityEvent[]>("events/reminders", { signal });
 }

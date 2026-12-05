@@ -21,6 +21,7 @@ async function request<T>(path: string, init?: RequestInit) {
 const json = (method: "POST" | "PUT", data: unknown): RequestInit =>
   ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
 
+export const getMyUnits = (signal: AbortSignal) => request<Unit[]>("units/me", { signal });
 export const getDirectory = (unit: string, offset: number, signal: AbortSignal) =>
   request<DirectoryMember[]>(`units/${unit}/members?offset=${offset}&limit=26`, { signal });
 export const updateCommunity = (unit: string, data: UnitDetails) =>

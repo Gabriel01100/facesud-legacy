@@ -19,13 +19,13 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ eventUnit, eventSector, onEventPreferencesChange }: {
-  eventUnit?: string; eventSector?: string; onEventPreferencesChange: () => void;
+export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, onEventPreferencesChange }: {
+  initialUnit?: string; initialSector?: string; showEvents: boolean; onEventPreferencesChange: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(eventUnit ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
-  const [feedUnit, setFeedUnit] = useState(eventUnit ?? "");
+  const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [selectedUnit, setSelectedUnit] = useState("");
@@ -135,7 +135,7 @@ export default function CommunityWorkspace({ eventUnit, eventSector, onEventPref
             {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
           </select>
           <UnitActivity key={feedUnit} unitId={feedUnit} mode={section} reviewer={reviewerMode}
-            initialSector={feedUnit === eventUnit ? eventSector : undefined} onEventPreferencesChange={onEventPreferencesChange} />
+            initialSector={feedUnit === initialUnit ? initialSector : undefined} onEventPreferencesChange={onEventPreferencesChange} />
         </section>
       ) : (
         <p className="feed-state">Para acceder a esta sección, solicitá una vinculación en <button className="feed-action" type="button" onClick={() => setSection("memberships")}>Mis vinculaciones</button>.</p>

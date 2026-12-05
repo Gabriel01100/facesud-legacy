@@ -376,3 +376,10 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - Cada colección tiene `visibility` (`private` o `public`). Las nuevas y existentes son privadas por defecto. `GET /api/v1/spiritual/public-collections` pagina con `offset` y `limit`. `GET /api/v1/spiritual/public-collections/{id}` muestra nombre, descripción y referencias. Requiere sesión y respeta bloqueos; los registros de estudio y las mutaciones son de uso exclusivo del titular.
 - `PATCH /api/v1/profile/me` acepta `presentation` con `member_activity` (`active` o `inactive`), `presentation_age` (12 a 120), `temple_recommend` (booleano) y `marital_status` (`married`, `single`, `widowed` o `divorced`). Los campos completados son visibles para quienes ya tienen acceso al perfil. La edad de presentación es declarada y está separada de la fecha privada que se usa para autorizar mensajes.
 - `GET /api/v1/spiritual/daily` incluye `excerpt` con texto, edición y fuente cuando existe una cita autorizada. El calendario explícito conserva su prioridad. La rotación automática usa pasajes bíblicos de Reina Valera 1909, de dominio público.
+
+### Panel de Inicio
+
+- `PUT /api/v1/friends/presence` registra presencia temporal de la sesión autenticada durante 90 segundos. La solicitud usa un método que requiere preflight CORS y exige un origen permitido. Una pestaña visible renueva la marca cada 30 segundos.
+- `GET /api/v1/friends/online` devuelve hasta seis amistades aceptadas conectadas por defecto. Aplica bloqueos bilaterales y omite sesiones revocadas, vencidas o inactivas. Cada elemento contiene solo el identificador de amistad y el nombre y usuario visibles.
+- `GET /api/v1/community/events/upcoming` devuelve hasta cinco eventos futuros por defecto, en orden de inicio, de las unidades y sectores accesibles. Cada evento aparece una vez. La interfaz también quita los eventos cuando llega su hora de inicio, incluso si queda abierta entre consultas.
+- El panel reutiliza `GET /api/v1/community/units/me` para las vinculaciones vigentes y sus unidades superiores activas. Las consultas periódicas de presencia y eventos son pasivas y no renuevan la sesión.
