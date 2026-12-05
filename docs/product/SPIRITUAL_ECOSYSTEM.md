@@ -12,7 +12,7 @@ El servidor usa `America/Argentina/Buenos_Aires` para determinar el día. Todas 
 
 La tabla de favoritos conserva una fila por cuenta y referencia. Las colecciones pertenecen a una sola cuenta; su titular puede crearlas, editar el nombre y la descripción, eliminarlas y gestionar sus referencias. Un favorito y una entrada de colección son independientes. Las rutas de administración aplican el filtro de titularidad y devuelven 404 si la colección es ajena. La vista de colecciones públicas tiene rutas de lectura separadas.
 
-Compartir usa una publicación personal existente en Inicio. Las amistades aceptadas que conservan acceso pueden ver el enlace de la escritura y la reflexión personal opcional. Los bloqueos, el ocultamiento, los comentarios, las reacciones, el acceso al perfil del autor, los reportes y la eliminación siguen las reglas de Social. El texto escrito por el usuario se identifica como reflexión personal. Mis publicaciones espirituales permite volver a abrir las publicaciones propias visibles y paginarlas.
+Compartir usa una publicación personal existente en Inicio. Los miembros con vinculación vigente pueden ver el enlace de la escritura y su reflexión opcional, según las reglas de visibilidad de Inicio. Los bloqueos, el ocultamiento, los comentarios, las reacciones, el acceso al perfil del autor, los reportes y la eliminación siguen las reglas de Social. El texto escrito por el usuario se identifica como reflexión personal. Mis publicaciones espirituales permite volver a abrir las publicaciones propias visibles y paginarlas.
 
 ## Arquitectura e integridad
 

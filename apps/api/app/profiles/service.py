@@ -1,12 +1,17 @@
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
+from app.community.access import share_community
+from app.friends.policy import are_friends
+from app.models.comment import Comment
 from app.models.identity import Account
+from app.models.post import Post
 from app.models.profile import UserProfile
 from app.social.content import TargetKind, visible_content_author
+from app.social.visibility import original_personal_audience
 
 
 def get_profile_for_owner(db: Session, account_id: UUID) -> tuple[UserProfile | None, Account]:
@@ -55,8 +60,23 @@ def update_profile_for_owner(
 
 def get_community_profile(
     db: Session, *, viewer_id: UUID, kind: TargetKind, content_id: UUID,
-) -> tuple[UUID, UserProfile | None]:
-    account_id, _ = visible_content_author(
+) -> tuple[UUID, UserProfile | None, bool]:
+    account_id, unit_id = visible_content_author(
         db, kind=kind, target_id=content_id, viewer_id=viewer_id, lock=False
     )
-    return account_id, db.scalar(select(UserProfile).where(UserProfile.account_id == account_id))
+    profile = db.scalar(select(UserProfile).where(UserProfile.account_id == account_id))
+    if unit_id is not None or account_id == viewer_id:
+        return account_id, profile, True
+    # A new feed entry reveals the author's visible identity, while detailed
+    # profile fields still follow friendship or a shared community.
+    profile_access = select(or_(
+        Post.members_since.is_(None),
+        and_(Post.created_at < Post.members_since, original_personal_audience(viewer_id)),
+        are_friends(viewer_id, account_id),
+        share_community(viewer_id, account_id),
+    )).select_from(Post)
+    if kind == "post":
+        profile_access = profile_access.where(Post.id == content_id)
+    else:
+        profile_access = profile_access.join(Comment, Comment.post_id == Post.id).where(Comment.id == content_id)
+    return account_id, profile, bool(db.scalar(profile_access))

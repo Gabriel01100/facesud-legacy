@@ -194,7 +194,7 @@ Las amistades son bilaterales y se activan cuando el destinatario acepta la soli
 
 ### Publicaciones personales
 
-Inicio contiene publicaciones personales propias y de amistades aceptadas. Comunidad contiene publicaciones exclusivamente de la unidad seleccionada. Las publicaciones personales conservan su audiencia aunque el autor o el lector cambien de comunidad.
+La sección Inicio originalmente contenía publicaciones personales propias y de amistades aceptadas. El feed personalizado amplía las publicaciones de Inicio, incluidas las anteriores, a miembros con una vinculación comunitaria vigente. Comunidad contiene las publicaciones de la unidad seleccionada. Los comentarios y reacciones anteriores a la ampliación conservan su audiencia previa. La afinidad usa reacciones y comentarios recientes del lector, con prioridad adicional para amistades aceptadas.
 
 ### Edad y mensajes privados
 

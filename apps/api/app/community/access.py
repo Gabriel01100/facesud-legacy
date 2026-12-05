@@ -4,6 +4,17 @@ from sqlalchemy.orm import aliased
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 
 
+def has_active_membership(account_id):
+    return (
+        select(UnitMembership.id)
+        .join(OrganizationUnit, OrganizationUnit.id == UnitMembership.unit_id)
+        .where(UnitMembership.account_id == account_id, UnitMembership.status == MembershipStatus.APPROVED,
+               OrganizationUnit.status == UnitStatus.ACTIVE)
+        .correlate_except(UnitMembership, OrganizationUnit)
+        .exists()
+    )
+
+
 def has_unit_access(account_id, unit_id):
     """An approved local link grants access to its active hierarchy of units."""
     direct = aliased(OrganizationUnit)

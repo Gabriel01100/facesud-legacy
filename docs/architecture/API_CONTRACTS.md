@@ -259,8 +259,9 @@ La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y v
 
 - `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
 - `GET /api/v1/community/units/me` devuelve todas las unidades con vinculación aprobada y sus unidades superiores activas, sin duplicados.
-- `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones personales propias y de amistades aceptadas. Una publicación personal carece de unidad comunitaria. El mismo filtro se aplica a las actualizaciones de Inicio en segundo plano.
-- `POST /api/v1/social/posts` acepta `audience: "friends"` sin unidad o `audience: "community"` con una unidad accesible. Si se omite la audiencia se conserva el comportamiento comunitario. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
+- `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones personales propias y de amistades aceptadas. Una publicación personal carece de unidad comunitaria. Las actualizaciones en segundo plano verifican nuevamente la visibilidad de los identificadores solicitados.
+- `GET /api/v1/social/home-feed` devuelve publicaciones personales visibles en el orden personalizado y `can_publish`, que indica si el lector tiene una vinculación vigente. Para continuar, el cliente envía los cuatro campos de `next_cursor` como parámetros de consulta (`as_of`, `before_score`, `before`, `before_id`). Las publicaciones y las señales creadas después del corte se incorporan cuando se abre un nuevo feed. Los permisos y bloqueos se comprueban en cada solicitud.
+- `POST /api/v1/social/posts` acepta `audience: "members"` sin unidad para publicar en Inicio, `audience: "friends"` sin unidad para compatibilidad con clientes anteriores o `audience: "community"` con una unidad accesible. Si se omite la audiencia se conserva el comportamiento comunitario. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
 - `GET /api/v1/friends` lista amistades y solicitudes de la sesión. Admite cursor `after` y devuelve `next_after`.
 - `POST /api/v1/friends` crea una solicitud mediante `kind` y `content_id` de una publicación o comentario visible. Solo el destinatario puede aceptarla mediante `PUT /api/v1/friends/{id}/accept`. Cualquiera de los participantes puede cancelar, rechazar o quitar la relación con `DELETE /api/v1/friends/{id}`.
 
@@ -312,7 +313,7 @@ Las rutas bajo `/api/v1/spiritual` requieren sesión activa, responden con `Cach
 
 La referencia incluye `id` numérico, `work`, `book`, `chapter`, `verse_start`, `verse_end`, `source`, `language` y `official_url`. El servidor genera el enlace desde el catálogo. Las colecciones inexistentes o ajenas devuelven 404. Agregar una referencia inexistente a favoritos o colecciones devuelve 404.
 
-`POST /api/v1/social/posts` acepta `scripture_id` junto con `audience: "friends"`. El campo `body` puede quedar vacío si la escritura es válida, o contener una reflexión de hasta 2000 caracteres. Una referencia inválida devuelve 422. Feed, publicación individual y cola de moderación devuelven `scripture` cuando corresponda. `GET /api/v1/social/feed?mine_scriptures=true` devuelve las publicaciones espirituales propias que siguen visibles y admite los cursores habituales.
+`POST /api/v1/social/posts` acepta `scripture_id` con la audiencia `members` o `friends`. El campo `body` puede quedar vacío si la escritura es válida, o contener una reflexión de hasta 2000 caracteres. Una referencia inválida devuelve 422. Feed, publicación individual y cola de moderación devuelven `scripture` cuando corresponda. `GET /api/v1/social/feed?mine_scriptures=true` devuelve las publicaciones espirituales propias que siguen visibles y admite los cursores habituales.
 
 ### Mi estudio
 

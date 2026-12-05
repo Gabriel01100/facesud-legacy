@@ -9,7 +9,10 @@ from app.models.base import Base
 
 class Comment(Base):
     __tablename__ = "social_comments"
-    __table_args__ = (Index("ix_social_comments_post_created", "post_id", "created_at", "id"),)
+    __table_args__ = (
+        Index("ix_social_comments_post_created", "post_id", "created_at", "id"),
+        Index("ix_social_comments_author_created", "author_account_id", "created_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     post_id: Mapped[uuid.UUID] = mapped_column(

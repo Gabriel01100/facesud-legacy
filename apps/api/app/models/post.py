@@ -12,6 +12,7 @@ class Post(Base):
     __table_args__ = (
         ForeignKeyConstraint(["sector_id", "unit_id"], ["community_sectors.id", "community_sectors.unit_id"],
                              name="fk_social_posts_sector", ondelete="RESTRICT"),
+        CheckConstraint("members_since IS NULL OR unit_id IS NULL", name="ck_post_members_scope"),
         CheckConstraint("sector_id IS NULL OR unit_id IS NOT NULL", name="ck_social_posts_sector_unit"),
         Index("ix_social_posts_sector_created", "sector_id", "created_at", "id"),
         Index("ix_social_posts_unit_created", "unit_id", "created_at", "id"),
@@ -31,6 +32,7 @@ class Post(Base):
     scripture_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("spiritual_references.id", name="fk_post_scripture", ondelete="RESTRICT"),
     )
+    members_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     image_only: Mapped[bool] = mapped_column(default=False, server_default=false())
     body: Mapped[str] = mapped_column(Text, nullable=False)

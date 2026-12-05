@@ -20,7 +20,7 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 ## Primera entrega social implementada
 - Publicaciones de texto de hasta 2.000 caracteres.
 - Feed cronológico por unidad comunitaria aprobada.
-- La vinculación aprobada permite elegir la unidad propia o una unidad superior activa. Cada feed de Comunidad muestra publicaciones de la unidad seleccionada. Inicio muestra publicaciones visibles de amistades aceptadas.
+- La vinculación aprobada permite elegir la unidad propia o una unidad superior activa. Cada feed de Comunidad muestra publicaciones de la unidad seleccionada. Inicio permite descubrir publicaciones de miembros de FaceSud. El orden prioriza las amistades aceptadas, las interacciones previas con el autor y la actualidad del contenido.
 - Solo el autor puede eliminar su publicación.
 - Comentarios de texto de hasta 1.000 caracteres y una reacción positiva por cuenta/publicación, restringidos a cuentas con acceso a la unidad de la publicación.
 - Las publicaciones admiten hasta cuatro imágenes privadas por publicación. Solo el autor puede adjuntarlas y solo las cuentas con acceso a la publicación pueden verlas. La fotografía de perfil se almacena como WebP privado y se comparte en la ficha comunitaria autorizada.
@@ -55,7 +55,7 @@ Las cuentas autorizadas para revisar comunidades pueden publicar eventos en las 
 
 ## Ecosistema espiritual — Etapa 1
 
-Escritura del día, exploración de referencias oficiales en español, favoritos, colecciones privadas y publicaciones de escrituras con reflexión opcional en el feed de amigos. La lectura del texto se realiza en la Biblioteca del Evangelio. Ver el [alcance de Espiritualidad](SPIRITUAL_ECOSYSTEM.md).
+Escritura del día, exploración de referencias oficiales en español, favoritos, colecciones privadas y publicaciones de escrituras con reflexión opcional en Inicio. La lectura del texto se realiza en la Biblioteca del Evangelio. Ver el [alcance de Espiritualidad](SPIRITUAL_ECOSYSTEM.md).
 
 ## Ecosistema espiritual — Etapa 2
 

@@ -42,7 +42,7 @@ export const saveCollection = (data: CollectionDraft, id?: string) =>
 export const deleteCollection = (id: string) => spiritual<void>(`collections/${id}`, { method: "DELETE" });
 
 export function shareScripture(scriptureId: number, body: string) {
-  return request<SpiritualPost>("social/posts", json("POST", { audience: "friends", scripture_id: scriptureId, body }));
+  return request<SpiritualPost>("social/posts", json("POST", { audience: "members", scripture_id: scriptureId, body }));
 }
 
 export function getSpiritualPosts(signal?: AbortSignal, cursor?: SpiritualPostPage) {

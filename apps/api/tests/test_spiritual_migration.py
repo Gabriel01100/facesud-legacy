@@ -55,6 +55,8 @@ def test_spiritual_migration_upgrade_and_downgrade(monkeypatch):
         command.upgrade(config, "head")
         with engine.begin() as connection:
             assert inspect(connection).has_table("study_entries")
+            assert connection.scalar(text("SELECT members_since > created_at FROM social_posts WHERE id = :id"),
+                                     {"id": post_id}) is True
             assert connection.scalar(text("SELECT count(*) FROM reading_plans WHERE category = 'facesud'")) == 2
             assert connection.scalar(text("SELECT count(*) FROM reading_milestone_references")) == 7
             connection.execute(text("""

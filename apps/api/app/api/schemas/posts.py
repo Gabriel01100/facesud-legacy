@@ -1,11 +1,11 @@
 import uuid
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.schemas.media import PostMediaResponse
 from app.api.schemas.scripture import ScriptureItem
+from app.social.visibility import PostAudience
 
 
 class PostDraft(BaseModel):
@@ -14,16 +14,16 @@ class PostDraft(BaseModel):
     scripture_id: int | None = Field(default=None, strict=True, ge=1, le=2_147_483_647)
     unit_id: uuid.UUID | None = None
     sector_id: uuid.UUID | None = None
-    audience: Literal["community", "friends"] = "community"
+    audience: PostAudience = "community"
 
     @model_validator(mode="after")
     def validate_audience(self):
         if self.sector_id is not None and (self.unit_id is None or self.audience != "community"):
             raise ValueError("Elegí la comunidad del sector.")
-        if self.audience == "friends" and self.unit_id is not None:
-            raise ValueError("Friends-only posts do not belong to a community.")
-        if self.scripture_id is not None and self.audience != "friends":
-            raise ValueError("Las escrituras se comparten en el feed de amigos.")
+        if self.audience != "community" and self.unit_id is not None:
+            raise ValueError("Las publicaciones de Inicio no se asignan a una comunidad.")
+        if self.scripture_id is not None and self.audience == "community":
+            raise ValueError("Las escrituras se comparten en Inicio.")
         self.body = self.body.strip()
         return self
 
@@ -61,3 +61,16 @@ class FeedResponse(BaseModel):
     items: list[PostResponse]
     next_before: datetime | None
     next_before_id: uuid.UUID | None
+
+
+class HomeFeedCursor(BaseModel):
+    as_of: datetime
+    before_score: int
+    before: datetime
+    before_id: uuid.UUID
+
+
+class HomeFeedResponse(BaseModel):
+    items: list[PostResponse]
+    next_cursor: HomeFeedCursor | None
+    can_publish: bool
