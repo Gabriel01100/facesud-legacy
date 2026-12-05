@@ -331,3 +331,21 @@ Las rutas bajo `/api/v1/spiritual/study` requieren una sesión válida. Usan `Ca
 | `GET /reminders/due` | Avisos propios activos dentro de su ventana de una hora. La consulta es pasiva y no renueva la inactividad. |
 
 El contenido y la conclusión de cada entrada admiten hasta 12.000 caracteres cada uno. Una entrada acepta hasta 20 escrituras y 10 colecciones. Las notas admiten exactamente una escritura. La actividad guarda el tipo, fecha, hora y un identificador de destino, sin títulos ni textos privados.
+
+### Planes de lectura
+
+Las rutas de `/api/v1/spiritual/reading` requieren sesión y responden con `Cache-Control: no-store` y `Vary: Cookie`. Las mutaciones requieren Origin permitido y CSRF. Recursos ajenos o desconocidos devuelven 404; estados incompatibles, 409; datos inválidos, 422.
+
+| Método y ruta relativa | Operación |
+| --- | --- |
+| `GET /plans`, `GET /plans/{id}` | Explorar catálogo o consultar un plan visible. El listado acepta `mine`, `limit` y `offset`. Incluye categoría, fuentes si corresponde e hitos ordenados. |
+| `POST /plans`, `PUT /plans/{id}`, `DELETE /plans/{id}` | Crear y gestionar borradores personales con `title`, `description`, `objective`, `estimated_days`, `preferred_start`, `frequency`, `weekdays` y `milestones`. Cada hito tiene `title`, `description`, `day_offset` desde cero y `reference_ids`. El orden del arreglo es el orden del recorrido. |
+| `POST /plans/{id}/start` | Crea o abre el intento existente. Acepta `start_date` opcional. |
+| `GET /runs`, `GET /runs/{id}`, `GET /steps/{id}/run` | Consultar intentos propios, sus hitos, progreso derivado, fechas, objetivo y recordatorio. El listado acepta `status`, `limit` y `offset`. |
+| `POST /runs/{id}/actions` | Solicita `pause`, `resume`, `cancel` o confirma `complete` sobre un intento finalizado por sus hitos. |
+| `POST /runs/{id}/restart` | Inicia un nuevo intento desde uno completado o cancelado, con `start_date` opcional. Conserva el anterior. |
+| `PUT /runs/{id}/steps/{step_id}` | Actualiza `status`, `scheduled_date`, `note` o `studied_ids`. Los estados son `pending`, `in_progress` y `completed`. La nota admite 4.000 caracteres. |
+| `PUT /runs/{id}/goal` | Vincula un `goal_id` propio compatible. Si es nulo, crea un objetivo existente del módulo de estudio para el intento. |
+| `PUT /runs/{id}/reminder` | Crea o actualiza el recordatorio de estudio ligado al intento con el mismo formato que Mi estudio. |
+
+Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `custom`. El servidor valida todas las referencias, incluido que las estudiadas pertenezcan al hito. El inicio repetido devuelve el intento existente y la repetición de un reinicio devuelve el mismo sucesor. Completar un hito repetidamente no suma más avances ni duplica actividad.

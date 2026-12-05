@@ -60,3 +60,7 @@ Escritura del día, exploración de referencias oficiales en español, favoritos
 ## Ecosistema espiritual — Etapa 2
 
 Mi estudio incluye diario, notas, preguntas, colecciones asociadas, historial, objetivos y recordatorios en la aplicación. El contenido y el progreso son accesibles únicamente desde la cuenta que los creó. Ver [Mi estudio](SPIRITUAL_ECOSYSTEM.md#etapa-2--mi-estudio).
+
+## Ecosistema espiritual — Etapa 3
+
+Planes de lectura individuales con catálogo de FaceSud, borradores privados, intentos, calendario configurable, hitos, progreso y reinicio con historial. Reutiliza escrituras, objetivos, recordatorios y actividad privada. Ver [Planes de lectura](SPIRITUAL_ECOSYSTEM.md#etapa-3--planes-de-lectura-y-recorridos).

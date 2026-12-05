@@ -55,11 +55,17 @@ def test_spiritual_migration_upgrade_and_downgrade(monkeypatch):
         command.upgrade(config, "head")
         with engine.begin() as connection:
             assert inspect(connection).has_table("study_entries")
+            assert connection.scalar(text("SELECT count(*) FROM reading_plans WHERE category = 'facesud'")) == 2
+            assert connection.scalar(text("SELECT count(*) FROM reading_milestone_references")) == 7
             connection.execute(text("""
                 INSERT INTO study_entries
                 (id, account_id, kind, title, body, conclusion, created_at, updated_at, note_reference_id)
                 VALUES (:id, :account, 'note', '', 'Nota', '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
             """), {"id": uuid4(), "account": account_id})
+        command.downgrade(config, "0024_personal_study")
+        with engine.connect() as connection:
+            assert not inspect(connection).has_table("reading_plans")
+            assert connection.scalar(text("SELECT count(*) FROM study_entries")) == 1
         command.downgrade(config, "0023_spiritual_ecosystem")
         with engine.connect() as connection:
             assert not inspect(connection).has_table("study_entries")

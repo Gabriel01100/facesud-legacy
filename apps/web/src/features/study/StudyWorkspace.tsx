@@ -40,6 +40,12 @@ function ActivityList({ items, library }: { items: Activity[]; library: Library 
         const collection = library.collections.find((record) => record.id === id);
         return collection && <a href={`#espiritualidad/coleccion/${id}`}>{collection.name}</a>;
       }
+      case "plan_started":
+      case "plan_paused":
+      case "plan_resumed":
+      case "plan_completed":
+      case "plan_canceled": return <a href={`#mi-estudio/lectura/intento/${id}`}>Ver plan de lectura</a>;
+      case "milestone_completed": return <a href={`#mi-estudio/lectura/hito/${id}`}>Ver hito</a>;
       case "goal_completed": return <a href={`#mi-estudio/objetivos/${id}`}>Ver objetivo</a>;
       default: {
         const kind = item.kind.split("_")[0] as EntryKind;
@@ -124,6 +130,7 @@ export default function StudyWorkspace({ path, onRemindersChange }: { path: stri
   const library = useStudyQuery(loadLibrary);
   return <>
     <nav className="community-sections study-sections" aria-label="Secciones de Mi estudio">
+      <a className="feed-action" href="#mi-estudio/lectura">Planes de lectura</a>
       {Object.entries(sections).map(([key, label]) => <a className="feed-action" key={key}
         aria-current={key === section ? "page" : undefined} href={`#mi-estudio/${key}`}>{label}</a>)}
     </nav>

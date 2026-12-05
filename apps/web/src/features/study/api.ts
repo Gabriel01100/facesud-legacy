@@ -14,19 +14,21 @@ export type GoalDraft = {
   title: string; description: string; start_date: string; target_date: string | null;
   frequency: "none" | "daily" | "weekly"; target: number;
 };
-export type Goal = GoalDraft & { id: string; status: "active" | "paused" | "completed"; progress: number };
+export type Goal = GoalDraft & { id: string; status: "active" | "paused" | "completed"; progress: number; reading_run_id: string | null };
 export type GoalAction = "pause" | "resume" | "advance" | "complete";
 export const activityLabels = {
   scripture_opened: "Escritura consultada", favorite_saved: "Escritura guardada en favoritas",
   journal_created: "Entrada de diario creada", note_created: "Nota creada", question_created: "Pregunta creada",
   collection_opened: "Colección consultada", collection_updated: "Colección modificada", goal_completed: "Objetivo completado",
+  plan_started: "Plan de lectura iniciado", milestone_completed: "Hito de lectura completado", plan_paused: "Plan de lectura en pausa",
+  plan_resumed: "Plan de lectura reanudado", plan_completed: "Plan de lectura completado", plan_canceled: "Plan de lectura cancelado",
 } as const;
 export type ActivityKind = keyof typeof activityLabels;
 export type Activity = { day: string; kind: ActivityKind; target_id: string; occurred_at: string };
 export type ReminderDraft = {
   title: string; start_date: string; at_time: string; frequency: "once" | "daily" | "weekly"; enabled: boolean;
 };
-export type Reminder = ReminderDraft & { id: string };
+export type Reminder = ReminderDraft & { id: string; reading_run_id: string | null };
 export type Summary = { journal: Entry[]; notes: Entry[]; questions: Entry[]; goals: Goal[]; activity: Activity[] };
 
 export const pageSize = 25;

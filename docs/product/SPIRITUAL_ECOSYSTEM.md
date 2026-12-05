@@ -42,4 +42,29 @@ El backend deriva el titular de la sesión y devuelve 404 ante identificadores a
 
 ### Próximas etapas
 
-Una próxima etapa puede ofrecer planes de lectura individuales con hitos y referencias oficiales elegidas por el usuario. Los grupos, desafíos, sincronización externa y edición administrativa del calendario de escritura del día permanecen fuera de esta etapa.
+Los grupos, desafíos, sincronización externa y edición administrativa del calendario de escritura del día permanecen fuera de esta etapa.
+
+
+## Etapa 3 — Planes de lectura y recorridos
+
+En **Mi estudio → Planes de lectura**, Explorá el catálogo, creá un plan privado o abrí tus intentos activos, pausados, completados y cancelados. El resumen muestra próximos hitos y últimos avances. Los dos recorridos iniciales fueron preparados por FaceSud con referencias del catálogo oficial en español. La categoría de plan oficial se reserva para un recorrido con procedencia y enlace verificados. Los planes personales permanecen privados.
+
+### Definición, intentos y calendario
+
+La definición contiene título, descripción, objetivo, duración, fecha sugerida, frecuencia e hitos ordenados. Cada hito tiene una o más escrituras del catálogo. Se puede editar, reordenar o eliminar un borrador antes de iniciar su primer intento. Iniciar fija esa definición para conservar los recorridos anteriores y crea un intento personal con sus propias fechas y estados. Cada cuenta puede tener un solo intento activo o pausado de una definición. Volver a pedir el inicio abre el intento ya creado; reiniciar un intento terminado genera uno nuevo, con progreso, notas, objetivo y recordatorio propios. El anterior se mantiene en Mis planes.
+
+El calendario usa fechas locales de Buenos Aires. Una frecuencia diaria avanza de a un día, la semanal de a siete, la de días elegidos usa los días de la semana indicados y la personalizada usa el día de plan especificado en cada hito. La fecha estimada de fin del intento es la última fecha programada. Los hitos pendientes se pueden reprogramar a partir del inicio. Los atrasos orientan el calendario y no alteran el progreso. Pausar conserva las fechas y el avance; reanudar restablece el seguimiento. Cancelar conserva el intento como historial.
+
+Para cada hito se puede indicar pendiente, en progreso o completado, seleccionar referencias estudiadas y guardar una nota privada. El servidor calcula el progreso por la cantidad de hitos completados y finaliza el intento al completar el último. Los hitos completados conservan su estado y fecha. Los intentos terminados quedan disponibles para consulta. Las referencias se abren en la Biblioteca del Evangelio y permiten usar favoritas, colecciones y notas por escritura de las etapas anteriores.
+
+### Objetivos, recordatorios e historial
+
+Cada intento puede crear un objetivo o vincular uno propio activo, con meta igual al número de hitos, sin avances y sin otro intento asociado. Se sincroniza el avance ya acumulado y cada hito completado suma una sola unidad. Mientras el intento está activo o en pausa, los avances se administran desde el plan; la ficha de Mi estudio enlaza al intento.
+
+Se usa el recordatorio existente de Mi estudio, con fecha, horario y frecuencia única, diaria o semanal. El aviso se muestra dentro de FaceSud en su ventana ordinaria de una hora, si el intento está activo y tiene un hito pendiente para hoy, mañana o atrasado. Se puede modificar, desactivar o borrar desde Mi estudio. Los sucesos de inicio, pausa, reanudación, cierre y avance se guardan en el historial privado con acceso al intento o hito.
+
+### Datos, permisos y límites
+
+La migración `0025_reading_plans` agrega las definiciones, hitos, referencias a escrituras, intentos, estados de hito y referencias estudiadas. Vincula intentos con objetivos y recordatorios existentes, y amplía los tipos del historial. Su reversión conserva los datos de las etapas anteriores y elimina los intentos, recordatorios vinculados y sucesos de lectura. Las definiciones de catálogo se publican mediante migraciones y las rutas de edición solo operan sobre borradores del titular. La API valida la pertenencia de cada intento e hito, y toma el progreso de sus propios estados persistidos. Requiere sesión, origen permitido y CSRF para mutaciones.
+
+Los planes usan las referencias disponibles en el catálogo de Espiritualidad. La lectura completa se hace en la fuente oficial. La carga de imágenes en planes y la importación de programas oficiales quedan pendientes de un flujo propio de almacenamiento privado y verificación de procedencia. La siguiente ampliación puede agregar más referencias y recorridos editoriales, conservando los intentos anteriores.
