@@ -72,3 +72,7 @@ El endpoint de comentarios registra el comentario y su aviso en una sola transac
 ### Eventos de comunidad
 
 El módulo de eventos reutiliza los permisos de Comunidad y la jerarquía activa de unidades. Cada evento pertenece a una unidad de origen. Las agendas de unidades descendientes consultan los eventos de sus superiores, por lo que una modificación de la jerarquía se refleja sin duplicar eventos. La asistencia y la preferencia de recordatorio se almacenan por evento y cuenta. El recordatorio se calcula al consultar eventos próximos y aparece durante una sesión activa, sin un proceso de entrega externo.
+
+### Espiritualidad
+
+Spiritual administra un catálogo de referencias oficiales, un calendario por fecha local y bibliotecas privadas por cuenta. Social conserva el ciclo de vida y los permisos de sus publicaciones; el adjunto de una escritura es una FK opcional y su reflexión sigue siendo el cuerpo de la publicación. Se mantiene una única implementación de reacciones, comentarios, moderación y visibilidad. La procedencia y el generador de enlaces están en la capa de catálogo.

@@ -53,3 +53,5 @@ Cada flujo visual debe cubrir estados de carga, error y éxito. Los formularios 
 Inicio contiene el feed, las notificaciones y la moderación de contenido. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
 
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
+
+Espiritualidad agrupa escritura del día, exploración, favoritos, colecciones y publicaciones espirituales propias. Las referencias usan el mismo componente visual en Espiritualidad, el feed y la cola de moderación. El enlace abre la Biblioteca del Evangelio y la reflexión del autor tiene una etiqueta propia.

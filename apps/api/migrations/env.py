@@ -5,7 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
 from app.models.base import Base
-from app.models import account_block, comment, comment_notification, community, community_event, friendship, identity, media, message_request, moderation, post, private_message, profile, profile_avatar, reaction  # noqa: F401 — register domain tables
+from app.models import account_block, comment, comment_notification, community, community_event, friendship, identity, media, message_request, moderation, post, private_message, profile, profile_avatar, reaction, scripture  # noqa: F401 — register domain tables
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

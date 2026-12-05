@@ -52,3 +52,7 @@ El MVP describe el alcance previsto. La aplicación actual incluye los flujos de
 ## Eventos comunitarios
 
 Las cuentas autorizadas para revisar comunidades pueden publicar eventos en las unidades a las que tienen acceso. Cada evento incluye nombre, tipo, inicio y autoridad que preside. Aparece también en las agendas de unidades descendientes activas. Los miembros pueden aceptar o declinar y activar por separado un recordatorio en FaceSud durante las 24 horas previas al inicio.
+
+## Ecosistema espiritual — Etapa 1
+
+Escritura del día, exploración de referencias oficiales en español, favoritos, colecciones privadas y publicaciones de escrituras con reflexión opcional en el feed de amigos. La lectura del texto se realiza en la Biblioteca del Evangelio. Ver el [alcance de Espiritualidad](SPIRITUAL_ECOSYSTEM.md).

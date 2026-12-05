@@ -89,7 +89,8 @@ def require_visible_post(
 
 
 def create_post(
-    db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, personal: bool = False
+    db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, personal: bool = False,
+    scripture_id: int | None = None,
 ) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
     if account is None or account.status != AccountStatus.ACTIVE:
@@ -100,7 +101,7 @@ def create_post(
         target_unit = unit_id or membership.unit_id
         if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
             raise SocialRuleError("This community is unavailable.")
-    post = Post(author_account_id=author_id, unit_id=target_unit, body=body)
+    post = Post(author_account_id=author_id, unit_id=target_unit, body=body, scripture_id=scripture_id)
     db.add(post)
     db.flush()
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
@@ -110,7 +111,7 @@ def create_post(
 def list_unit_feed(
     db: Session, *, viewer_id: uuid.UUID, limit: int, before: datetime | None = None,
     before_id: uuid.UUID | None = None, post_ids: list[uuid.UUID] | None = None,
-    unit_id: uuid.UUID | None = None, friends_only: bool = False,
+    unit_id: uuid.UUID | None = None, friends_only: bool = False, mine_scriptures: bool = False,
 ):
     if (before is None) != (before_id is None):
         raise SocialRuleError("Both cursor values must be provided together.")
@@ -118,7 +119,9 @@ def list_unit_feed(
     query = _visible_posts(viewer_id).add_columns(UserProfile).outerjoin(
         UserProfile, UserProfile.account_id == Post.author_account_id
     )
-    if friends_only:
+    if mine_scriptures:
+        query = query.where(Post.author_account_id == viewer_id, Post.scripture_id.is_not(None))
+    elif friends_only:
         query = query.where(Post.unit_id.is_(None))
     elif post_ids is None or unit_id is not None:
         direct_unit = _active_direct_unit(db, viewer_id)
