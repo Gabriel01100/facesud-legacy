@@ -55,7 +55,7 @@ export async function deleteMyAvatar(): Promise<void> {
 }
 
 export async function getCommunityProfile(kind: ProfileTarget["kind"], id: string, signal?: AbortSignal) {
-  const source = kind === "friend" ? "from-friend" : `from-content/${kind}`;
+  const source = kind === "person" ? "from-directory" : kind === "friend" ? "from-friend" : `from-content/${kind}`;
   const response = await authenticatedFetch(apiUrl(`/api/v1/profile/${source}/${encodeURIComponent(id)}`), { signal });
   if (response.status === 404) throw new Error("El perfil ya no está disponible.");
   if (!response.ok) throw new Error("No se pudo cargar el perfil.");
@@ -93,4 +93,15 @@ export async function getProfileCollections(target: ProfileTarget | undefined, o
     "collections", target, new URLSearchParams({ offset: String(offset ?? 0) }), signal,
   );
   return { items: page.items, next: page.next_offset };
+}
+
+export type PersonResult = { id: string; display_name: string | null; username: string | null; avatar_url: string | null };
+
+export async function findPeople(term: string, offset: number, signal: AbortSignal) {
+  const response = await authenticatedFetch(apiUrl(`/api/v1/profile/people/search?offset=${offset}`), {
+    method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ term }),
+  });
+  if (response.status === 403) throw new Error("Necesitás una vinculación comunitaria aprobada para buscar personas.");
+  if (!response.ok) throw new Error("No se pudo completar la búsqueda.");
+  return response.json() as Promise<{ items: PersonResult[]; next_offset: number | null }>;
 }

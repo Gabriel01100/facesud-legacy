@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import PrivateImage from "../../components/PrivateImage";
+import PostEditor from "../social/PostEditor";
 import type { Post } from "../social/types";
 import { publicCollectionUrl } from "../spiritual/PublicCollections";
 import ScriptureCitation from "../spiritual/ScriptureCitation";
@@ -16,7 +17,7 @@ type Section = keyof typeof tabs;
 function ActivityPages<T extends { id: string }, Cursor>({ load, empty, children }: {
   load: (cursor: Cursor | null, signal: AbortSignal) => Promise<{ items: T[]; next: Cursor | null }>;
   empty: string;
-  children: (items: T[]) => ReactNode;
+  children: (items: T[], replace: (item: T) => void) => ReactNode;
 }) {
   const [items, setItems] = useState<T[]>([]);
   const [next, setNext] = useState<Cursor | null>(null);
@@ -57,7 +58,7 @@ function ActivityPages<T extends { id: string }, Cursor>({ load, empty, children
   }, [attempt, fetchPage]);
 
   return <>
-    {items.length > 0 && children(items)}
+    {items.length > 0 && children(items, (item) => setItems((current) => current.map((previous) => previous.id === item.id ? item : previous)))}
     {loading && <p role="status">Cargando…</p>}
     {error && <p className="feedback error" role="alert">{error}</p>}
     {!loading && !error && items.length === 0 && <p className="workspace-panel-copy">{empty}</p>}
@@ -102,7 +103,7 @@ export default function ProfileActivity({ target }: { target?: ProfileTarget }) 
       ) : (
         <ActivityPages key={section} load={loadPosts}
           empty={section === "photos" ? "Todavía no hay fotos para mostrar." : "Todavía no hay publicaciones para mostrar."}>
-          {(posts) => section === "photos" ? <div className="profile-gallery">
+          {(posts, replace) => section === "photos" ? <div className="profile-gallery">
             {posts.map((post) => <PostImages key={post.id} post={post} gallery />)}
           </div> : <div className="feed-list">{posts.map((post) => (
             <article key={post.id} className="feed-post">
@@ -110,6 +111,7 @@ export default function ProfileActivity({ target }: { target?: ProfileTarget }) 
               {post.scripture && <ScriptureCitation scripture={post.scripture} />}
               {post.body && <p className="feed-post-body">{post.body}</p>}
               {post.images.length > 0 && <div className="feed-post-images"><PostImages post={post} /></div>}
+              {post.is_mine && <PostEditor post={post} onSaved={replace} />}
               <a className="feed-action" href={postUrl(post.id)}>Ver publicación</a>
             </article>
           ))}</div>}

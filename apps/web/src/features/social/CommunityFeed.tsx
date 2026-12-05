@@ -1,5 +1,6 @@
 import HomeScripture from "../spiritual/HomeScripture";
 import ScriptureCitation from "../spiritual/ScriptureCitation";
+import PostEditor from "./PostEditor";
 import type { Author, Post } from "./types";
 import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
@@ -502,6 +503,11 @@ function Feed({
                   {post.images.map((image) => <PrivateImage key={image.id} {...image} alt="Imagen de la publicación" />)}
                 </div>
               )}
+              {post.is_mine && <PostEditor post={post} onSaved={(updated) => {
+                setItems((current) => current.map((item) => item.id === updated.id ? {
+                  ...item, body: updated.body, images: updated.images, updated_at: updated.updated_at,
+                } : item));
+              }} />}
               <div className="feed-interactions">
                 <button
                   className={post.is_reacted ? "feed-action is-active" : "feed-action"}

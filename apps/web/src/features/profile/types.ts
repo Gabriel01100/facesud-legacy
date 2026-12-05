@@ -38,4 +38,4 @@ export type ProfileUpdate = Partial<Pick<
   Profile, "display_name" | "username" | "bio" | "calling" | "member_label" | "mission" | "presentation"
 >>;
 
-export type ProfileTarget = { kind: "post" | "comment" | "friend"; id: string };
+export type ProfileTarget = { kind: "post" | "comment" | "friend" | "person"; id: string };

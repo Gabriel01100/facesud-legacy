@@ -3,8 +3,8 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,8 +15,10 @@ from app.api.schemas.profile import (
     CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
 )
 from app.api.schemas.scripture import CollectionItem
+from app.community.access import has_active_membership, share_community
 from app.core.config import settings
 from app.core.database import get_db
+from app.friends.policy import are_friends
 from app.friends.service import accepted_friend_account
 from app.media.images import InvalidImageError
 from app.media.storage import MediaStorageError, get_media_storage
@@ -26,17 +28,19 @@ from app.models.profile import UserProfile
 from app.models.scripture import ScriptureCollection
 from app.profiles.avatar_service import (
     AvatarRuleError,
+    accounts_with_avatar,
     delete_profile_avatar,
     get_profile_avatar,
     read_profile_avatar,
     replace_profile_avatar,
 )
-from app.profiles.service import get_community_profile, get_profile_for_owner, update_profile_for_owner
+from app.profiles.service import directory_profiles, get_community_profile, get_profile_for_owner, search_people, update_profile_for_owner
 from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError, list_profile_posts
 from app.spiritual.service import public_collections
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
+ProfileSource = Literal["post", "comment", "friend", "person"]
 
 
 def _display_profile(profile, avatar_url: str | None, *, show_details: bool = True) -> CommunityProfileResponse:
@@ -244,7 +248,7 @@ def get_friend_avatar(
 
 
 def _activity_target(
-    kind: Literal["post", "comment", "friend"] | None, source_id: UUID | None, viewer_id: UUID, db: Session,
+    kind: ProfileSource | None, source_id: UUID | None, viewer_id: UUID, db: Session,
 ) -> UUID:
     if kind is None and source_id is None:
         return viewer_id
@@ -252,6 +256,8 @@ def _activity_target(
         raise HTTPException(422, "El origen del perfil está incompleto.")
     if kind == "friend":
         return _require_friend(db, viewer_id, source_id)
+    if kind == "person":
+        return _require_directory_profile(db, viewer_id, source_id).account_id
     try:
         author, _ = visible_content_author(db, kind=kind, target_id=source_id, viewer_id=viewer_id, lock=False)
     except SocialRuleError:
@@ -261,7 +267,7 @@ def _activity_target(
 
 @router.get("/activity/posts", response_model=FeedResponse)
 def profile_posts(
-    kind: Literal["post", "comment", "friend"] | None = None, source_id: UUID | None = None,
+    kind: ProfileSource | None = None, source_id: UUID | None = None,
     photos_only: bool = False, before: datetime | None = None, before_id: UUID | None = None,
     limit: int = Query(12, ge=1, le=30),
     session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
@@ -286,7 +292,7 @@ class ProfileCollectionPage(BaseModel):
 
 @router.get("/activity/collections", response_model=ProfileCollectionPage)
 def profile_collections(
-    kind: Literal["post", "comment", "friend"] | None = None, source_id: UUID | None = None,
+    kind: ProfileSource | None = None, source_id: UUID | None = None,
     offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(12, ge=1, le=30),
     session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
 ):
@@ -295,3 +301,77 @@ def profile_collections(
              .order_by(ScriptureCollection.name, ScriptureCollection.id).offset(offset).limit(limit + 1))
     items = list(db.scalars(query))
     return ProfileCollectionPage(items=items[:limit], next_offset=offset + limit if len(items) > limit else None)
+
+class PeopleSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    term: str = Field(max_length=60)
+
+    @field_validator("term")
+    @classmethod
+    def normalize_term(cls, value: str) -> str:
+        term = " ".join(value.strip().removeprefix("@").split())
+        if len(term) < 2:
+            raise ValueError("Escribí al menos dos caracteres.")
+        return term
+
+
+class PersonResult(BaseModel):
+    id: UUID
+    display_name: str | None
+    username: str | None
+    avatar_url: str | None
+
+
+class PeoplePage(BaseModel):
+    items: list[PersonResult]
+    next_offset: int | None
+
+
+@router.post("/people/search", response_model=PeoplePage)
+def people_search(
+    criteria: PeopleSearch, offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(20, ge=1, le=30),
+    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+):
+    if not db.scalar(select(has_active_membership(session.account_id))):
+        raise HTTPException(403, "Necesitás una vinculación comunitaria aprobada para buscar personas.")
+    matches = search_people(db, session.account_id, criteria.term, offset, limit + 1)
+    page = matches[:limit]
+    avatars = accounts_with_avatar(db, {profile.account_id for profile in page})
+    return PeoplePage(
+        items=[PersonResult(
+            id=profile.id, display_name=profile.display_name, username=profile.username,
+            avatar_url=_directory_avatar_url(profile.id) if profile.account_id in avatars else None,
+        ) for profile in page],
+        next_offset=offset + limit if len(matches) > limit else None,
+    )
+
+
+def _directory_avatar_url(profile_id: UUID) -> str:
+    return f"/api/v1/profile/from-directory/{profile_id}/avatar"
+
+
+def _require_directory_profile(db: Session, viewer_id: UUID, profile_id: UUID) -> UserProfile:
+    profile = db.scalar(directory_profiles(viewer_id).where(UserProfile.id == profile_id))
+    if profile is None:
+        raise HTTPException(404, "Profile not found.")
+    return profile
+
+
+@router.get("/from-directory/{profile_id}", response_model=CommunityProfileResponse)
+def get_directory_profile(
+    profile_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+):
+    profile = _require_directory_profile(db, session.account_id, profile_id)
+    show_details = db.scalar(select(or_(are_friends(session.account_id, profile.account_id),
+                                        share_community(session.account_id, profile.account_id))))
+    avatar_url = _directory_avatar_url(profile_id) if get_profile_avatar(db, profile.account_id) else None
+    return _display_profile(profile, avatar_url, show_details=bool(show_details))
+
+
+@router.get("/from-directory/{profile_id}/avatar")
+def get_directory_avatar(
+    profile_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    storage=Depends(get_media_storage),
+):
+    profile = _require_directory_profile(db, session.account_id, profile_id)
+    return _avatar_response(db, storage, profile.account_id)

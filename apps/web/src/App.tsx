@@ -7,6 +7,7 @@ import { useVisibleRefresh } from "./features/home/useVisibleRefresh";
 import { reportPresence } from "./features/friends/api";
 import EventReminders from "./features/events/EventReminders";
 import NavIcon from "./components/NavIcon";
+import PeopleSearch from "./features/profile/PeopleSearch";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
 import { birthDateLimit } from "./features/accountAge";
@@ -31,6 +32,7 @@ const workspaceViews = [
   { id: "inicio", name: "Inicio" },
   { id: "mensajes", name: "Mensajes" },
   { id: "comunidad", name: "Comunidad" },
+  { id: "personas", name: "Buscar personas" },
   { id: "espiritualidad", name: "Espiritualidad" },
   { id: "mi-estudio", name: "Mi estudio" },
   { id: "mi-perfil", name: "Mi perfil" },
@@ -57,7 +59,7 @@ function currentWorkspaceView() {
     id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
     activitySector: activity[3], showEvents: activity[1] === "eventos",
   };
-  const details = /^perfil\/(post|comment|friend)\/([0-9a-f-]{36})$/i.exec(id);
+  const details = /^perfil\/(post|comment|friend|person)\/([0-9a-f-]{36})$/i.exec(id);
   if (details) {
     return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
   }
@@ -344,6 +346,7 @@ export default function App() {
             {error && <div className="feedback error" role="alert">{error}</div>}
             <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
+            {view.id === "personas" && <PeopleSearch />}
             {view.id === "mi-perfil" && <ProfileView key="me" />}
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && ("postId" in view

@@ -1,3 +1,4 @@
+from datetime import UTC
 from uuid import UUID
 
 from sqlalchemy import select
@@ -25,6 +26,7 @@ def post_response(
         body=post.body,
         scripture=ScriptureItem.from_reference(scripture) if scripture else None,
         created_at=post.created_at,
+        updated_at=post.updated_at.replace(tzinfo=UTC) if post.updated_at.tzinfo is None else post.updated_at,
         is_mine=post.author_account_id == viewer_id,
         author=PostAuthorResponse(
             avatar_url=f"/api/v1/profile/from-content/post/{post.id}/avatar" if has_avatar else None,

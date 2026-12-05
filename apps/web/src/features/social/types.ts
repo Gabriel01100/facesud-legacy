@@ -13,6 +13,7 @@ export type Post = {
   body: string;
   scripture: Scripture | null;
   created_at: string;
+  updated_at: string;
   author: Author;
   is_mine: boolean;
   comment_count: number;

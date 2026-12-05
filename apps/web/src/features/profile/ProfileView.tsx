@@ -30,7 +30,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
   }, [kind, id]);
 
   async function request(action: Feedback["action"]) {
-    if (!kind || !id || kind === "friend") return;
+    if ((kind !== "post" && kind !== "comment") || !id) return;
     setFeedback({ action, state: "sending" });
     try {
       if (action === "friendship") await sendFriendship(kind, id);
@@ -80,7 +80,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
             </div>
           )}
         </dl>
-        {kind && kind !== "friend" && (
+        {(kind === "post" || kind === "comment") && (
           <div className="feed-interactions">
             <button type="button" className="feed-action" disabled={feedback?.state === "sending"}
               onClick={() => void request("friendship")}>Solicitar amistad</button>
