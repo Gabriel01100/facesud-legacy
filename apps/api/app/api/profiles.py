@@ -31,18 +31,19 @@ from app.social.service import SocialRuleError
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
 
 
-def _display_profile(profile, avatar_url: str | None) -> CommunityProfileResponse:
+def _display_profile(profile, avatar_url: str | None, *, show_details: bool = True) -> CommunityProfileResponse:
+    details = profile if show_details else None
     mission = None
-    if profile and profile.mission_place and profile.mission_start and profile.mission_end:
-        mission = MissionDetails(place=profile.mission_place, start=profile.mission_start, end=profile.mission_end)
-    presentation = PresentationFields.model_validate(profile) if profile else None
+    if details and details.mission_place and details.mission_start and details.mission_end:
+        mission = MissionDetails(place=details.mission_place, start=details.mission_start, end=details.mission_end)
+    presentation = PresentationFields.model_validate(details) if details else None
     return CommunityProfileResponse(
         display_name=profile.display_name if profile else None,
         username=profile.username if profile else None,
-        bio=profile.bio if profile else None,
+        bio=details.bio if details else None,
         avatar_url=avatar_url,
-        calling=profile.calling if profile else None,
-        member_label=profile.member_label if profile else "member",
+        calling=details.calling if details else None,
+        member_label=details.member_label if details else "member",
         mission=mission,
         presentation=presentation if presentation and presentation.model_dump(exclude_none=True) else None,
     )
@@ -185,13 +186,14 @@ def get_profile_from_content(
     db: Session = Depends(get_db),
 ) -> CommunityProfileResponse:
     try:
-        author_id, profile = get_community_profile(
+        author_id, profile, show_details = get_community_profile(
             db, viewer_id=session.account_id, kind=kind, content_id=content_id
         )
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile not found.") from None
     profile_path = f"/api/v1/profile/from-content/{kind}/{content_id}"
-    return _display_profile(profile, f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None)
+    avatar_url = f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None
+    return _display_profile(profile, avatar_url, show_details=show_details)
 
 
 @router.get("/from-content/{kind}/{content_id}/avatar")

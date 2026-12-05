@@ -35,10 +35,13 @@ type Post = {
   is_reacted: boolean;
   images: PostImage[];
 };
+type FeedCursor = { before: string; before_id: string; as_of?: string; before_score?: number };
 type FeedPage = {
   items: Post[];
   next_before: string | null;
   next_before_id: string | null;
+  next_cursor?: FeedCursor | null;
+  can_publish?: boolean;
 };
 function authorLabel(author: Author) {
   const username = author.username ? `@${author.username}` : null;
@@ -57,7 +60,7 @@ function AuthorAvatar({ author }: { author: Author }) {
 }
 
 export default function CommunityFeed({ unitId, sectorId, sectorName, initialPostId }: { unitId?: string; sectorId?: string; sectorName?: string; initialPostId?: string }) {
-  const friendsOnly = !unitId;
+  const isHome = !unitId;
   const [canReview, setCanReview] = useState(false);
   const [view, setView] = useState<"feed" | "moderation" | "notifications" | "friends">("feed");
   const [focusedPost, setFocusedPost] = useState(initialPostId);
@@ -92,7 +95,7 @@ export default function CommunityFeed({ unitId, sectorId, sectorName, initialPos
       unitId={unitId}
       sectorId={sectorId}
       sectorName={sectorName}
-      friendsOnly={friendsOnly}
+      isHome={isHome}
       onFriends={() => setView("friends")}
       onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
       blockNotice={blockNotice}
@@ -106,7 +109,7 @@ export default function CommunityFeed({ unitId, sectorId, sectorName, initialPos
 }
 
 function Feed({
-  blockNotice, focusedPost, directPost, unitId, sectorId, sectorName, friendsOnly, onFriends, onNotifications, onReview, onBlocked,
+  blockNotice, focusedPost, directPost, unitId, sectorId, sectorName, isHome, onFriends, onNotifications, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
@@ -114,7 +117,7 @@ function Feed({
   unitId?: string;
   sectorId?: string;
   sectorName?: string;
-  friendsOnly: boolean;
+  isHome: boolean;
   onFriends: () => void;
   onNotifications: () => void;
   onReview?: () => void;
@@ -124,13 +127,14 @@ function Feed({
   const [body, setBody] = useState("");
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const [nextCursor, setNextCursor] = useState<{ before: string; before_id: string } | null>(null);
+  const [nextCursor, setNextCursor] = useState<FeedCursor | null>(null);
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [eligible, setEligible] = useState<boolean | null>(null);
+  const [canPublish, setCanPublish] = useState(!isHome);
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -161,10 +165,9 @@ function Feed({
     items.map((item) => item.id),
     items.filter((item) => openComments[item.id]).map((item) => item.id),
     applyInteractionUpdate,
-    friendsOnly && !focusedPost,
   );
 
-  const loadFeed = useCallback(async (cursor?: { before: string; before_id: string }) => {
+  const loadFeed = useCallback(async (cursor?: FeedCursor) => {
     if (focusedPost) {
       const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${focusedPost}`));
       if (response.status === 404) {
@@ -178,14 +181,17 @@ function Feed({
       return;
     }
     const params = new URLSearchParams({ limit: "20" });
-    if (friendsOnly) params.set("friends_only", "true");
     if (unitId) params.set("unit_id", unitId);
     if (sectorId) params.set("sector_id", sectorId);
     if (cursor) {
       params.set("before", cursor.before);
       params.set("before_id", cursor.before_id);
+      if (cursor.as_of && cursor.before_score !== undefined) {
+        params.set("as_of", cursor.as_of);
+        params.set("before_score", String(cursor.before_score));
+      }
     }
-    const response = await authenticatedFetch(apiUrl(`/api/v1/social/feed?${params.toString()}`));
+    const response = await authenticatedFetch(apiUrl(`/api/v1/social/${isHome ? "home-feed" : "feed"}?${params}`));
     if (response.status === 403) {
       setEligible(false);
       setItems([]);
@@ -195,13 +201,15 @@ function Feed({
     if (!response.ok) throw new Error("No se pudo cargar el feed.");
     const page = (await response.json()) as FeedPage;
     setEligible(true);
-    setItems((current) => cursor ? [...current, ...page.items] : page.items);
-    setNextCursor(
-      page.next_before && page.next_before_id
-        ? { before: page.next_before, before_id: page.next_before_id }
-        : null,
-    );
-  }, [focusedPost, friendsOnly, unitId, sectorId]);
+    setCanPublish(page.can_publish ?? !isHome);
+    setItems((current) => {
+      if (!cursor) return page.items;
+      const loadedIds = new Set(current.map((post) => post.id));
+      return [...current, ...page.items.filter((post) => !loadedIds.has(post.id))];
+    });
+    setNextCursor(isHome ? page.next_cursor ?? null
+      : page.next_before && page.next_before_id ? { before: page.next_before, before_id: page.next_before_id } : null);
+  }, [focusedPost, isHome, unitId, sectorId]);
 
   useEffect(() => {
     let active = true;
@@ -222,7 +230,7 @@ function Feed({
     setNotice("");
     const finishUpdate = beginLocalUpdate();
     try {
-      const draft = { body, unit_id: unitId, sector_id: sectorId, audience: friendsOnly ? "friends" : "community" };
+      const draft = { body, unit_id: unitId, sector_id: sectorId, audience: isHome ? "members" : "community" };
       const hasImages = selectedImages.length > 0;
       const form = new FormData();
       if (hasImages) {
@@ -238,7 +246,8 @@ function Feed({
         body: hasImages ? form : JSON.stringify(draft),
       });
       if (response.status === 403) {
-        setEligible(false);
+        if (isHome) setCanPublish(false);
+        else setEligible(false);
         throw new Error("Necesitás una vinculación comunitaria aprobada para publicar.");
       }
       if (!response.ok) {
@@ -251,7 +260,7 @@ function Feed({
       setBody("");
       setSelectedImages([]);
       if (imageInputRef.current) imageInputRef.current.value = "";
-      setNotice(friendsOnly ? "Tu publicación se compartió con tus amigos."
+      setNotice(isHome ? "Tu publicación se compartió en Inicio."
         : sectorName ? "Tu publicación se compartió en este sector." : "Tu publicación se compartió con tu unidad.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo publicar.");
@@ -384,26 +393,26 @@ function Feed({
 
   return (
     <section className="feed-section" aria-labelledby="feed-title">
-      {friendsOnly && !focusedPost && <HomeScripture onShared={() => {
+      {isHome && !focusedPost && <HomeScripture onShared={() => {
         const finish = beginLocalUpdate();
         void loadFeed().catch(() => setError("La escritura se compartió. No se pudo actualizar el feed.")).finally(finish);
       }} />}
       <header className="feed-heading">
         <div>
-          <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : sectorName ? `Publicaciones de ${sectorName}` : "Publicaciones de la comunidad"}</h2>
-          {!focusedPost && <p>{friendsOnly ? "Publicaciones personales tuyas y de tus amigos." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
+          <h2 id="feed-title">{focusedPost ? "Publicación" : isHome ? "Para vos" : sectorName ? `Publicaciones de ${sectorName}` : "Publicaciones de la comunidad"}</h2>
+          {!focusedPost && <p>{isHome ? "Publicaciones de miembros de FaceSud, con prioridad para tus amistades." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
-          {friendsOnly && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
+          {isHome && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
           {directPost ? <a className="feed-action" href="#inicio">Volver a Inicio</a> :
-            friendsOnly && <button className="feed-action" type="button" onClick={onNotifications}>
+            isHome && <button className="feed-action" type="button" onClick={onNotifications}>
               {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
             </button>}
           {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>
 
-      {eligible && !focusedPost && (
+      {eligible && canPublish && !focusedPost && (
         <form className="post-composer" onSubmit={publish}>
           <label htmlFor="post-body">¿Qué querés compartir?</label>
           <textarea
@@ -412,7 +421,7 @@ function Feed({
             onChange={(event) => setBody(event.target.value)}
             maxLength={2000}
             rows={4}
-            placeholder={friendsOnly ? "Escribí una publicación para tus amigos…" : "Escribí una publicación para tu comunidad…"}
+            placeholder={isHome ? "Escribí una publicación para los miembros de FaceSud…" : "Escribí una publicación para tu comunidad…"}
             disabled={posting}
           />
           <label className="post-image-picker">
@@ -463,6 +472,13 @@ function Feed({
         </form>
       )}
 
+      {eligible && isHome && !focusedPost && !canPublish && (
+        <div className="feed-state feed-gated">
+          <h3>Completá tu vinculación comunitaria</h3>
+          <p>Con una vinculación aprobada podés descubrir publicaciones de otros miembros y publicar en Inicio.</p>
+          <a href="#comunidad">Ver mi vinculación comunitaria</a>
+        </div>
+      )}
       {error && <div className="feedback error" role="alert">{error}</div>}
       {blockNotice && <p className="feedback success" role="status">{blockNotice}</p>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
@@ -478,8 +494,8 @@ function Feed({
       ) : focusedPost && items.length === 0 ? null : items.length === 0 ? (
         <div className="feed-state">
           <h3>Tu feed está listo</h3>
-          {friendsOnly ? (
-            <p>Todavía no hay publicaciones de amigos. <a href="#comunidad">Abrí Comunidad</a> para encontrarlos.</p>
+          {isHome ? (
+            <p>Todavía no hay publicaciones disponibles en Inicio.</p>
           ) : <p>Todavía no hay publicaciones en esta comunidad. Podés compartir la primera.</p>}
         </div>
       ) : (

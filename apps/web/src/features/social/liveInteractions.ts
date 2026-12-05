@@ -35,14 +35,13 @@ export type InteractionUpdate = {
   comments: Record<string, Comment[]>;
 };
 
-async function pollInteractions(postIds: string[], openIds: Set<string>, signal: AbortSignal, friendsOnly: boolean): Promise<InteractionUpdate> {
+async function pollInteractions(postIds: string[], openIds: Set<string>, signal: AbortSignal): Promise<InteractionUpdate> {
   const summaries: InteractionUpdate["summaries"] = {};
   const comments: InteractionUpdate["comments"] = {};
 
   for (let offset = 0; offset < postIds.length; offset += BATCH_SIZE) {
     const batch = postIds.slice(offset, offset + BATCH_SIZE);
     const params = new URLSearchParams(batch.map((id) => ["post_ids", id]));
-    if (friendsOnly) params.set("friends_only", "true");
     const response = await authenticatedFetch(apiUrl(`/api/v1/social/interactions?${params}`), { signal });
     if (response.status === 403) return { accessDenied: true, checkedIds: postIds, summaries: {}, comments: {} };
     if (!response.ok) throw new Error("No se pudieron actualizar las interacciones.");
@@ -63,7 +62,7 @@ async function pollInteractions(postIds: string[], openIds: Set<string>, signal:
 }
 
 export function useLiveInteractions(
-  postIds: string[], openIds: string[], applyUpdate: (update: InteractionUpdate) => void, friendsOnly: boolean,
+  postIds: string[], openIds: string[], applyUpdate: (update: InteractionUpdate) => void,
 ) {
   const state = useRef({ pending: 0, revision: 0 });
   const postKey = postIds.join(",");
@@ -80,7 +79,7 @@ export function useLiveInteractions(
       const { revision } = state.current;
       try {
         const update = await pollInteractions(
-          postKey.split(","), new Set(openKey ? openKey.split(",") : []), controller.signal, friendsOnly,
+          postKey.split(","), new Set(openKey ? openKey.split(",") : []), controller.signal,
         );
         if (!controller.signal.aborted && state.current.revision === revision && state.current.pending === 0) {
           applyUpdate(update);
@@ -99,7 +98,7 @@ export function useLiveInteractions(
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [postKey, openKey, applyUpdate, friendsOnly]);
+  }, [postKey, openKey, applyUpdate]);
 
   return function beginLocalUpdate() {
     state.current.pending += 1;

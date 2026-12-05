@@ -10,10 +10,13 @@ def friendship_pair(account_id, other_id):
     )
 
 
-def are_friends(account_id, other_id):
+def are_friends(account_id, other_id, *, as_of=None):
+    conditions = [friendship_pair(account_id, other_id), Friendship.accepted_at.is_not(None)]
+    if as_of is not None:
+        conditions.append(Friendship.accepted_at <= as_of)
     return (
         select(Friendship.id)
-        .where(friendship_pair(account_id, other_id), Friendship.accepted_at.is_not(None))
+        .where(*conditions)
         .correlate_except(Friendship)
         .exists()
     )
