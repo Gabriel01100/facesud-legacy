@@ -30,7 +30,7 @@ Piloto inicial en una rama local; expansión conceptual a barrios y estacas y, a
 - El autor recibe una notificación interna cuando otra cuenta comenta su publicación. Al abrir el aviso se registra como leído.
 
 ## Fuera del MVP
-Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Grupos y eventos quedan pendientes de especificación. Los detalles de aportes y las salvaguardas operativas adicionales siguen pendientes.
+Marketplace, publicidad, integración con sistemas/directorios institucionales y verificación automática con número de miembro. Los grupos y las funciones avanzadas de eventos quedan pendientes de especificación. Los detalles de aportes y las salvaguardas operativas adicionales siguen pendientes.
 
 ## Privacidad de perfiles
 - Los perfiles son privados por defecto.
@@ -48,3 +48,7 @@ Las operaciones se autorizan en servidor; los perfiles respetan D-023 y no son v
 
 ## Diferencia entre MVP y primera versión ejecutable
 El MVP describe el alcance previsto. La aplicación actual incluye los flujos de identidad, comunidad, feed y revisión de reportes descritos en el README.
+
+## Eventos comunitarios
+
+Las cuentas autorizadas para revisar comunidades pueden publicar eventos en las unidades a las que tienen acceso. Cada evento incluye nombre, tipo, inicio y autoridad que preside. Aparece también en las agendas de unidades descendientes activas. Los miembros pueden aceptar o declinar y activar por separado un recordatorio en FaceSud durante las 24 horas previas al inicio.

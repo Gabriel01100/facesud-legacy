@@ -5,7 +5,7 @@
 - Campos públicos/privados del perfil.
 - Tipos y límites de contenido.
 - Roles, designación y revocación de responsables de unidad.
-- Flujos completos de grupos y eventos.
+- Flujos de grupos y funciones avanzadas de eventos (edición, cancelación y canales externos de recordatorio).
 
 ## Comunidad y privacidad
 - Definir y aprobar la transición entre aprobación administrativa provisional y membresía verificada, incluyendo el efecto sobre el acceso social existente. La aprobación provisional actual (`status=approved`, `provisional=true`) habilita feed e interacciones, aunque no acredita la cédula de miembro.

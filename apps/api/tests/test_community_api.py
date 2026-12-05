@@ -1,10 +1,11 @@
 import os
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -13,7 +14,7 @@ from app.core.database import get_db
 from app.identity.security import hash_password
 from app.main import app
 from app.models.base import Base
-from app.models.community import OrganizationUnit, UnitMembership, UnitType
+from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus, UnitType
 from app.models.identity import Account, AccountStatus, PasswordCredential
 
 
@@ -320,3 +321,102 @@ def test_unit_name_is_unique_by_type_after_normalization(monkeypatch):
         assert len(reviewer.get(path).json()) == 1
     finally:
         cleanup(reviewer, unused, engine=engine)
+
+
+def test_events_inherit_through_active_units_with_one_private_response(monkeypatch):
+    member, reviewer, engine = build_clients()
+    member_email, reviewer_email = "eventmember@example.com", "eventreviewer@example.com"
+    try:
+        member_id = seed_account(engine, member_email)
+        reviewer_id = seed_account(engine, reviewer_email)
+        monkeypatch.setattr(settings, "community_reviewer_emails", reviewer_email)
+        with Session(engine) as db:
+            stake = OrganizationUnit(id=uuid.uuid4(), name="Estaca Varela", unit_type=UnitType.STAKE, country_code="AR")
+            ward = OrganizationUnit(id=uuid.uuid4(), name="Barrio Centro", unit_type=UnitType.WARD, country_code="AR", parent_id=stake.id)
+            branch = OrganizationUnit(id=uuid.uuid4(), name="Rama Zeballos", unit_type=UnitType.BRANCH, country_code="AR", parent_id=ward.id)
+            other = OrganizationUnit(id=uuid.uuid4(), name="Otra estaca", unit_type=UnitType.STAKE, country_code="AR")
+            for unit in (stake, ward, branch, other):
+                db.add(unit)
+                db.flush()
+            db.add_all([
+                UnitMembership(account_id=member_id, unit_id=branch.id, status=MembershipStatus.APPROVED),
+                UnitMembership(account_id=member_id, unit_id=stake.id, status=MembershipStatus.APPROVED),
+                UnitMembership(account_id=reviewer_id, unit_id=branch.id, status=MembershipStatus.APPROVED),
+                UnitMembership(account_id=member_id, unit_id=other.id, status=MembershipStatus.PENDING),
+            ])
+            stake_id, ward_id, branch_id, other_id = stake.id, ward.id, branch.id, other.id
+            db.commit()
+
+        stake_url = f"/api/v1/community/units/{stake_id}/events"
+        branch_url = f"/api/v1/community/units/{branch_id}/events"
+        other_url = f"/api/v1/community/units/{other_id}/events"
+        reminders = "/api/v1/community/events/reminders"
+        assert member.get(stake_url).status_code == 401
+        origin = {"Origin": "http://localhost:5173"}
+        member_headers = {**origin, "X-CSRF-Token": login(member, member_email)}
+        reviewer_headers = {**origin, "X-CSRF-Token": login(reviewer, reviewer_email)}
+        upcoming = datetime.now(timezone.utc) + timedelta(hours=2)
+        payload = {"title": "Conferencia", "event_type": "Conferencia", "starts_at": upcoming.isoformat(),
+                   "presiding_authority": "Presidencia de estaca"}
+        assert member.post(stake_url, json=payload, headers=member_headers).status_code == 403
+        assert reviewer.post(stake_url, json=payload, headers=origin).status_code == 403
+        assert reviewer.post(other_url, json=payload, headers=reviewer_headers).status_code == 404
+        assert reviewer.post(stake_url, json={**payload, "starts_at": "2000-01-01T08:00:00Z"},
+                             headers=reviewer_headers).status_code == 422
+        assert reviewer.post(stake_url, json={**payload, "starts_at": "2100-01-01T08:00:00"},
+                             headers=reviewer_headers).status_code == 422
+        created = reviewer.post(stake_url, json=payload, headers=reviewer_headers)
+        assert created.status_code == 201, created.text
+        event = created.json()
+        assert datetime.fromisoformat(event["starts_at"]) == upcoming
+        assert event["unit_name"] == "Estaca Varela"
+        assert member.get(branch_url).json() == [event]
+        assert member.get(other_url).status_code == 404
+        assert member.get(reminders).json() == []
+        assert member.get(reminders).headers["cache-control"] == "no-store"
+        response_url = f"/api/v1/community/events/{event['id']}/response"
+        assert member.put(response_url, json={"attendance": None, "reminder_enabled": True},
+                          headers=member_headers).status_code == 200
+        assert len(member.get(reminders).json()) == 1
+        assert reviewer.get(reminders).json() == []
+        assert member.put(response_url, json={"attendance": "accepted", "reminder_enabled": True},
+                          headers=member_headers).status_code == 200
+        assert member.get(branch_url).json()[0]["attendance"] == "accepted"
+        assert member.get(stake_url).json()[0]["attendance"] == "accepted"
+        assert reviewer.get(stake_url).json()[0]["attendance"] is None
+        assert member.put(response_url, json={"attendance": "declined", "reminder_enabled": False},
+                          headers=member_headers).status_code == 200
+        assert member.get(reminders).json() == []
+        assert member.get(branch_url).json()[0]["attendance"] == "declined"
+
+        local = reviewer.post(branch_url, json={**payload, "title": "Actividad local"}, headers=reviewer_headers)
+        assert local.status_code == 201
+        assert len(member.get(branch_url).json()) == 2
+        assert len(member.get(stake_url).json()) == 1
+
+        distant = reviewer.post(stake_url, json={
+            **payload, "starts_at": (upcoming + timedelta(days=2)).isoformat(),
+        }, headers=reviewer_headers)
+        assert distant.status_code == 201
+        distant_url = f"/api/v1/community/events/{distant.json()['id']}/response"
+        assert member.put(distant_url, json={"attendance": None, "reminder_enabled": True},
+                          headers=member_headers).status_code == 200
+        assert member.get(reminders).json() == []
+
+        with Session(engine) as db:
+            db.execute(update(OrganizationUnit).where(OrganizationUnit.id == ward_id).values(status=UnitStatus.INACTIVE))
+            db.commit()
+        assert [item["title"] for item in member.get(branch_url).json()] == ["Actividad local"]
+        assert reviewer.get(stake_url).status_code == 404
+        assert reviewer.put(response_url, json={"attendance": "accepted", "reminder_enabled": True},
+                            headers=reviewer_headers).status_code == 404
+
+        assert member.put(response_url, json={"attendance": "accepted", "reminder_enabled": True},
+                          headers=member_headers).status_code == 200
+        with Session(engine) as db:
+            link = db.scalar(select(UnitMembership).where(UnitMembership.account_id == member_id, UnitMembership.unit_id == stake_id))
+            link.status = MembershipStatus.REVOKED
+            db.commit()
+        assert member.get(reminders).json() == []
+    finally:
+        cleanup(member, reviewer, engine=engine)

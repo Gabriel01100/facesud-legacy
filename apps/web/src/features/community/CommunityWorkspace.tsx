@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import EventCalendar from "../events/EventCalendar";
 import CommunityFeed from "../social/CommunityFeed";
 import { authenticatedFetch, apiUrl } from "../../api/client";
 
@@ -20,11 +21,13 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace() {
-  const [section, setSection] = useState<"feed" | "memberships" | "admin">("feed");
+export default function CommunityWorkspace({ eventUnit, onEventPreferencesChange }: {
+  eventUnit?: string; onEventPreferencesChange: () => void;
+}) {
+  const [section, setSection] = useState<"feed" | "events" | "memberships" | "admin">(eventUnit ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
-  const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>([]);
-  const [feedUnit, setFeedUnit] = useState("");
+  const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
+  const [feedUnit, setFeedUnit] = useState(eventUnit ?? "");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [selectedUnit, setSelectedUnit] = useState("");
@@ -58,7 +61,7 @@ export default function CommunityWorkspace() {
 
   const refreshReviews = useCallback(async () => {
     const response = await authenticatedFetch(apiUrl("/api/v1/community/review/requests"));
-    if (response.status === 403) { setReviewerMode(false); setReviews([]); setSection("feed"); return; }
+    if (response.status === 403) { setReviewerMode(false); setReviews([]); setSection((current) => current === "admin" ? "feed" : current); return; }
     if (!response.ok) throw new Error(await readError(response));
     setReviews(await response.json() as ReviewItem[]);
     setReviewerMode(true);
@@ -119,21 +122,25 @@ export default function CommunityWorkspace() {
     <>
       <nav className="community-sections" aria-label="Secciones de Comunidad">
         <button className="feed-action" type="button" aria-pressed={section === "feed"} onClick={() => setSection("feed")}>Publicaciones</button>
+        <button className="feed-action" type="button" aria-pressed={section === "events"} onClick={() => setSection("events")}>Eventos</button>
         <button className="feed-action" type="button" aria-pressed={section === "memberships"} onClick={() => setSection("memberships")}>Mis vinculaciones</button>
         {reviewerMode && <button className="feed-action" type="button" aria-pressed={section === "admin"} onClick={() => setSection("admin")}>Administración</button>}
       </nav>
       {error && <div className="feedback error" role="alert">{error}</div>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
-      {section === "feed" && (feedUnit ? (
-        <section className="community-feed-picker" aria-label="Feed de comunidad">
+      {(section === "feed" || section === "events") && (!accessibleUnits ? (!error && <p className="workspace-panel-copy" role="status">Cargando comunidades…</p>)
+        : accessibleUnits.some((unit) => unit.id === feedUnit) ? (
+        <section className="community-feed-picker" aria-label="Comunidad seleccionada">
           <label htmlFor="community-feed-unit">Elegí qué comunidad querés ver</label>
           <select id="community-feed-unit" value={feedUnit} onChange={(event) => setFeedUnit(event.target.value)}>
             {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
           </select>
-          <CommunityFeed key={feedUnit} unitId={feedUnit} />
+          {section === "feed" ? <CommunityFeed key={feedUnit} unitId={feedUnit} />
+            : <EventCalendar key={feedUnit} unitId={feedUnit} canCreate={reviewerMode}
+                onPreferencesChange={onEventPreferencesChange} />}
         </section>
       ) : (
-        <p className="feed-state">Para ver el feed, solicitá acceso en <button className="feed-action" type="button" onClick={() => setSection("memberships")}>Mis vinculaciones</button>.</p>
+        <p className="feed-state">Para acceder a esta sección, solicitá una vinculación en <button className="feed-action" type="button" onClick={() => setSection("memberships")}>Mis vinculaciones</button>.</p>
       ))}
       {section === "memberships" && (
         <section className="workspace-panel community-workspace" aria-labelledby="community-title">
