@@ -1,14 +1,16 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import case, delete, or_, select
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.community.access import share_community
+from app.friends.presence import active_presence
+from app.identity.sessions import SESSION_IDLE_TTL
 from app.models.friendship import Friendship
-from app.models.identity import Account, AccountStatus
+from app.models.identity import Account, AccountStatus, UserSession
 from app.models.profile import UserProfile
 from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
@@ -58,6 +60,30 @@ def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: i
     if after is not None:
         query = query.where(Friendship.id > after)
     return list(db.execute(query.limit(limit)))
+
+
+def list_connected_friends(db: Session, account_id: UUID, limit: int) -> list[tuple[UUID, str | None, str | None]]:
+    now = datetime.now(UTC)
+    rows = db.execute(
+        _visible_connections(account_id)
+        .with_only_columns(Friendship.id, UserProfile.display_name, UserProfile.username, UserSession.id)
+        .outerjoin(UserProfile, UserProfile.account_id == Account.id)
+        .join(UserSession, UserSession.account_id == Account.id)
+        .where(Friendship.accepted_at.is_not(None), UserSession.revoked_at.is_(None),
+               UserSession.expires_at > now,
+               func.coalesce(UserSession.last_seen_at, UserSession.created_at) > now - SESSION_IDLE_TTL)
+        .order_by(UserProfile.display_name, UserProfile.username, Friendship.id)
+        .execution_options(yield_per=100)
+    )
+    connected = {}
+    for batch in rows.partitions():
+        online = active_presence([session_id for _, _, _, session_id in batch])
+        for friendship_id, name, username, session_id in batch:
+            if session_id in online:
+                connected[friendship_id] = (friendship_id, name, username)
+                if len(connected) == limit:
+                    return list(connected.values())
+    return list(connected.values())
 
 
 def accepted_friend_account(db: Session, *, viewer_id: UUID, friendship_id: UUID) -> UUID | None:

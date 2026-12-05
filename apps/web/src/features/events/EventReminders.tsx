@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatEventTime, getEventReminders } from "./api";
+import { eventCalendarUrl, formatEventTime, getEventReminders } from "./api";
 import type { CommunityEvent } from "./api";
 
 export default function EventReminders({ revision }: { revision: number }) {
@@ -36,7 +36,7 @@ export default function EventReminders({ revision }: { revision: number }) {
       <h2>Recordatorios de eventos</h2>
       <ul>{reminders.map((event) => (
         <li key={event.id}>
-          <a href={`#comunidad/eventos/${event.unit_id}${event.sector_id ? `/${event.sector_id}` : ""}`}>{event.title}</a>
+          <a href={eventCalendarUrl(event)}>{event.title}</a>
           <time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time>
         </li>
       ))}</ul>

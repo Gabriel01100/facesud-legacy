@@ -2,6 +2,9 @@ import ReadingWorkspace from "./features/reading/ReadingWorkspace";
 import StudyWorkspace from "./features/study/StudyWorkspace";
 import { StudyReminderBanner } from "./features/study/StudyReminders";
 import SpiritualWorkspace from "./features/spiritual/SpiritualWorkspace";
+import HomeSidebar from "./features/home/HomeSidebar";
+import { useVisibleRefresh } from "./features/home/useVisibleRefresh";
+import { reportPresence } from "./features/friends/api";
 import EventReminders from "./features/events/EventReminders";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
@@ -47,8 +50,11 @@ function currentWorkspaceView() {
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
-  const calendar = /^comunidad\/eventos\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
-  if (calendar) return { id: "comunidad" as const, name: "Comunidad", eventUnit: calendar[1], eventSector: calendar[2] };
+  const activity = /^comunidad\/(eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
+  if (activity) return {
+    id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
+    activitySector: activity[3], showEvents: activity[1] === "eventos",
+  };
   const details = /^perfil\/(post|comment|friend)\/([0-9a-f-]{36})$/i.exec(id);
   if (details) {
     return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
@@ -289,6 +295,8 @@ export default function App() {
     window.history.replaceState({}, "", next === "reset-confirm" ? "/reset-password" : next === "verify" ? "/verify-email" : "/");
   }
 
+  useVisibleRefresh(reportPresence, 30_000, Boolean(account));
+
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
@@ -335,8 +343,12 @@ export default function App() {
             <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
-            {view.id === "inicio" && <CommunityFeed key={"postId" in view ? view.postId : "home"}
-              initialPostId={"postId" in view ? view.postId : undefined} />}
+            {view.id === "inicio" && ("postId" in view
+              ? <CommunityFeed key={view.postId} initialPostId={view.postId} />
+              : <div className="home-layout">
+                  <HomeSidebar />
+                  <div className="home-feed-content"><CommunityFeed /></div>
+                </div>)}
             {view.id === "espiritualidad" && <SpiritualWorkspace key={publicRoute?.id ?? (publicRoute ? "public-collections" : collectionId ?? "spiritual")}
               initialCollectionId={collectionId} publicRoute={publicRoute} />}
             {view.id === "mi-estudio" && (readingPath !== undefined
@@ -345,9 +357,10 @@ export default function App() {
               : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
-              key={"eventUnit" in view ? `${view.eventUnit}/${view.eventSector ?? ""}` : "community"}
-              eventUnit={"eventUnit" in view ? view.eventUnit : undefined}
-              eventSector={"eventSector" in view ? view.eventSector : undefined}
+              key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}` : "community"}
+              initialUnit={"activityUnit" in view ? view.activityUnit : undefined}
+              initialSector={"activitySector" in view ? view.activitySector : undefined}
+              showEvents={"showEvents" in view && view.showEvents}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && <MessageRequests />}
             {view.id === "configuracion" && <ProfileEditor />}

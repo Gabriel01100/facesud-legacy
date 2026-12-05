@@ -1,14 +1,18 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.dependencies.identity import (
+    get_current_session, get_passive_session, require_allowed_origin, require_csrf,
+)
 from app.core.database import get_db
+from app.friends.presence import record_presence
 from app.friends.service import (
-    FriendshipRuleError, accept_request, list_connections, remove_connection, request_friendship,
+    FriendshipRuleError, accept_request, list_connected_friends, list_connections, remove_connection, request_friendship,
 )
 from app.models.identity import UserSession
 from app.social.content import TargetKind
@@ -49,6 +53,35 @@ def get_connections(
         for record, name, username in rows[:limit]
     ]
     return ConnectionPage(items=items, next_after=items[-1].id if len(rows) > limit else None)
+
+
+class ConnectedFriend(BaseModel):
+    id: UUID
+    display_name: str | None
+    username: str | None
+
+
+@router.put("/presence", status_code=204)
+def report_presence(request: Request, session: UserSession = Depends(get_passive_session)) -> None:
+    # PUT requires a browser CORS preflight. Check Origin again at the write
+    # so presence never needs to rotate the shared session's CSRF token.
+    require_allowed_origin(request)
+    try:
+        record_presence(session.id)
+    except RedisError:
+        raise HTTPException(503, "El estado de conexión no está disponible.") from None
+
+
+@router.get("/online", response_model=list[ConnectedFriend])
+def online_friends(
+    limit: int = Query(default=6, ge=1, le=20), session: UserSession = Depends(get_passive_session),
+    db: Session = Depends(get_db),
+) -> list[ConnectedFriend]:
+    try:
+        return [ConnectedFriend(id=id_, display_name=name, username=username)
+                for id_, name, username in list_connected_friends(db, session.account_id, limit)]
+    except RedisError:
+        raise HTTPException(503, "El estado de conexión no está disponible.") from None
 
 
 @router.post("", status_code=204)

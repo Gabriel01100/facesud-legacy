@@ -1530,3 +1530,37 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 }
 .home-scripture .daily-verse figcaption { margin-top: .25rem; }
 .home-scripture-actions { grid-column: 1 / -1; justify-content: flex-start; }
+
+/* Home feed and its quick links */
+.home-layout { display: grid; gap: 1rem; align-items: start; }
+.home-feed-content, .home-sidebar { min-width: 0; }
+.home-feed-content > .feed-section { margin-top: 0; }
+.home-sidebar-toggle { width: 100%; justify-content: space-between; }
+.home-sidebar-toggle::after { content: "+"; font-size: 1.15rem; line-height: 1; }
+.home-sidebar-toggle[aria-expanded="true"]::after { content: "−"; }
+.home-sidebar-content { display: none; gap: .75rem; margin-top: .75rem; }
+.home-sidebar-content.is-expanded { display: grid; }
+.home-sidebar-content section {
+  padding: .875rem 1rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-lg);
+  background: var(--fs-color-surface);
+  overflow-wrap: anywhere;
+}
+.home-sidebar h2 { margin: 0 0 .6rem; color: var(--fs-color-navy); font-size: 1rem; }
+.home-sidebar p, .home-sidebar small { margin: 0; color: var(--fs-color-text-secondary); font-size: .78rem; }
+.home-sidebar small { display: block; margin-top: .2rem; font-weight: 400; }
+.home-sidebar ul { margin: 0; padding: 0; list-style: none; }
+.home-sidebar li + li { border-top: 1px solid var(--fs-color-border); }
+.home-sidebar a { color: var(--fs-color-action-hover); font-weight: 650; }
+.home-sidebar li a { display: block; padding: .55rem 0; font-size: .875rem; }
+.home-sidebar li a:hover { text-decoration: underline; }
+.home-sidebar li .home-sidebar-friend { display: flex; align-items: center; gap: .55rem; }
+.home-online-dot { flex: 0 0 .5rem; height: .5rem; border-radius: 50%; background: var(--fs-color-success); }
+@media (min-width: 1120px) {
+  .home-layout { grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); gap: clamp(1rem, 2vw, 1.75rem); }
+  .home-feed-content { grid-column: 1; grid-row: 1; }
+  .home-sidebar { grid-column: 2; grid-row: 1; }
+  .home-sidebar-toggle { display: none; }
+  .home-sidebar-content { display: grid; margin: 0; }
+}

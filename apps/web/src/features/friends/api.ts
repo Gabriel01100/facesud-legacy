@@ -31,3 +31,15 @@ export async function changeFriendship(id: string, action: "accept" | "remove") 
   });
   if (!response.ok) throw new Error("No se pudo actualizar la amistad.");
 }
+
+export type ConnectedFriend = Pick<Connection, "id" | "display_name" | "username">;
+
+export async function getConnectedFriends(signal: AbortSignal) {
+  const response = await authenticatedFetch(apiUrl(`${path}/online`), { signal });
+  if (!response.ok) throw new Error("No se pudieron cargar las amistades conectadas.");
+  return response.json() as Promise<ConnectedFriend[]>;
+}
+
+export async function reportPresence(signal: AbortSignal) {
+  await authenticatedFetch(apiUrl(`${path}/presence`), { method: "PUT", signal });
+}
