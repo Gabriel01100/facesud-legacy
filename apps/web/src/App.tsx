@@ -39,6 +39,10 @@ function currentWorkspaceView() {
     return { id: "mi-estudio" as const, name: "Planes de lectura", readingPath: id.slice(19) };
   }
   if (id.startsWith("mi-estudio/")) return { id: "mi-estudio" as const, name: "Mi estudio", studyPath: id.slice(11) };
+  const publicCollection = /^espiritualidad\/coleccion-publica\/([0-9a-f-]{36})$/i.exec(id);
+  if (id === "espiritualidad/colecciones-publicas" || publicCollection) {
+    return { id: "espiritualidad" as const, name: "Espiritualidad", publicCollections: { id: publicCollection?.[1] } };
+  }
   const collection = /^espiritualidad\/coleccion\/([0-9a-f-]{36})$/i.exec(id);
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
@@ -284,6 +288,7 @@ export default function App() {
     window.history.replaceState({}, "", next === "reset-confirm" ? "/reset-password" : next === "verify" ? "/verify-email" : "/");
   }
 
+  const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
   const studyPath = "studyPath" in view ? view.studyPath : undefined;
@@ -331,8 +336,8 @@ export default function App() {
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && <CommunityFeed key={"postId" in view ? view.postId : "home"}
               initialPostId={"postId" in view ? view.postId : undefined} />}
-            {view.id === "espiritualidad" && <SpiritualWorkspace key={collectionId ?? "spiritual"}
-              initialCollectionId={collectionId} />}
+            {view.id === "espiritualidad" && <SpiritualWorkspace key={publicRoute?.id ?? (publicRoute ? "public-collections" : collectionId ?? "spiritual")}
+              initialCollectionId={collectionId} publicRoute={publicRoute} />}
             {view.id === "mi-estudio" && (readingPath !== undefined
               ? <ReadingWorkspace key={readingPath} path={readingPath}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />

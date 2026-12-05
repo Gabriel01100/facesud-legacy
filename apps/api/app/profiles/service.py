@@ -21,7 +21,7 @@ def update_profile_for_owner(
     db: Session,
     account_id: UUID,
     *,
-    changes: dict[str, str | dict[str, str | date] | None],
+    changes: dict[str, str | dict[str, str | date | int | bool | None] | None],
 ) -> tuple[UserProfile, Account]:
     # Serialize first-time profile creation and username changes for this account.
     account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
@@ -39,6 +39,13 @@ def update_profile_for_owner(
             profile.mission_place = mission.get("place")
             profile.mission_start = mission.get("start")
             profile.mission_end = mission.get("end")
+        elif field == "presentation":
+            presentation = value if isinstance(value, dict) else {
+                "member_activity": None, "presentation_age": None, "temple_recommend": None,
+                "marital_status": None, "presentation_visibility": "private",
+            }
+            for key, item in presentation.items():
+                setattr(profile, key, item)
         else:
             setattr(profile, field, value)
 

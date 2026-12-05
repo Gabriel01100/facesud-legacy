@@ -1481,3 +1481,30 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   .primary-button, .feed-action { transition: none; }
   .primary-button:active:not(:disabled) { transform: none; }
 }
+
+.home-scripture-passage h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; }
+.conversation-messages .conversation-seen {
+  display: inline-block;
+  margin-inline-start: .55rem;
+  color: var(--fs-color-action-hover);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.conversation-messages { max-height: min(54vh, 34rem); overflow-y: auto; padding-inline: .25rem; }
+.daily-verse {
+  grid-column: 1 / -1;
+  margin: .25rem 0;
+  padding: .85rem 0;
+  border-block: 1px solid var(--fs-color-banner-border);
+}
+.daily-verse blockquote {
+  margin: 0;
+  color: var(--fs-color-navy);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.daily-verse figcaption { margin-top: .6rem; color: var(--fs-color-text-secondary); font-size: .78rem; }
+.home-scripture-actions { grid-column: 1 / -1; justify-content: flex-start; }

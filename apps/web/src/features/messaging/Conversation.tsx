@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { getMessages, sendMessage } from "./api";
+import { getMessages, markMessagesRead, sendMessage } from "./api";
 import type { Message, MessageRequest } from "./api";
 
 function sortableDate(value: string) {
@@ -10,13 +10,18 @@ function sortableDate(value: string) {
 
 function mergeMessages(current: Message[], received: Message[]) {
   const rows = new Map(current.map((item) => [item.id, item]));
-  for (const item of received) rows.set(item.id, item);
+  for (const item of received) rows.set(item.id, { ...item, is_read: item.is_read || Boolean(rows.get(item.id)?.is_read) });
   return [...rows.values()].sort((left, right) => sortableDate(left.created_at).localeCompare(sortableDate(right.created_at)) || left.id.localeCompare(right.id));
 }
 
 export default function Conversation({ request, onClose }: {
   request: MessageRequest; onClose: () => void;
 }) {
+  const [seenId, setSeenId] = useState<string | null>(null);
+  const messageList = useRef<HTMLOListElement>(null);
+  const followBottom = useRef(true);
+  const olderPosition = useRef<{ height: number; top: number } | null>(null);
+  const pendingRead = useRef(new Set<string>());
   const [items, setItems] = useState<Message[]>([]);
   const [before, setBefore] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -27,11 +32,11 @@ export default function Conversation({ request, onClose }: {
   const [error, setError] = useState("");
   const title = request.display_name || (request.username ? `@${request.username}` : "Miembro de la comunidad");
 
-  function markUnavailable() {
+  const markUnavailable = useCallback(() => {
     accessLost.current = true;
     setItems([]);
     setUnavailable(true);
-  }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,6 +54,7 @@ export default function Conversation({ request, onClose }: {
           return;
         }
         setItems((current) => mergeMessages(current, page.items));
+        setSeenId(page.seen_message_id);
         if (cursor === undefined) setBefore(page.next_before);
         cursor = page.items.at(-1)?.id ?? cursor ?? null;
         setError((current) => current === "No se pudieron cargar los mensajes." ? "" : current);
@@ -68,7 +74,50 @@ export default function Conversation({ request, onClose }: {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
+  }, [request.id, markUnavailable]);
+
+  useLayoutEffect(() => {
+    const list = messageList.current;
+    if (!list) return;
+    if (olderPosition.current) {
+      const position = olderPosition.current;
+      list.scrollTop = position.top + list.scrollHeight - position.height;
+      olderPosition.current = null;
+    } else if (followBottom.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [items.length]);
+
+  const readController = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    readController.current = controller;
+    return () => controller.abort();
   }, [request.id]);
+
+  useEffect(() => {
+    const list = messageList.current;
+    const controller = readController.current;
+    if (!list || !controller || unavailable) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (document.hidden || controller.signal.aborted || accessLost.current) return;
+      const ids = entries.flatMap((entry) => {
+        const id = (entry.target as HTMLElement).dataset.unread;
+        return entry.isIntersecting && entry.intersectionRatio >= 0.1 && id && !pendingRead.current.has(id) ? [id] : [];
+      }).slice(0, 50);
+      if (!ids.length) return;
+      for (const id of ids) pendingRead.current.add(id);
+      void markMessagesRead(request.id, ids, controller.signal).then((available) => {
+        if (controller.signal.aborted || accessLost.current) return;
+        if (!available) { markUnavailable(); return; }
+        setItems((current) => current.map((item) => ids.includes(item.id) ? { ...item, is_read: true } : item));
+      }).catch(() => {
+        // The next successful poll re-observes messages that remain unread.
+      }).finally(() => { for (const id of ids) pendingRead.current.delete(id); });
+    }, { threshold: 0.1 });
+    for (const item of list.querySelectorAll("[data-unread]")) observer.observe(item);
+    return () => observer.disconnect();
+  }, [items, request.id, unavailable, markUnavailable]);
 
   async function loadOlder() {
     if (!before) return;
@@ -80,6 +129,9 @@ export default function Conversation({ request, onClose }: {
       if (!page) {
         markUnavailable();
         return;
+      }
+      if (messageList.current && page.items.length > 0) {
+        olderPosition.current = { height: messageList.current.scrollHeight, top: messageList.current.scrollTop };
       }
       setItems((current) => mergeMessages(current, page.items));
       setBefore(page.next_before);
@@ -103,6 +155,7 @@ export default function Conversation({ request, onClose }: {
         markUnavailable();
         return;
       }
+      followBottom.current = true;
       setItems((current) => mergeMessages(current, [message]));
       setDraft((current) => current === sentDraft ? "" : current);
     } catch {
@@ -126,14 +179,19 @@ export default function Conversation({ request, onClose }: {
               Ver mensajes anteriores
             </button>
           )}
-          <ol className="conversation-messages" aria-label="Mensajes de la conversación">
+          <ol ref={messageList} className="conversation-messages" aria-label="Mensajes de la conversación"
+            onScroll={(event) => {
+              const list = event.currentTarget;
+              followBottom.current = list.scrollHeight - list.clientHeight - list.scrollTop <= 24;
+            }}>
             {items.map((item) => (
-              <li key={item.id} className={item.is_mine ? "conversation-own" : undefined}>
+              <li key={item.id} data-unread={!item.is_mine && !item.is_read ? item.id : undefined} className={item.is_mine ? "conversation-own" : undefined}>
                 <span className="sr-only">{item.is_mine ? "Vos" : title}</span>
                 <p>{item.body}</p>
                 <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString("es-AR", {
                   dateStyle: "short", timeStyle: "short",
                 })}</time>
+                {item.is_mine && item.id === seenId && <span className="conversation-seen">Visto</span>}
               </li>
             ))}
           </ol>

@@ -1,8 +1,9 @@
 import { apiUrl, authenticatedFetch } from "../../api/client";
 import type { Scripture } from "./references";
 
-export type DailyScripture = { day: string; timezone: string; scripture: Scripture };
-export type CollectionDraft = { name: string; description: string };
+export type DailyVerse = { text: string; edition: string; source_url: string };
+export type DailyScripture = { day: string; timezone: string; scripture: Scripture; excerpt: DailyVerse | null };
+export type CollectionDraft = { name: string; description: string; visibility: "private" | "public" };
 export type Collection = CollectionDraft & { id: string };
 type SpiritualPost = { id: string; scripture: Scripture; body: string };
 export type SpiritualPostPage = { items: SpiritualPost[]; next_before: string | null; next_before_id: string | null };
@@ -28,6 +29,10 @@ export const getDaily = (signal: AbortSignal) => spiritual<DailyScripture>("dail
 export const getReferences = (signal: AbortSignal) => spiritual<Scripture[]>("references", { signal });
 export const getFavorites = (signal: AbortSignal) => spiritual<Scripture[]>("favorites", { signal });
 export const getCollections = (signal: AbortSignal) => spiritual<Collection[]>("collections", { signal });
+export const getPublicCollections = (offset: number, signal: AbortSignal) =>
+  spiritual<Collection[]>(`public-collections?offset=${offset}&limit=26`, { signal });
+export const getPublicCollection = (id: string, signal: AbortSignal) =>
+  spiritual<Collection & { references: Scripture[] }>(`public-collections/${id}`, { signal });
 export const getCollectionItems = (id: string, signal: AbortSignal) => spiritual<Scripture[]>(`collections/${id}/references`, { signal });
 export const changeFavorite = (id: number, saved: boolean) => spiritual<void>(`favorites/${id}`, { method: saved ? "PUT" : "DELETE" });
 export const changeCollectionItem = (id: string, reference: number, saved: boolean) =>

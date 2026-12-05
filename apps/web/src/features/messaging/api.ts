@@ -43,6 +43,7 @@ export type Message = {
   body: string;
   created_at: string;
   is_mine: boolean;
+  is_read: boolean;
 };
 
 export async function getMessages(requestId: string, options: { before?: string; after?: string | null; signal?: AbortSignal } = {}) {
@@ -53,7 +54,7 @@ export async function getMessages(requestId: string, options: { before?: string;
   const response = await authenticatedFetch(apiUrl(`${path}/${requestId}/messages?${query}`), { signal: options.signal });
   if (response.status === 403 || response.status === 404) return null;
   if (!response.ok) throw new Error("No se pudieron cargar los mensajes.");
-  return response.json() as Promise<{ items: Message[]; next_before: string | null; next_after: string | null }>;
+  return response.json() as Promise<{ items: Message[]; next_before: string | null; next_after: string | null; seen_message_id: string | null }>;
 }
 
 export async function sendMessage(requestId: string, body: string) {
@@ -65,4 +66,13 @@ export async function sendMessage(requestId: string, body: string) {
   if (response.status === 403 || response.status === 404) return null;
   if (!response.ok) throw new Error("No se pudo enviar el mensaje.");
   return response.json() as Promise<Message>;
+}
+
+export async function markMessagesRead(requestId: string, ids: string[], signal: AbortSignal) {
+  const response = await authenticatedFetch(apiUrl(`${path}/${requestId}/messages/read`), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message_ids: ids }), signal,
+  });
+  if (response.status === 403 || response.status === 404) return false;
+  if (!response.ok) throw new Error("No se pudo registrar la lectura.");
+  return true;
 }

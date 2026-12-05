@@ -6,9 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.api.schemas.profile import CommunityProfileResponse, MissionDetails, ProfileResponse, ProfileUpdateRequest
+from app.api.schemas.profile import (
+    CommunityProfileResponse, MissionDetails, PresentationFields, ProfilePresentation, ProfileResponse, ProfileUpdateRequest,
+)
 from app.core.config import settings
 from app.core.database import get_db
+from app.friends.policy import are_friends
 from app.friends.service import accepted_friend_account
 from app.media.images import InvalidImageError
 from app.media.storage import MediaStorageError, get_media_storage
@@ -29,7 +32,7 @@ from app.social.service import SocialRuleError
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
 
 
-def _display_profile(profile, avatar_url: str | None) -> CommunityProfileResponse:
+def _display_profile(profile, avatar_url: str | None, *, share_presentation: bool = False) -> CommunityProfileResponse:
     mission = None
     if profile and profile.mission_place and profile.mission_start and profile.mission_end:
         mission = MissionDetails(place=profile.mission_place, start=profile.mission_start, end=profile.mission_end)
@@ -41,6 +44,8 @@ def _display_profile(profile, avatar_url: str | None) -> CommunityProfileRespons
         calling=profile.calling if profile else None,
         member_label=profile.member_label if profile else "member",
         mission=mission,
+        presentation=(PresentationFields.model_validate(profile)
+                      if profile and share_presentation and profile.presentation_visibility == "friends" else None),
     )
 
 
@@ -58,7 +63,8 @@ def _response(profile, account, db: Session) -> ProfileResponse:
     )
     avatar = get_profile_avatar(db, account.id)
     return ProfileResponse(
-        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None).model_dump(),
+        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None).model_dump(exclude={"presentation"}),
+        presentation=ProfilePresentation.model_validate(profile) if profile else None,
         account_created_at=account.created_at,
         community_unit=(
             {"name": approved_unit.name, "kind": approved_unit.unit_type.value}
@@ -187,7 +193,11 @@ def get_profile_from_content(
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile not found.") from None
     profile_path = f"/api/v1/profile/from-content/{kind}/{content_id}"
-    return _display_profile(profile, f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None)
+    share_presentation = bool(profile and profile.presentation_visibility == "friends" and db.scalar(
+        select(are_friends(session.account_id, author_id)),
+    ))
+    return _display_profile(profile, f"{profile_path}/avatar" if get_profile_avatar(db, author_id) else None,
+                            share_presentation=share_presentation)
 
 
 @router.get("/from-content/{kind}/{content_id}/avatar")
@@ -218,7 +228,7 @@ def get_friend_profile(
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
     avatar = get_profile_avatar(db, author_id)
     avatar_url = f"/api/v1/profile/from-friend/{friendship_id}/avatar" if avatar else None
-    return _display_profile(profile, avatar_url)
+    return _display_profile(profile, avatar_url, share_presentation=True)
 
 
 @router.get("/from-friend/{friendship_id}/avatar")

@@ -384,6 +384,10 @@ function Feed({
 
   return (
     <section className="feed-section" aria-labelledby="feed-title">
+      {friendsOnly && !focusedPost && <HomeScripture onShared={() => {
+        const finish = beginLocalUpdate();
+        void loadFeed().catch(() => setError("La escritura se compartió. No se pudo actualizar el feed.")).finally(finish);
+      }} />}
       <header className="feed-heading">
         <div>
           <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : sectorName ? `Publicaciones de ${sectorName}` : "Publicaciones de la comunidad"}</h2>
@@ -399,10 +403,6 @@ function Feed({
         </div>
       </header>
 
-      {friendsOnly && !focusedPost && <HomeScripture onShared={() => {
-        const finish = beginLocalUpdate();
-        void loadFeed().catch(() => setError("La escritura se compartió. No se pudo actualizar el feed.")).finally(finish);
-      }} />}
       {eligible && !focusedPost && (
         <form className="post-composer" onSubmit={publish}>
           <label htmlFor="post-body">¿Qué querés compartir?</label>

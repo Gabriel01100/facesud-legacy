@@ -6,8 +6,9 @@ from app.models.scripture import ScriptureReference
 
 PILOT_ZONE = ZoneInfo("America/Argentina/Buenos_Aires")
 OFFICIAL_SOURCE = "gospel_library"
-# Preserve these IDs and their order to keep the published rotation stable.
-DAILY_ROTATION = tuple(range(1, 12))
+# The default rotation uses passages with a reproducible public-domain verse.
+# Explicit dates can still be scheduled for any reference.
+DAILY_ROTATION = (1, 2, 6, 7, 11)
 
 
 def local_day(instant: datetime):

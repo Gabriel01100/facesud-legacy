@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { changeFavorite, getFavorites } from "./api";
-import DailyScripture from "./DailyScripture";
+import type { DailyVerse } from "./api";
+import DailyScripture, { VerseQuotation } from "./DailyScripture";
 import ShareScriptureForm from "./ShareScriptureForm";
 import { passageLabel, works } from "./references";
 import type { Scripture } from "./references";
@@ -34,14 +35,14 @@ export default function HomeScripture({ onShared }: { onShared: () => void }) {
 
   return <aside className="home-scripture" aria-labelledby="home-scripture-title">
     <h2 id="home-scripture-title">Escritura del día</h2>
-    <DailyScripture renderCard={(passage) => <PassageActions key={passage.id} passage={passage}
+    <DailyScripture renderCard={(passage, excerpt) => <PassageActions key={passage.id} passage={passage} excerpt={excerpt}
       saved={favorites?.includes(passage.id) ?? false} canSave={favorites !== undefined || Boolean(favoriteError)}
       favoriteError={favoriteError} toggle={toggle} onShared={onShared} />} />
   </aside>;
 }
 
-function PassageActions({ passage, saved, canSave, favoriteError, toggle, onShared }: {
-  passage: Scripture; saved: boolean; canSave: boolean; favoriteError: string;
+function PassageActions({ passage, excerpt, saved, canSave, favoriteError, toggle, onShared }: {
+  passage: Scripture; excerpt: DailyVerse | null; saved: boolean; canSave: boolean; favoriteError: string;
   toggle: (passage: Scripture, save: boolean) => Promise<void>; onShared: () => void;
 }) {
   const [sharing, setSharing] = useState(false);
@@ -68,6 +69,7 @@ function PassageActions({ passage, saved, canSave, favoriteError, toggle, onShar
       <h3>{passageLabel(passage)}</h3>
       <p>{works[passage.work]}</p>
     </div>
+    {excerpt && <VerseQuotation excerpt={excerpt} />}
     <div className="spiritual-actions home-scripture-actions">
       <button className="feed-action" type="button" aria-pressed={saved} disabled={!canSave || saving}
         onClick={() => void save()}>{saved ? "Guardada" : "Guardar"}</button>

@@ -5,7 +5,8 @@ import {
 } from "./api";
 import type { Collection, SpiritualPostPage } from "./api";
 import Collections from "./Collections";
-import DailyScripture from "./DailyScripture";
+import PublicCollections from "./PublicCollections";
+import DailyScripture, { VerseQuotation } from "./DailyScripture";
 import ShareScriptureForm from "./ShareScriptureForm";
 import { filterScriptures, passageLabel, works } from "./references";
 import type { Scripture, Work } from "./references";
@@ -16,6 +17,7 @@ const sections = {
   explore: "Explorar escrituras",
   favorites: "Mis favoritas",
   collections: "Mis colecciones",
+  public: "Colecciones públicas",
   posts: "Mis publicaciones espirituales",
 } as const;
 type Section = keyof typeof sections;
@@ -69,8 +71,8 @@ function MySpiritualPosts() {
   );
 }
 
-export default function SpiritualWorkspace({ initialCollectionId }: { initialCollectionId?: string }) {
-  const [section, setSection] = useState<Section>(initialCollectionId ? "collections" : "daily");
+export default function SpiritualWorkspace({ initialCollectionId, publicRoute }: { initialCollectionId?: string; publicRoute?: { id?: string } }) {
+  const [section, setSection] = useState<Section>(publicRoute ? "public" : initialCollectionId ? "collections" : "daily");
   const [references, setReferences] = useState<Scripture[]>();
   const [favorites, setFavorites] = useState<Scripture[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -146,13 +148,13 @@ export default function SpiritualWorkspace({ initialCollectionId }: { initialCol
         </p>}
         {notice && <p className="feedback success" role="status">{notice}</p>}
         {error && <p className="feedback error" role="alert">{error}</p>}
-        {section === "posts" ? <MySpiritualPosts /> : !references ? (
+        {section === "posts" ? <MySpiritualPosts /> : section === "public" ? <PublicCollections selected={publicRoute?.id} /> : !references ? (
           loadError ? <><p className="feedback error" role="alert">{loadError}</p>
             <button className="feed-action" onClick={() => { setLoadError(""); setAttempt(attempt + 1); }}>Reintentar</button></>
             : <p role="status">Cargando escrituras…</p>
         ) : (
           <>
-            {section === "daily" && <DailyScripture renderCard={renderCard} />}
+            {section === "daily" && <DailyScripture renderCard={(passage, excerpt) => <>{excerpt && <VerseQuotation excerpt={excerpt} />}{renderCard(passage)}</>} />}
             {section === "explore" && <>
               <div className="spiritual-filters">
                 <div className="spiritual-picker">

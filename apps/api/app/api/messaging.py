@@ -3,13 +3,14 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.core.database import get_db
 from app.messaging.service import (
-    accept_request, list_messages, list_requests, needs_birth_date, remove_request, request_contact, send_message,
+    accept_request, latest_seen_message, list_messages, list_requests, mark_messages_read, needs_birth_date,
+    remove_request, request_contact, send_message,
 )
 from app.models.identity import UserSession
 from app.social.content import TargetKind
@@ -95,18 +96,20 @@ class MessageItem(BaseModel):
     body: str
     created_at: datetime
     is_mine: bool
+    is_read: bool
 
 
 class MessagePage(BaseModel):
     items: list[MessageItem]
     next_before: UUID | None
     next_after: UUID | None
+    seen_message_id: UUID | None
 
 
 def _message_item(message, viewer_id: UUID) -> MessageItem:
     created = message.created_at
     return MessageItem(
-        id=message.id, body=message.body, is_mine=message.sender_id == viewer_id,
+        id=message.id, body=message.body, is_mine=message.sender_id == viewer_id, is_read=message.read_at is not None,
         created_at=created if created.tzinfo is not None else created.replace(tzinfo=UTC),
     )
 
@@ -133,6 +136,7 @@ def get_messages(
     items = [_message_item(message, session.account_id) for message in page]
     return MessagePage(
         items=items,
+        seen_message_id=latest_seen_message(db, request_id, session.account_id),
         next_before=items[0].id if not forward and len(rows) > limit else None,
         next_after=items[-1].id if forward and len(rows) > limit else None,
     )
@@ -149,3 +153,19 @@ def create_message(
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Conversation not found.") from None
     return _message_item(message, session.account_id)
+
+
+class ReadMessages(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message_ids: list[UUID] = Field(min_length=1, max_length=50)
+
+
+@router.put("/{request_id}/messages/read", status_code=204)
+def mark_read(
+    request_id: UUID, data: ReadMessages,
+    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+) -> None:
+    try:
+        mark_messages_read(db, account_id=session.account_id, request_id=request_id, message_ids=data.message_ids)
+    except SocialRuleError:
+        raise HTTPException(status_code=404, detail="Conversation not found.") from None

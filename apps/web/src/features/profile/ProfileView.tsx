@@ -3,7 +3,7 @@ import PrivateImage from "../../components/PrivateImage";
 import { sendFriendship } from "../friends/api";
 import { sendMessageRequest } from "../messaging/api";
 import { getCommunityProfile } from "./api";
-import { memberLabels } from "./types";
+import { activityLabels, maritalLabels, memberLabels } from "./types";
 import type { CommunityProfile, ProfileTarget } from "./types";
 
 type Feedback = { action: "friendship" | "message"; state: "sending" | "done" | "failed" };
@@ -61,6 +61,11 @@ export default function ProfileView({ target }: { target: ProfileTarget }) {
       </section>
       <dl className="profile-readonly-grid">
         <div><dt>Etiqueta</dt><dd>{memberLabels[profile.member_label]}</dd></div>
+        {profile.presentation?.member_activity && <div><dt>Actividad como miembro</dt><dd>{activityLabels[profile.presentation.member_activity]}</dd></div>}
+        {profile.presentation?.presentation_age && <div><dt>Edad</dt><dd>{profile.presentation.presentation_age} años</dd></div>}
+        {typeof profile.presentation?.temple_recommend === "boolean" &&
+          <div><dt>Recomendación para el templo</dt><dd>{profile.presentation.temple_recommend ? "Sí" : "No"}</dd></div>}
+        {profile.presentation?.marital_status && <div><dt>Estado civil</dt><dd>{maritalLabels[profile.presentation.marital_status]}</dd></div>}
         {profile.calling && <div><dt>Llamamiento</dt><dd>{profile.calling}</dd></div>}
         {profile.mission && (
           <div>

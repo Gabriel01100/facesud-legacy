@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { getDaily } from "./api";
-import type { DailyScripture as DailyItem } from "./api";
+import type { DailyScripture as DailyItem, DailyVerse } from "./api";
 import type { Scripture } from "./references";
 
-export default function DailyScripture({ renderCard }: { renderCard: (item: Scripture) => ReactNode }) {
+export default function DailyScripture({ renderCard }: { renderCard: (item: Scripture, excerpt: DailyVerse | null) => ReactNode }) {
   const [daily, setDaily] = useState<DailyItem>();
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -43,7 +43,14 @@ export default function DailyScripture({ renderCard }: { renderCard: (item: Scri
       <time className="spiritual-day" dateTime={daily.day}>
         {new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(daily.day))}
       </time>
-      {renderCard(daily.scripture)}
+      {renderCard(daily.scripture, daily.excerpt)}
     </>
   );
+}
+
+export function VerseQuotation({ excerpt }: { excerpt: DailyVerse }) {
+  return <figure className="daily-verse">
+    <blockquote cite={excerpt.source_url}>{excerpt.text}</blockquote>
+    <figcaption>{excerpt.edition}</figcaption>
+  </figure>;
 }

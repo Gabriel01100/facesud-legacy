@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -42,11 +42,17 @@ class ScriptureFavorite(Base):
 
 class ScriptureCollection(Base):
     __tablename__ = "spiritual_collections"
+    __table_args__ = (
+        CheckConstraint("visibility IN ('private', 'public')", name="ck_spiritual_collection_visibility"),
+        Index("ix_spiritual_public_collections", "name", "id", postgresql_where=text("visibility = 'public'"),
+              sqlite_where=text("visibility = 'public'")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str] = mapped_column(String(300))
+    visibility: Mapped[str] = mapped_column(String(7), server_default="private")
 
 
 class ScriptureCollectionItem(Base):

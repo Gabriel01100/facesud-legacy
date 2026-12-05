@@ -6,9 +6,11 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from app.models.identity import Account, AccountStatus
 from app.models.scripture import (
     DailyScripture, ScriptureCollection, ScriptureCollectionItem, ScriptureFavorite, ScriptureReference,
 )
+from app.safety.policy import accounts_can_interact
 from app.spiritual.catalog import DAILY_ROTATION, local_day
 
 
@@ -62,3 +64,9 @@ def favorites(db: Session, account_id: UUID):
 
 def collection_references(db: Session, collection_id: UUID):
     return list_saved(db, ScriptureCollectionItem, ScriptureCollectionItem.collection_id, collection_id)
+
+def public_collections(viewer_id: UUID):
+    return select(ScriptureCollection).join(Account, Account.id == ScriptureCollection.account_id).where(
+        ScriptureCollection.visibility == "public", Account.status == AccountStatus.ACTIVE,
+        accounts_can_interact(viewer_id, Account.id),
+    )

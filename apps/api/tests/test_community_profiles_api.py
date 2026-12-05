@@ -43,7 +43,7 @@ def test_profile_card_returns_approved_fields_and_protects_avatar(community):
     assert response.status_code == 200
     assert response.json() == {
         "display_name": "Autora", "username": "autora", "bio": "Biografía privada",
-        "avatar_url": f"{url}/avatar", "calling": None, "member_label": "member", "mission": None,
+        "avatar_url": f"{url}/avatar", "calling": None, "member_label": "member", "mission": None, "presentation": None,
     }
     avatar = reader.get(f"{url}/avatar")
     assert avatar.status_code == 200
@@ -127,7 +127,10 @@ def test_profile_details_are_editable_and_friend_view_requires_an_active_friends
     post_id = make_post(author, author_headers, "Perfil con datos")
     visible = reader.get(profile_url("post", post_id)).json()
     assert visible["mission"] == mission
-    assert set(visible) == {"display_name", "username", "bio", "avatar_url", "calling", "member_label", "mission"}
+    assert visible["presentation"] is None
+    assert set(visible) == {
+        "display_name", "username", "bio", "avatar_url", "calling", "member_label", "mission", "presentation",
+    }
 
     path = "/api/v1/friends"
     assert reader.post(path, json={"kind": "post", "content_id": post_id}, headers=reader_headers).status_code == 204
