@@ -82,7 +82,7 @@ class StudyActivity(Base):
     __table_args__ = (
         CheckConstraint(
             "kind IN ('scripture_opened', 'favorite_saved', 'journal_created', 'note_created', "
-            "'question_created', 'collection_opened', 'collection_updated', 'goal_completed')",
+            "'question_created', 'collection_opened', 'collection_updated', 'goal_completed', 'plan_started', 'milestone_completed', 'plan_paused', 'plan_resumed', 'plan_completed', 'plan_canceled')",
             name="ck_study_activity_kind",
         ),
         Index("ix_study_activity_account_day", "account_id", "day", "occurred_at"),
@@ -107,5 +107,8 @@ class StudyReminder(Base):
     title: Mapped[str] = mapped_column(String(120))
     start_date: Mapped[date]
     at_time: Mapped[time]
+    reading_run_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("reading_runs.id", ondelete="CASCADE"), unique=True,
+    )
     frequency: Mapped[str] = mapped_column(String(6))
     enabled: Mapped[bool]

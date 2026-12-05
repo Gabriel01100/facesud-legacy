@@ -80,3 +80,7 @@ Spiritual administra un catálogo de referencias oficiales, un calendario por fe
 ### Estudio personal
 
 Study usa la sesión de Identity y las referencias y colecciones privadas de Spiritual. Study es dueño de entradas, objetivos, historial y recordatorios. Las mutaciones de favoritos y colecciones pueden incorporar un evento privado en la misma transacción. Un índice único impide repetir la misma actividad por destino en el día. Las modificaciones del progreso bloquean la fila del objetivo y validan el avance esperado. Las búsquedas privadas usan cuerpos POST para que sus términos queden fuera de las URL. Los avisos se calculan a partir de las preferencias y la hora local durante una sesión visible, sin infraestructura de entrega adicional.
+
+### Planes de lectura
+
+Reading conserva definiciones con hitos y referencias existentes de Spiritual. Las definiciones se estabilizan al crear el primer intento. Los intentos son de una cuenta y sus pasos guardan estados, fechas y notas propias. Un índice parcial impide intentos activos duplicados; un reinicio apunta al intento anterior con unicidad. Las transiciones de estado bloquean el intento. La finalización escribe el avance de su objetivo asociado y los eventos del historial de Study en la misma transacción. Los avisos pasan por la consulta pasiva de recordatorios de Study, que filtra los planes activos con lecturas próximas o pendientes.

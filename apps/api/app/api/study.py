@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.models.identity import UserSession
 from app.models.scripture import ScriptureCollection, ScriptureReference
 from app.models.study import StudyActivity, StudyEntry, StudyGoal, StudyReminder
+from app.reading.service import goal_run_links, managing_run_id, reminders_for_due_reading
 from app.spiritual.catalog import local_day
 from app.study.activity import activity_for, record_activity, remove_activity
 from app.study.schemas import (
@@ -123,12 +124,15 @@ def history(kind: ActivityKind | None = None, start: date | None = None, end: da
 @router.get("/goals", response_model=list[GoalItem])
 def list_goals(offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(25, ge=1, le=50),
                session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
-    return list(db.scalars(goals_for(session.account_id).limit(limit).offset(offset)))
+    goals = list(db.scalars(goals_for(session.account_id).limit(limit).offset(offset)))
+    runs = goal_run_links(db, session.account_id, [goal.id for goal in goals])
+    return [GoalItem.model_validate(goal).model_copy(update={"reading_run_id": runs.get(goal.id)}) for goal in goals]
 
 
 @router.get("/goals/{goal_id}", response_model=GoalItem)
 def read_goal(goal_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
-    return owned_record(db, StudyGoal, session.account_id, goal_id)
+    goal = owned_record(db, StudyGoal, session.account_id, goal_id)
+    return GoalItem.model_validate(goal).model_copy(update={"reading_run_id": managing_run_id(db, session.account_id, goal.id)})
 
 
 @router.post("/goals", response_model=GoalItem, status_code=201)
@@ -144,6 +148,8 @@ def create_goal(data: GoalDraft, session: UserSession = Depends(require_csrf), d
 def edit_goal(goal_id: UUID, data: GoalDraft, session: UserSession = Depends(require_csrf),
               db: Session = Depends(get_db)):
     goal = owned_record(db, StudyGoal, session.account_id, goal_id, lock=True)
+    if data.target != goal.target and managing_run_id(db, session.account_id, goal.id):
+        raise StudyConflict("La meta de un objetivo vinculado se basa en los hitos del plan.")
     update_goal(goal, data)
     return goal
 
@@ -152,6 +158,8 @@ def edit_goal(goal_id: UUID, data: GoalDraft, session: UserSession = Depends(req
 def goal_action(goal_id: UUID, change: GoalAction, session: UserSession = Depends(require_csrf),
                 db: Session = Depends(get_db)):
     goal = owned_record(db, StudyGoal, session.account_id, goal_id, lock=True)
+    if managing_run_id(db, session.account_id, goal.id):
+        raise StudyConflict("Registrá el avance y administrá el estado desde el plan vinculado.")
     apply_goal_action(db, goal, change)
     return goal
 
@@ -159,6 +167,8 @@ def goal_action(goal_id: UUID, change: GoalAction, session: UserSession = Depend
 @router.delete("/goals/{goal_id}", status_code=204)
 def delete_goal(goal_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
     goal = owned_record(db, StudyGoal, session.account_id, goal_id, lock=True)
+    if managing_run_id(db, session.account_id, goal.id):
+        raise StudyConflict("Cerrá el intento antes de eliminar el objetivo asociado.")
     remove_activity(db, session.account_id, goal.id, "goal_completed")
     db.delete(goal)
 
@@ -169,6 +179,7 @@ def due(session: UserSession = Depends(get_passive_session), db: Session = Depen
     latest = local_day(instant)
     reminders = db.scalars(reminders_for(session.account_id).where(
         StudyReminder.enabled.is_(True), StudyReminder.start_date <= latest,
+        (StudyReminder.reading_run_id.is_(None)) | (StudyReminder.reading_run_id.in_(reminders_for_due_reading(latest))),
         (StudyReminder.frequency != "once") | (StudyReminder.start_date >= latest - timedelta(days=1)),
     ))
     return [reminder for reminder in reminders if reminder_due(reminder, instant)]

@@ -6,7 +6,10 @@ import { message, QueryState, studyDate, todayInStudyZone, useStudyQuery } from 
 
 const frequencies = { once: "Una vez", daily: "A diario", weekly: "Todas las semanas" };
 
-function ReminderForm({ reminder, onSave, onCancel }: { reminder?: Reminder; onSave: () => void; onCancel: () => void }) {
+export function ReminderForm({ reminder, onSave, onCancel, onPersist, title }: {
+  reminder?: Reminder; onSave: () => void; onCancel: () => void;
+  onPersist?: (draft: ReminderDraft) => Promise<unknown>; title?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,7 +23,7 @@ function ReminderForm({ reminder, onSave, onCancel }: { reminder?: Reminder; onS
     if (!draft.title) { setError("Ingresá un título para el recordatorio."); return; }
     setBusy(true);
     setError("");
-    try { await saveReminder(draft, reminder?.id); onSave(); }
+    try { await (onPersist ? onPersist(draft) : saveReminder(draft, reminder?.id)); onSave(); }
     catch (cause) { setError(message(cause)); }
     finally { setBusy(false); }
   }
@@ -28,7 +31,7 @@ function ReminderForm({ reminder, onSave, onCancel }: { reminder?: Reminder; onS
   return <form className="profile-form spiritual-form study-form" onSubmit={submit}>
     <h3>{reminder ? "Editar recordatorio" : "Nuevo recordatorio"}</h3>
     <label htmlFor="study-reminder-title">Título</label>
-    <input id="study-reminder-title" name="title" defaultValue={reminder?.title} maxLength={120} required disabled={busy} />
+    <input id="study-reminder-title" name="title" defaultValue={reminder?.title ?? title} maxLength={120} required disabled={busy} />
     <label htmlFor="study-reminder-date">Primera fecha</label>
     <input id="study-reminder-date" name="date" type="date" defaultValue={reminder?.start_date ?? todayInStudyZone()} required disabled={busy} />
     <label htmlFor="study-reminder-time">Hora de Buenos Aires</label>
@@ -110,6 +113,6 @@ export function StudyReminderBanner({ revision }: { revision: number }) {
   if (!reminders.length) return null;
   return <aside className="event-reminders" aria-label="Recordatorios de estudio">
     <h2>Recordatorios de estudio</h2>
-    <ul>{reminders.map((item) => <li key={item.id}><a href="#mi-estudio/recordatorios">{item.title}</a></li>)}</ul>
+    <ul>{reminders.map((item) => <li key={item.id}><a href={item.reading_run_id ? `#mi-estudio/lectura/intento/${item.reading_run_id}` : "#mi-estudio/recordatorios"}>{item.title}</a></li>)}</ul>
   </aside>;
 }

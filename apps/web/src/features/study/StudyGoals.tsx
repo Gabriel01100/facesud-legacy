@@ -45,7 +45,7 @@ function GoalForm({ goal, onSave, onClose }: { goal?: Goal; onSave: (goal: Goal)
     </select>
     <label htmlFor="goal-target">Cantidad de avances para completar</label>
     <input id="goal-target" name="target" type="number" min={1} max={10000} required defaultValue={goal?.target ?? 1}
-      readOnly={goal?.status === "completed"} disabled={busy} />
+      readOnly={goal?.status === "completed" || Boolean(goal?.reading_run_id)} disabled={busy} />
     {error && <p className="feedback error" role="alert">{error}</p>}
     <div className="spiritual-actions">
       <button className="primary-button" disabled={busy}>{busy ? "Guardando…" : "Guardar objetivo"}</button>
@@ -81,10 +81,11 @@ function GoalDetail({ id, onClose, onDelete }: { id: string; onClose: () => void
         {goal.description && <p className="study-text">{goal.description}</p>}
         <p>{states[goal.status]} · {frequencies[goal.frequency]}</p>
         <p>Inicio {studyDate(goal.start_date)}{goal.target_date && ` · Fecha objetivo ${studyDate(goal.target_date)}`}</p>
+        {goal.reading_run_id && <p><a href={`#mi-estudio/lectura/intento/${goal.reading_run_id}`}>Administrar avance en el plan de lectura</a></p>}
         <label className="study-progress" htmlFor="goal-progress">Progreso {goal.progress} de {goal.target}</label>
         <progress id="goal-progress" value={goal.progress} max={goal.target} />
         {error && <p className="feedback error" role="alert">{error}</p>}
-        {goal.status === "active" && <form className="spiritual-actions study-advance" onSubmit={(event) => {
+        {goal.status === "active" && !goal.reading_run_id && <form className="spiritual-actions study-advance" onSubmit={(event) => {
           event.preventDefault();
           void perform("advance", Number(new FormData(event.currentTarget).get("amount")), goal.progress);
         }}>
@@ -93,13 +94,13 @@ function GoalDetail({ id, onClose, onDelete }: { id: string; onClose: () => void
           <button className="feed-action" disabled={busy}>Registrar avance</button>
         </form>}
         <div className="spiritual-actions">
-          {goal.status === "active" && <>
+          {goal.status === "active" && !goal.reading_run_id && <>
             <button className="feed-action" disabled={busy} onClick={() => void perform("pause")}>Pausar</button>
             <button className="feed-action" disabled={busy} onClick={() => void perform("complete")}>Completar</button>
           </>}
-          {goal.status === "paused" && <button className="feed-action" disabled={busy} onClick={() => void perform("resume")}>Reactivar</button>}
+          {goal.status === "paused" && !goal.reading_run_id && <button className="feed-action" disabled={busy} onClick={() => void perform("resume")}>Reactivar</button>}
           <button className="feed-action" disabled={busy} onClick={() => { setError(""); setEditing(true); }}>Editar</button>
-          <button className="feed-action" disabled={busy} onClick={() => void perform("delete")}>Eliminar</button>
+          {!goal.reading_run_id && <button className="feed-action" disabled={busy} onClick={() => void perform("delete")}>Eliminar</button>}
         </div>
       </article>}
     </QueryState>

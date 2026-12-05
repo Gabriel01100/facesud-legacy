@@ -1335,3 +1335,20 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .study-panel progress, .spiritual-card progress { accent-color: var(--fs-color-primary); width: min(100%, 21rem); }
 .study-advance { margin-block: 0.6rem; }
 .study-advance input { width: 5rem; padding: 0.4rem; }
+
+/* Reading plans */
+.reading-form { width: min(100%, 48rem); }
+.reading-form .reading-fields { display: grid; gap: 0.55rem; }
+.reading-fields { min-inline-size: 0; margin: 0; padding: 0.7rem; border: 1px solid var(--fs-color-border-strong); border-radius: var(--fs-radius-md); }
+.reading-fields legend { padding-inline: 0.25rem; font-weight: 700; }
+.reading-fields > label, .reading-date label, .reading-collection-picker label { display: grid; gap: 0.25rem; min-width: 0; }
+.reading-date input, .reading-collection-picker select { max-width: 100%; min-height: 40px; padding: 0.35rem; color: inherit; font: inherit; border: 1px solid var(--fs-color-border-strong); border-radius: var(--fs-radius-sm); background: var(--fs-color-surface); }
+.reading-calendar-list { list-style: none; padding: 0; margin: 0; }
+.reading-calendar-list li { display: flex; justify-content: space-between; gap: 0.55rem; align-items: center; padding: 0.7rem 0; border-top: 1px solid var(--fs-color-border); }
+.reading-calendar-list li > div { display: grid; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
+.reading-calendar-list span { color: var(--fs-color-text-secondary); font-size: 0.85rem; }
+.reading-calendar-list button { flex-shrink: 0; min-height: 44px; }
+.reading-reference { display: grid; gap: 0.45rem; margin-block: 0.75rem; }
+.reading-milestones li + li { margin-top: 0.4rem; }
+.reading-panel h3, .reading-panel p { margin-block: 0; }
+.reading-panel progress { accent-color: var(--fs-color-primary); width: min(100%, 21rem); }

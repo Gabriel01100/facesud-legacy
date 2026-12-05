@@ -16,6 +16,7 @@ from app.api.interactions import router as interactions_router
 from app.api.profiles import router as profiles_router
 from app.api.spiritual import router as spiritual_router
 from app.api.study import router as study_router
+from app.api.reading import router as reading_router
 from app.core.config import settings
 from app.models import comment as comment_models, community as community_models, media as media_models, post as post_models, profile_avatar as profile_avatar_models, reaction as reaction_models  # noqa: F401 — register domain tables
 
@@ -60,3 +61,4 @@ app.include_router(friends_router)
 app.include_router(messaging_router)
 app.include_router(spiritual_router)
 app.include_router(study_router)
+app.include_router(reading_router)

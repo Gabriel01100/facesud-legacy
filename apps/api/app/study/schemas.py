@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 EntryKind = Literal["journal", "note", "question"]
 GoalStatus = Literal["active", "paused", "completed"]
 ActivityKind = Literal["scripture_opened", "favorite_saved", "journal_created", "note_created",
-                       "question_created", "collection_opened", "collection_updated", "goal_completed"]
+                       "question_created", "collection_opened", "collection_updated", "goal_completed",
+                       "plan_started", "milestone_completed", "plan_paused", "plan_resumed", "plan_completed", "plan_canceled"]
 ReferenceId = Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
@@ -78,6 +79,7 @@ class GoalDraft(StudySchema):
 
 class GoalItem(GoalDraft):
     id: UUID
+    reading_run_id: UUID | None = None
     status: GoalStatus
     progress: int
     created_at: datetime
@@ -136,6 +138,7 @@ class ReminderDraft(StudySchema):
 
 class ReminderItem(ReminderDraft):
     id: UUID
+    reading_run_id: UUID | None = None
 
 
 class Summary(StudySchema):

@@ -1,3 +1,4 @@
+import ReadingWorkspace from "./features/reading/ReadingWorkspace";
 import StudyWorkspace from "./features/study/StudyWorkspace";
 import { StudyReminderBanner } from "./features/study/StudyReminders";
 import SpiritualWorkspace from "./features/spiritual/SpiritualWorkspace";
@@ -34,6 +35,9 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  if (id === "mi-estudio/lectura" || id.startsWith("mi-estudio/lectura/")) {
+    return { id: "mi-estudio" as const, name: "Planes de lectura", readingPath: id.slice(19) };
+  }
   if (id.startsWith("mi-estudio/")) return { id: "mi-estudio" as const, name: "Mi estudio", studyPath: id.slice(11) };
   const collection = /^espiritualidad\/coleccion\/([0-9a-f-]{36})$/i.exec(id);
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
@@ -271,6 +275,7 @@ export default function App() {
   }
 
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
+  const readingPath = "readingPath" in view ? view.readingPath : undefined;
   const studyPath = "studyPath" in view ? view.studyPath : undefined;
   const statusText = {
     loading: "Comprobando conexión con el servidor…",
@@ -318,8 +323,11 @@ export default function App() {
               initialPostId={"postId" in view ? view.postId : undefined} />}
             {view.id === "espiritualidad" && <SpiritualWorkspace key={collectionId ?? "spiritual"}
               initialCollectionId={collectionId} />}
-            {view.id === "mi-estudio" && <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
-              onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />}
+            {view.id === "mi-estudio" && (readingPath !== undefined
+              ? <ReadingWorkspace key={readingPath} path={readingPath}
+                  onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />
+              : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
+                  onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
               key={"eventUnit" in view ? view.eventUnit : "community"}
               eventUnit={"eventUnit" in view ? view.eventUnit : undefined}
