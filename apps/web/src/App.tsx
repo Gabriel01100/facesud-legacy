@@ -25,10 +25,10 @@ const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
 
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
+  { id: "mensajes", name: "Mensajes" },
   { id: "comunidad", name: "Comunidad" },
   { id: "espiritualidad", name: "Espiritualidad" },
   { id: "mi-estudio", name: "Mi estudio" },
-  { id: "mensajes", name: "Mensajes" },
   { id: "configuracion", name: "Configuración" },
   { id: "seguridad", name: "Seguridad" },
 ] as const;
@@ -43,8 +43,8 @@ function currentWorkspaceView() {
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
-  const calendar = /^comunidad\/eventos\/([0-9a-f-]{36})$/i.exec(id);
-  if (calendar) return { id: "comunidad" as const, name: "Comunidad", eventUnit: calendar[1] };
+  const calendar = /^comunidad\/eventos\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
+  if (calendar) return { id: "comunidad" as const, name: "Comunidad", eventUnit: calendar[1], eventSector: calendar[2] };
   const details = /^perfil\/(post|comment|friend)\/([0-9a-f-]{36})$/i.exec(id);
   if (details) {
     return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
@@ -265,6 +265,16 @@ export default function App() {
     setNotice("La contraseña cambió. Iniciá sesión nuevamente.");
   }
 
+  function accountDeleted() {
+    setCsrfToken(null);
+    setAccount(null);
+    setMode("login");
+    setPassword("");
+    setEmail("");
+    setError("");
+    setNotice("Tu cuenta fue eliminada.");
+  }
+
   function switchMode(next: AuthMode) {
     setMode(next);
     setError("");
@@ -329,12 +339,13 @@ export default function App() {
               : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
-              key={"eventUnit" in view ? view.eventUnit : "community"}
+              key={"eventUnit" in view ? `${view.eventUnit}/${view.eventSector ?? ""}` : "community"}
               eventUnit={"eventUnit" in view ? view.eventUnit : undefined}
+              eventSector={"eventSector" in view ? view.eventSector : undefined}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && <MessageRequests />}
             {view.id === "configuracion" && <ProfileEditor />}
-            {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} />}
+            {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} onDeleted={accountDeleted} />}
           </div>
         </section>
       ) : (

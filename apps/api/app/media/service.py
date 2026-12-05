@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.media.images import InvalidImageError, normalize_image
 import app.media.lifecycle  # noqa: F401 — register commit/rollback cleanup for all media purposes
 from app.media.storage import MediaStorage, MediaStorageError
+from app.models.identity import Account, AccountStatus
 from app.models.media import MediaAsset
 from app.models.post import Post
 from app.social.service import SocialRuleError, require_visible_post
@@ -33,6 +34,12 @@ def upload_post_image(
     account_id: uuid.UUID,
     raw_content: bytes,
 ) -> MediaAsset:
+    # Match the account-first lock order of avatar uploads and account removal.
+    account = db.scalar(select(Account.id).where(
+        Account.id == account_id, Account.status == AccountStatus.ACTIVE,
+    ).with_for_update())
+    if account is None:
+        raise MediaRuleError("Post not found.")
     post = _visible_post_for_member(db, post_id=post_id, account_id=account_id, lock=True)
     if post.author_account_id != account_id:
         raise MediaRuleError("Post not found.")

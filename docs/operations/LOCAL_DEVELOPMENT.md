@@ -88,3 +88,9 @@ MODERATION_UNIT_ACCOUNTS={"00000000-0000-0000-0000-000000000001":["00000000-0000
 ```
 
 Podés obtener el UUID de unidad desde `GET /api/v1/community/units` y el UUID de la cuenta de moderación desde su propia sesión con `GET /api/v1/auth/me`. La cuenta debe tener una vinculación aprobada a esa unidad activa. Recreá el servicio con `docker compose up -d api` para aplicar los cambios de configuración. Con `{}` la revisión queda deshabilitada para todas las cuentas. Para retirar una autorización, eliminá la asignación y volvé a recrear el servicio.
+
+### Administración de cuentas y borrado de medios
+
+Configurá `ACCOUNT_ADMIN_EMAILS` con los correos verificados de las cuentas que administran usuarios, separados por comas. Docker Compose transmite el valor al servicio API. `COMMUNITY_REVIEWER_EMAILS` administra la revisión y la edición de comunidades por separado. Aplicá `alembic upgrade head` para instalar `0026_community_accounts`.
+
+Al eliminar una cuenta se encolan las claves de sus imágenes privadas y se intenta purgar un lote después de confirmar el borrado de base de datos. Reintentá lotes pendientes desde el mismo despliegue con `docker compose exec api python -m app.media.account_cleanup`. Cada ejecución procesa hasta 100 objetos y conserva las claves si el almacenamiento falla. Vaciá la cola antes de revertir `0026_community_accounts`. La reversión mantiene deshabilitadas las cuentas suspendidas, y las publicaciones y eventos sectoriales pasan a Comunidad general de su propia unidad.

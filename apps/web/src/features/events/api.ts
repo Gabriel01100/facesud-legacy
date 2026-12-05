@@ -6,6 +6,7 @@ export type EventPreference = {
 };
 
 export type EventDraft = {
+  sector_id?: string | null;
   title: string;
   event_type: string;
   starts_at: string;
@@ -27,8 +28,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function getEvents(unitId: string, signal: AbortSignal) {
-  return request<CommunityEvent[]>(`units/${unitId}/events`, { signal });
+export function getEvents(unitId: string, signal: AbortSignal, sectorId?: string) {
+  return request<CommunityEvent[]>(`units/${unitId}/events${sectorId ? `?sector_id=${sectorId}` : ""}`, { signal });
 }
 
 export function createEvent(unitId: string, data: EventDraft) {

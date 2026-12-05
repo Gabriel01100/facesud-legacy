@@ -64,3 +64,7 @@ Mi estudio incluye diario, notas, preguntas, colecciones asociadas, historial, o
 ## Ecosistema espiritual — Etapa 3
 
 Planes de lectura individuales con catálogo de FaceSud, borradores privados, intentos, calendario configurable, hitos, progreso y reinicio con historial. Reutiliza escrituras, objetivos, recordatorios y actividad privada. Ver [Planes de lectura](SPIRITUAL_ECOSYSTEM.md#etapa-3--planes-de-lectura-y-recorridos).
+
+## Administración de cuentas y comunidades
+
+Seguridad permite eliminar la cuenta propia tras confirmar la contraseña. La administración global de cuentas se asigna por separado y permite suspender, reactivar y eliminar. Los revisores pueden cambiar nombre y ubicación de una comunidad y crear sectores en unidades a las que tienen acceso. Cada unidad tiene Comunidad general y sectores con publicaciones y agenda del mismo módulo. Los integrantes pueden publicar y organizar eventos en los sectores de la unidad. El directorio de miembros está disponible para cuentas autenticadas y muestra nombre visible y @usuario.

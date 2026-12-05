@@ -14,6 +14,7 @@ class AccountStatus(str, enum.Enum):
     PENDING_EMAIL = "pending_email"
     ACTIVE = "active"
     DISABLED = "disabled"
+    SUSPENDED = "suspended"
 
 
 class Account(Base):

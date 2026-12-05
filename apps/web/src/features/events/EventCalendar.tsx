@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { createEvent, formatEventTime, getEvents, saveEventResponse } from "./api";
 import type { CommunityEvent, EventPreference } from "./api";
 
-function EventCreation({ unitId, onCreate }: { unitId: string; onCreate: (event: CommunityEvent) => void }) {
+function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorId?: string; onCreate: (event: CommunityEvent) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
@@ -21,6 +21,7 @@ function EventCreation({ unitId, onCreate }: { unitId: string; onCreate: (event:
     setBusy(true);
     try {
       const created = await createEvent(unitId, {
+        sector_id: sectorId,
         title: String(data.get("title")),
         event_type: String(data.get("event_type")),
         presiding_authority: String(data.get("presiding_authority")),
@@ -104,8 +105,8 @@ function EventCard({ event, onChange }: { event: CommunityEvent; onChange: (id: 
   );
 }
 
-export default function EventCalendar({ unitId, canCreate, onPreferencesChange }: {
-  unitId: string; canCreate: boolean; onPreferencesChange: () => void;
+export default function EventCalendar({ unitId, sectorId, canCreate, onPreferencesChange }: {
+  unitId: string; sectorId?: string; canCreate: boolean; onPreferencesChange: () => void;
 }) {
   const [events, setEvents] = useState<CommunityEvent[]>();
   const [error, setError] = useState("");
@@ -114,18 +115,18 @@ export default function EventCalendar({ unitId, canCreate, onPreferencesChange }
 
   useEffect(() => {
     const controller = new AbortController();
-    void getEvents(unitId, controller.signal).then((items) => {
+    void getEvents(unitId, controller.signal, sectorId).then((items) => {
       if (!controller.signal.aborted) setEvents(items);
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "No se pudo cargar la agenda.");
     });
     return () => controller.abort();
-  }, [unitId, attempt]);
+  }, [unitId, sectorId, attempt]);
 
   return (
     <section className="workspace-panel event-calendar" aria-labelledby="calendar-title">
       <h2 id="calendar-title">Próximos eventos</h2>
-      {canCreate && events && <EventCreation unitId={unitId} onCreate={(event) => {
+      {canCreate && events && <EventCreation unitId={unitId} sectorId={sectorId} onCreate={(event) => {
         setEvents((current) => [...(current ?? []), event].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)));
         setNotice("Evento publicado.");
       }} />}

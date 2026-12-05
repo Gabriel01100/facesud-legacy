@@ -1,11 +1,14 @@
+import AccountAdministration from "./AccountAdministration";
+import DeleteAccount from "./DeleteAccount";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { apiUrl, authenticatedFetch } from "../../api/client";
 import BlockedAccounts from "../blocks/BlockedAccounts";
 
-export default function SecurityWorkspace({ email, onPasswordChanged }: {
+export default function SecurityWorkspace({ email, onPasswordChanged, onDeleted }: {
   email: string;
   onPasswordChanged: () => void;
+  onDeleted: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +54,8 @@ export default function SecurityWorkspace({ email, onPasswordChanged }: {
         </form>
       </section>
       <BlockedAccounts />
+      <AccountAdministration />
+      <DeleteAccount onDeleted={onDeleted} />
     </div>
   );
 }

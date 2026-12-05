@@ -13,10 +13,13 @@ class PostCreateRequest(BaseModel):
     body: str = Field(default="", max_length=2000)
     scripture_id: int | None = Field(default=None, strict=True, ge=1, le=2_147_483_647)
     unit_id: uuid.UUID | None = None
+    sector_id: uuid.UUID | None = None
     audience: Literal["community", "friends"] = "community"
 
     @model_validator(mode="after")
     def validate_audience(self):
+        if self.sector_id is not None and (self.unit_id is None or self.audience != "community"):
+            raise ValueError("Elegí la comunidad del sector.")
         if self.audience == "friends" and self.unit_id is not None:
             raise ValueError("Friends-only posts do not belong to a community.")
         if self.scripture_id is not None and self.audience != "friends":
@@ -39,6 +42,7 @@ class PostResponse(BaseModel):
     body: str
     created_at: datetime
     scripture: ScriptureItem | None = None
+    sector_id: uuid.UUID | None = None
     author: PostAuthorResponse
     is_mine: bool
     comment_count: int = 0

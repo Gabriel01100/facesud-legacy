@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.community import require_reviewer
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.community.access import has_unit_access
+from app.community.sectors import sector_in_unit
 from app.core.database import get_db
 from app.events.service import due_reminders, save_response, unit_calendar, visible_events
 from app.models.community import OrganizationUnit
@@ -20,6 +21,7 @@ router = APIRouter(prefix="/api/v1/community", tags=["community events"])
 
 
 class EventCreate(BaseModel):
+    sector_id: uuid.UUID | None = None
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     event_type: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     starts_at: AwareDatetime
@@ -39,7 +41,7 @@ class EventItem(EventCreate, EventPreference):
 
 def _item(event: CommunityEvent, unit_name: str, preference: EventResponse | None = None) -> EventItem:
     return EventItem(
-        id=event.id, unit_id=event.unit_id, unit_name=unit_name, title=event.title,
+        id=event.id, unit_id=event.unit_id, unit_name=unit_name, title=event.title, sector_id=event.sector_id,
         event_type=event.event_type, presiding_authority=event.presiding_authority,
         starts_at=event.starts_at.replace(tzinfo=timezone.utc) if event.starts_at.tzinfo is None else event.starts_at,
         attendance=preference.attendance if preference else None,
@@ -58,10 +60,13 @@ def _accessible_unit(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -> 
 
 @router.get("/units/{unit_id}/events", response_model=list[EventItem])
 def list_events(
-    unit_id: uuid.UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    unit_id: uuid.UUID, sector_id: uuid.UUID | None = None, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
 ):
     _accessible_unit(db, session.account_id, unit_id)
-    return [_item(*row) for row in db.execute(unit_calendar(session.account_id, unit_id, datetime.now(timezone.utc)))]
+    if sector_id is not None and db.scalar(sector_in_unit(sector_id, unit_id)) is None:
+        raise HTTPException(404, "Sector no disponible.")
+    query = unit_calendar(session.account_id, unit_id, datetime.now(timezone.utc), sector_id)
+    return [_item(*row) for row in db.execute(query)]
 
 
 @router.post("/units/{unit_id}/events", response_model=EventItem, status_code=201)
@@ -69,8 +74,11 @@ def create_event(
     unit_id: uuid.UUID, data: EventCreate,
     session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
 ):
-    require_reviewer(session, db)
+    if data.sector_id is None:
+        require_reviewer(session, db)
     unit = _accessible_unit(db, session.account_id, unit_id)
+    if data.sector_id is not None and db.scalar(sector_in_unit(data.sector_id, unit_id)) is None:
+        raise HTTPException(404, "Sector no disponible.")
     if data.starts_at <= datetime.now(timezone.utc):
         raise HTTPException(422, "Elegí una fecha de inicio futura.")
     event = CommunityEvent(unit_id=unit.id, **data.model_dump(exclude={"starts_at"}),

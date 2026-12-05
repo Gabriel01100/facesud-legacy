@@ -84,3 +84,9 @@ Study usa la sesión de Identity y las referencias y colecciones privadas de Spi
 ### Planes de lectura
 
 Reading conserva definiciones con hitos y referencias existentes de Spiritual. Las definiciones se estabilizan al crear el primer intento. Los intentos son de una cuenta y sus pasos guardan estados, fechas y notas propias. Un índice parcial impide intentos activos duplicados; un reinicio apunta al intento anterior con unicidad. Las transiciones de estado bloquean el intento. La finalización escribe el avance de su objetivo asociado y los eventos del historial de Study en la misma transacción. Los avisos pasan por la consulta pasiva de recordatorios de Study, que filtra los planes activos con lecturas próximas o pendientes.
+
+### Administración de cuentas y sectores
+
+Las acciones globales de cuentas usan una lista de correos separada de los revisores comunitarios. Identity registra quién hizo cada acción con identificadores internos. Una eliminación usa la integridad referencial de PostgreSQL y encola las claves de medios privados antes de confirmar la misma transacción. El módulo Media elimina los objetos después del commit; los fallos quedan pendientes de reintento. Los registros de auditoría y moderación conservan el tratamiento de trazabilidad definido para el sistema.
+
+Un sector se vincula a una unidad y reutiliza su audiencia y políticas de moderación. Social y Events referencian el sector con una clave foránea compuesta que verifica la unidad de origen. El valor nulo representa Comunidad general y conserva la ubicación de publicaciones y eventos previos. El directorio para cuentas autenticadas expone solo identidad visible y aplica el mismo alcance jerárquico de vinculación y los bloqueos.

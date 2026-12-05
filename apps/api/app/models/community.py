@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, Uuid, func, text
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -85,3 +85,17 @@ class UnitMembership(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class CommunitySector(Base):
+    __tablename__ = "community_sectors"
+    __table_args__ = (
+        UniqueConstraint("unit_id", "name_key", name="uq_community_sector_name"),
+        UniqueConstraint("id", "unit_id", name="uq_community_sector_scope"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("community_organization_units.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(80))
+    name_key: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(String(300))
