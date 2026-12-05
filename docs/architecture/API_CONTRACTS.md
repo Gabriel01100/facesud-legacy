@@ -383,3 +383,9 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `GET /api/v1/friends/online` devuelve hasta seis amistades aceptadas conectadas por defecto. Aplica bloqueos bilaterales y omite sesiones revocadas, vencidas o inactivas. Cada elemento contiene solo el identificador de amistad y el nombre y usuario visibles.
 - `GET /api/v1/community/events/upcoming` devuelve hasta cinco eventos futuros por defecto, en orden de inicio, de las unidades y sectores accesibles. Cada evento aparece una vez. La interfaz también quita los eventos cuando llega su hora de inicio, incluso si queda abierta entre consultas.
 - El panel reutiliza `GET /api/v1/community/units/me` para las vinculaciones vigentes y sus unidades superiores activas. Las consultas periódicas de presencia y eventos son pasivas y no renuevan la sesión.
+
+### Actividad de perfiles
+
+- `GET /api/v1/profile/activity/posts` lista publicaciones visibles del perfil por fecha y admite `photos_only=true` para la galería. Usa `before` y `before_id` como cursor. Las fotos se abren desde los medios autenticados de cada publicación.
+- `GET /api/v1/profile/activity/collections` devuelve solo las colecciones públicas del perfil y pagina con `offset` y `next_offset`. Los enlaces abren la vista pública de Espiritualidad.
+- Ambas rutas usan el perfil propio cuando se omiten `kind` y `source_id`. Para un perfil ajeno se pasan ambos parámetros y se autoriza el contenido visible (`post` o `comment`) o la amistad aceptada (`friend`) en cada consulta. Las rutas mantienen las reglas de audiencia y bloqueo de cada recurso.

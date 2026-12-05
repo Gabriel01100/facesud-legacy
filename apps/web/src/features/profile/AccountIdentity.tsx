@@ -45,13 +45,13 @@ export default function AccountIdentity({ email }: Props) {
   const initial = label.charAt(0).toLocaleUpperCase("es-AR");
 
   return (
-    <div className="workspace-sidebar-account" aria-label={`Cuenta de ${label}`}>
+    <a className="workspace-sidebar-account" href="#mi-perfil" aria-label={`Abrir mi perfil, ${label}`}>
       {avatarSrc ? (
         <img className="account-avatar-image" src={avatarSrc} alt="" aria-hidden="true" />
       ) : (
         <span className="account-avatar" aria-hidden="true">{initial}</span>
       )}
       <span className="account-email" title={email}>{label}</span>
-    </div>
+    </a>
   );
 }

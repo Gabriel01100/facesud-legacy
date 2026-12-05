@@ -1,14 +1,20 @@
+from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.post_responses import feed_items
+from app.api.schemas.posts import FeedResponse
 from app.api.schemas.profile import (
     CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
 )
+from app.api.schemas.scripture import CollectionItem
 from app.core.config import settings
 from app.core.database import get_db
 from app.friends.service import accepted_friend_account
@@ -17,6 +23,7 @@ from app.media.storage import MediaStorageError, get_media_storage
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import UserSession
 from app.models.profile import UserProfile
+from app.models.scripture import ScriptureCollection
 from app.profiles.avatar_service import (
     AvatarRuleError,
     delete_profile_avatar,
@@ -26,7 +33,8 @@ from app.profiles.avatar_service import (
 )
 from app.profiles.service import get_community_profile, get_profile_for_owner, update_profile_for_owner
 from app.social.content import TargetKind, visible_content_author
-from app.social.service import SocialRuleError
+from app.social.service import SocialRuleError, list_profile_posts
+from app.spiritual.service import public_collections
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
 
@@ -233,3 +241,57 @@ def get_friend_avatar(
     db: Session = Depends(get_db), storage=Depends(get_media_storage),
 ) -> Response:
     return _avatar_response(db, storage, _require_friend(db, session.account_id, friendship_id))
+
+
+def _activity_target(
+    kind: Literal["post", "comment", "friend"] | None, source_id: UUID | None, viewer_id: UUID, db: Session,
+) -> UUID:
+    if kind is None and source_id is None:
+        return viewer_id
+    if kind is None or source_id is None:
+        raise HTTPException(422, "El origen del perfil está incompleto.")
+    if kind == "friend":
+        return _require_friend(db, viewer_id, source_id)
+    try:
+        author, _ = visible_content_author(db, kind=kind, target_id=source_id, viewer_id=viewer_id, lock=False)
+    except SocialRuleError:
+        raise HTTPException(404, "Profile not found.") from None
+    return author
+
+
+@router.get("/activity/posts", response_model=FeedResponse)
+def profile_posts(
+    kind: Literal["post", "comment", "friend"] | None = None, source_id: UUID | None = None,
+    photos_only: bool = False, before: datetime | None = None, before_id: UUID | None = None,
+    limit: int = Query(12, ge=1, le=30),
+    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+):
+    viewer_id = session.account_id
+    author = _activity_target(kind, source_id, viewer_id, db)
+    if (before is None) != (before_id is None):
+        raise HTTPException(422, "El cursor de publicaciones está incompleto.")
+    rows = list_profile_posts(
+        db, viewer_id=viewer_id, author_id=author, limit=limit + 1, photos_only=photos_only,
+        before=before, before_id=before_id,
+    )
+    items = feed_items(db, rows[:limit], viewer_id)
+    tail = items[-1] if len(rows) > limit else None
+    return FeedResponse(items=items, next_before=tail.created_at if tail else None, next_before_id=tail.id if tail else None)
+
+
+class ProfileCollectionPage(BaseModel):
+    items: list[CollectionItem]
+    next_offset: int | None
+
+
+@router.get("/activity/collections", response_model=ProfileCollectionPage)
+def profile_collections(
+    kind: Literal["post", "comment", "friend"] | None = None, source_id: UUID | None = None,
+    offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(12, ge=1, le=30),
+    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+):
+    author = _activity_target(kind, source_id, session.account_id, db)
+    query = (public_collections(session.account_id).where(ScriptureCollection.account_id == author)
+             .order_by(ScriptureCollection.name, ScriptureCollection.id).offset(offset).limit(limit + 1))
+    items = list(db.scalars(query))
+    return ProfileCollectionPage(items=items[:limit], next_offset=offset + limit if len(items) > limit else None)

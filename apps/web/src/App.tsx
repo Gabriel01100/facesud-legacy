@@ -6,6 +6,7 @@ import HomeSidebar from "./features/home/HomeSidebar";
 import { useVisibleRefresh } from "./features/home/useVisibleRefresh";
 import { reportPresence } from "./features/friends/api";
 import EventReminders from "./features/events/EventReminders";
+import NavIcon from "./components/NavIcon";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
 import { birthDateLimit } from "./features/accountAge";
@@ -32,6 +33,7 @@ const workspaceViews = [
   { id: "comunidad", name: "Comunidad" },
   { id: "espiritualidad", name: "Espiritualidad" },
   { id: "mi-estudio", name: "Mi estudio" },
+  { id: "mi-perfil", name: "Mi perfil" },
   { id: "configuracion", name: "Configuración" },
   { id: "seguridad", name: "Seguridad" },
 ] as const;
@@ -324,7 +326,7 @@ export default function App() {
               {workspaceViews.map((item) => (
                 <a className="workspace-nav-item" key={item.id} href={`#${item.id}`}
                   aria-current={item.id === view.id ? "page" : undefined}>
-                  {item.name}
+                  <NavIcon name={item.id} />{item.name}
                 </a>
               ))}
             </nav>
@@ -342,6 +344,7 @@ export default function App() {
             {error && <div className="feedback error" role="alert">{error}</div>}
             <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
+            {view.id === "mi-perfil" && <ProfileView key="me" />}
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && ("postId" in view
               ? <CommunityFeed key={view.postId} initialPostId={view.postId} />

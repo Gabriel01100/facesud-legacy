@@ -1,0 +1,17 @@
+const icons = {
+  inicio: "M3 10 12 3l9 7v10H3z M9 20v-7h6v7",
+  mensajes: "M4 4h16v12H9l-5 4z M8 8h8 M8 12h6",
+  comunidad: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-4 M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M17 4a4 4 0 0 1 0 8",
+  espiritualidad: "M12 2v5 M12 17v5 M2 12h5 M17 12h5 M5 5l3 3 M16 16l3 3 M19 5l-3 3 M8 16l-3 3",
+  "mi-estudio": "M12 5v15 M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z",
+  "mi-perfil": "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
+  configuracion: "M4 6h4 M12 6h8 M4 12h10 M18 12h2 M4 18h2 M10 18h10 M12 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M18 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M10 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+  seguridad: "M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9z M9 12l2 2 4-4",
+};
+
+export default function NavIcon({ name }: { name: keyof typeof icons }) {
+  return <svg className="workspace-nav-icon" width="19" height="19" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={icons[name]} />
+  </svg>;
+}

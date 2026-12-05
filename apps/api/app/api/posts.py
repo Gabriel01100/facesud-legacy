@@ -8,18 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.post_responses import feed_items, post_response
 from app.api.schemas.posts import (
-    FeedResponse, HomeFeedCursor, HomeFeedResponse, PostAuthorResponse, PostCreateRequest, PostDraft,
+    FeedResponse, HomeFeedCursor, HomeFeedResponse, PostCreateRequest, PostDraft,
     PostResponse,
 )
-from app.api.schemas.media import PostMediaResponse
-from app.api.schemas.scripture import ScriptureItem
 from app.community.access import has_active_membership
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.identity import UserSession
-from app.models.post import Post
-from app.models.media import MediaAsset
 from app.media.images import InvalidImageError, normalize_image
 from app.media.service import list_post_media, delete_post_images_for_owner, store_post_image
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
@@ -30,63 +27,9 @@ from app.social.home_feed import list_home_feed
 from app.social.service import (
     SocialRuleError, create_post, delete_own_post, interaction_summaries, list_unit_feed, require_visible_post,
 )
-
 from app.social.visibility import PostAudience
 
 router = APIRouter(prefix="/api/v1/social", tags=["social"])
-
-
-def _post_response(
-    post: Post, profile: UserProfile | None, viewer_id: uuid.UUID, summary: dict | None = None,
-    images: list[MediaAsset] | None = None, has_avatar: bool = False, scripture: ScriptureReference | None = None,
-) -> PostResponse:
-    return PostResponse(
-        id=post.id,
-        sector_id=post.sector_id,
-        body=post.body,
-        scripture=ScriptureItem.from_reference(scripture) if scripture else None,
-        created_at=post.created_at,
-        is_mine=post.author_account_id == viewer_id,
-        author=PostAuthorResponse(
-            avatar_url=f"/api/v1/profile/from-content/post/{post.id}/avatar" if has_avatar else None,
-            display_name=profile.display_name if profile and profile.display_name else None,
-            username=profile.username if profile and profile.username else None,
-        ),
-        comment_count=(summary or {}).get("comment_count", 0),
-        reaction_count=(summary or {}).get("reaction_count", 0),
-        is_reacted=(summary or {}).get("is_reacted", False),
-        images=[
-            PostMediaResponse(
-                id=asset.id,
-                url=f"/api/v1/social/media/{asset.id}",
-                content_type=asset.content_type,
-                byte_size=asset.byte_size,
-                width=asset.width,
-                height=asset.height,
-                created_at=asset.created_at,
-            )
-            for asset in (images or [])
-        ],
-    )
-
-
-def _feed_items(db: Session, rows, viewer_id: uuid.UUID) -> list[PostResponse]:
-    summaries = interaction_summaries(
-        db, post_ids=[post.id for post, _ in rows], viewer_id=viewer_id
-    )
-    media_by_post = list_post_media(db, [post.id for post, _ in rows])
-    avatars = accounts_with_avatar(db, {post.author_account_id for post, _ in rows})
-    reference_ids = {post.scripture_id for post, _ in rows if post.scripture_id is not None}
-    references = {reference.id: reference for reference in db.scalars(
-        select(ScriptureReference).where(ScriptureReference.id.in_(reference_ids))
-    )} if reference_ids else {}
-    return [
-        _post_response(
-            post, profile, viewer_id, summaries.get(post.id), media_by_post.get(post.id, []),
-            post.author_account_id in avatars, references.get(post.scripture_id),
-        )
-        for post, profile in rows
-    ]
 
 
 @router.get("/home-feed", response_model=HomeFeedResponse)
@@ -118,7 +61,7 @@ def get_home_feed(
         if created_at.tzinfo is None:
             created_at = created_at.replace(tzinfo=UTC)
         next_cursor = HomeFeedCursor(as_of=anchor, before_score=score, before=created_at, before_id=post.id)
-    items = _feed_items(db, [(post, profile) for post, profile, _ in rows[:limit]], session.account_id)
+    items = feed_items(db, [(post, profile) for post, profile, _ in rows[:limit]], session.account_id)
     return HomeFeedResponse(
         items=items, next_cursor=next_cursor,
         can_publish=bool(db.scalar(select(has_active_membership(session.account_id)))),
@@ -149,7 +92,7 @@ def get_feed(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
     has_more = len(rows) > limit
     rows = rows[:limit]
-    items = _feed_items(db, rows, session.account_id)
+    items = feed_items(db, rows, session.account_id)
     last_item = items[-1] if items else None
     return FeedResponse(
         items=items,
@@ -174,7 +117,7 @@ def get_post(
     media = list_post_media(db, [post_id])
     avatars = accounts_with_avatar(db, {post.author_account_id})
     scripture = db.get(ScriptureReference, post.scripture_id) if post.scripture_id is not None else None
-    return _post_response(post, profile, viewer_id, summaries.get(post_id), media.get(post_id), bool(avatars), scripture)
+    return post_response(post, profile, viewer_id, summaries.get(post_id), media.get(post_id), bool(avatars), scripture)
 
 
 @router.post("/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
@@ -197,7 +140,7 @@ def add_post(
     except SocialRuleError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
     avatars = accounts_with_avatar(db, {post.author_account_id})
-    return _post_response(post, profile, session.account_id, has_avatar=bool(avatars), scripture=scripture)
+    return post_response(post, profile, session.account_id, has_avatar=bool(avatars), scripture=scripture)
 
 
 @router.post("/posts/with-images", response_model=PostResponse, status_code=201)
@@ -239,7 +182,7 @@ def add_post_with_images(
         raise HTTPException(503, "No se pudieron guardar las imágenes. Intentá nuevamente.") from None
 
     avatars = accounts_with_avatar(db, {post.author_account_id})
-    return _post_response(post, profile, session.account_id, images=assets, has_avatar=bool(avatars))
+    return post_response(post, profile, session.account_id, images=assets, has_avatar=bool(avatars))
 
 
 @router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)

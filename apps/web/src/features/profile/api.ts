@@ -1,12 +1,14 @@
 import { apiUrl, authenticatedFetch } from "../../api/client";
+import type { Post } from "../social/types";
+import type { Collection } from "../spiritual/api";
 import type { CommunityProfile, Profile, ProfileTarget, ProfileUpdate } from "./types";
 
 const PROFILE_URL = apiUrl("/api/v1/profile/me");
 const AVATAR_URL = apiUrl("/api/v1/profile/me/avatar");
 
-export async function getMyProfile(): Promise<Profile> {
+export async function getMyProfile(signal?: AbortSignal): Promise<Profile> {
   const response = await authenticatedFetch(PROFILE_URL, {
-    headers: { Accept: "application/json" },
+    signal, headers: { Accept: "application/json" },
   });
   if (!response.ok) {
     throw new Error(response.status === 401 ? "Tu sesión venció. Iniciá sesión nuevamente." : "No se pudo cargar tu perfil.");
@@ -58,4 +60,37 @@ export async function getCommunityProfile(kind: ProfileTarget["kind"], id: strin
   if (response.status === 404) throw new Error("El perfil ya no está disponible.");
   if (!response.ok) throw new Error("No se pudo cargar el perfil.");
   return response.json() as Promise<CommunityProfile>;
+}
+
+export class ProfileUnavailableError extends Error {}
+
+export type PostCursor = { before: string; before_id: string };
+
+async function activity<T>(section: "posts" | "collections", target: ProfileTarget | undefined,
+  params: URLSearchParams, signal: AbortSignal) {
+  if (target) {
+    params.set("kind", target.kind);
+    params.set("source_id", target.id);
+  }
+  const response = await authenticatedFetch(apiUrl(`/api/v1/profile/activity/${section}?${params}`), { signal });
+  if (response.status === 404) throw new ProfileUnavailableError("El perfil ya no está disponible.");
+  if (!response.ok) throw new Error("No se pudo cargar esta sección.");
+  return response.json() as Promise<T>;
+}
+
+export async function getProfilePosts(target: ProfileTarget | undefined, photosOnly: boolean, cursor: PostCursor | null, signal: AbortSignal) {
+  const params = new URLSearchParams(cursor ?? {});
+  if (photosOnly) params.set("photos_only", "true");
+  const page = await activity<{ items: Post[]; next_before: string | null; next_before_id: string | null }>("posts", target, params, signal);
+  return {
+    items: page.items,
+    next: page.next_before && page.next_before_id ? { before: page.next_before, before_id: page.next_before_id } : null,
+  };
+}
+
+export async function getProfileCollections(target: ProfileTarget | undefined, offset: number | null, signal: AbortSignal) {
+  const page = await activity<{ items: Collection[]; next_offset: number | null }>(
+    "collections", target, new URLSearchParams({ offset: String(offset ?? 0) }), signal,
+  );
+  return { items: page.items, next: page.next_offset };
 }
