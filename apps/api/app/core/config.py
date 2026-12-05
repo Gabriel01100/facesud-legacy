@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     email_from: str | None = None
     smtp_timeout_seconds: int = 10
     community_reviewer_emails: str = ""
+    account_admin_emails: str = ""
     moderation_unit_accounts: dict[UUID, set[UUID]] | None = None
     personal_moderator_accounts: set[UUID] | None = None
     media_storage_backend: str = "local"
@@ -38,6 +39,10 @@ class Settings(BaseSettings):
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def account_admins(self) -> set[str]:
+        return {email.strip().lower() for email in self.account_admin_emails.split(",") if email.strip()}
 
     @property
     def community_reviewers(self) -> set[str]:

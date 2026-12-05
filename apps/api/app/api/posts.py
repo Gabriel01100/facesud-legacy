@@ -31,6 +31,7 @@ def _post_response(
 ) -> PostResponse:
     return PostResponse(
         id=post.id,
+        sector_id=post.sector_id,
         body=post.body,
         scripture=ScriptureItem.from_reference(scripture) if scripture else None,
         created_at=post.created_at,
@@ -65,6 +66,7 @@ def get_feed(
     before: datetime | None = Query(default=None),
     before_id: uuid.UUID | None = Query(default=None),
     unit_id: uuid.UUID | None = None,
+    sector_id: uuid.UUID | None = None,
     friends_only: bool = False,
     mine_scriptures: bool = False,
     session: UserSession = Depends(get_current_session),
@@ -75,7 +77,7 @@ def get_feed(
     try:
         rows = list_unit_feed(
             db, viewer_id=session.account_id, limit=limit + 1, before=before, before_id=before_id,
-            unit_id=unit_id, friends_only=friends_only, mine_scriptures=mine_scriptures
+            unit_id=unit_id, friends_only=friends_only, mine_scriptures=mine_scriptures, sector_id=sector_id
         )
     except SocialRuleError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
@@ -139,7 +141,7 @@ def add_post(
     try:
         post, profile = create_post(
             db, author_id=session.account_id, body=data.body, unit_id=data.unit_id, personal=data.audience == "friends",
-            scripture_id=data.scripture_id,
+            scripture_id=data.scripture_id, sector_id=data.sector_id,
         )
     except SocialRuleError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None

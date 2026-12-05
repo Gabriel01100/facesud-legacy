@@ -25,6 +25,10 @@ def list_active_units(db: Session) -> list[OrganizationUnit]:
     ))
 
 
+def normalized_name_key(name: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+
+
 def create_unit(
     db: Session, *, creator_id: uuid.UUID, name: str, unit_type, country_code: str,
     parent_id, administrative_area, locality,
@@ -39,7 +43,7 @@ def create_unit(
             raise CommunityRuleError("Invalid parent unit type.")
         if parent.country_code != country_code:
             raise CommunityRuleError("Parent and child units must belong to the same country.")
-    name_key = " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+    name_key = normalized_name_key(name)
     unit = OrganizationUnit(
         name=name, name_key=name_key, unit_type=unit_type, country_code=country_code, parent_id=parent_id,
         administrative_area=administrative_area, locality=locality, status=UnitStatus.ACTIVE,
@@ -144,3 +148,23 @@ def review_membership(
     request.review_note = note.strip() if note and note.strip() else None
     db.flush()
     return request
+
+
+def edit_unit(db: Session, unit: OrganizationUnit, *, name: str,
+              administrative_area: str | None, locality: str | None) -> OrganizationUnit:
+    key = normalized_name_key(name)
+    try:
+        with db.begin_nested():
+            unit.name = name
+            unit.name_key = key
+            unit.administrative_area = administrative_area
+            unit.locality = locality
+            db.flush()
+    except IntegrityError:
+        if db.scalar(select(OrganizationUnit.id).where(
+            OrganizationUnit.id != unit.id, OrganizationUnit.unit_type == unit.unit_type,
+            OrganizationUnit.name_key == key,
+        )) is not None:
+            raise DuplicateUnitName("Ya existe una unidad de este tipo con ese nombre.") from None
+        raise
+    return unit

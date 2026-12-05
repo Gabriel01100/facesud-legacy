@@ -55,7 +55,7 @@ function AuthorAvatar({ author }: { author: Author }) {
   );
 }
 
-export default function CommunityFeed({ unitId, initialPostId }: { unitId?: string; initialPostId?: string }) {
+export default function CommunityFeed({ unitId, sectorId, sectorName, initialPostId }: { unitId?: string; sectorId?: string; sectorName?: string; initialPostId?: string }) {
   const friendsOnly = !unitId;
   const [canReview, setCanReview] = useState(false);
   const [view, setView] = useState<"feed" | "moderation" | "notifications" | "friends">("feed");
@@ -89,6 +89,8 @@ export default function CommunityFeed({ unitId, initialPostId }: { unitId?: stri
       focusedPost={focusedPost}
       directPost={initialPostId !== undefined}
       unitId={unitId}
+      sectorId={sectorId}
+      sectorName={sectorName}
       friendsOnly={friendsOnly}
       onFriends={() => setView("friends")}
       onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
@@ -103,12 +105,14 @@ export default function CommunityFeed({ unitId, initialPostId }: { unitId?: stri
 }
 
 function Feed({
-  blockNotice, focusedPost, directPost, unitId, friendsOnly, onFriends, onNotifications, onReview, onBlocked,
+  blockNotice, focusedPost, directPost, unitId, sectorId, sectorName, friendsOnly, onFriends, onNotifications, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
   directPost: boolean;
   unitId?: string;
+  sectorId?: string;
+  sectorName?: string;
   friendsOnly: boolean;
   onFriends: () => void;
   onNotifications: () => void;
@@ -175,6 +179,7 @@ function Feed({
     const params = new URLSearchParams({ limit: "20" });
     if (friendsOnly) params.set("friends_only", "true");
     if (unitId) params.set("unit_id", unitId);
+    if (sectorId) params.set("sector_id", sectorId);
     if (cursor) {
       params.set("before", cursor.before);
       params.set("before_id", cursor.before_id);
@@ -195,7 +200,7 @@ function Feed({
         ? { before: page.next_before, before_id: page.next_before_id }
         : null,
     );
-  }, [focusedPost, friendsOnly, unitId]);
+  }, [focusedPost, friendsOnly, unitId, sectorId]);
 
   useEffect(() => {
     let active = true;
@@ -219,7 +224,7 @@ function Feed({
       const response = await authenticatedFetch(apiUrl("/api/v1/social/posts"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ body, unit_id: unitId, audience: friendsOnly ? "friends" : "community" }),
+        body: JSON.stringify({ body, unit_id: unitId, sector_id: sectorId, audience: friendsOnly ? "friends" : "community" }),
       });
       if (response.status === 403) {
         setEligible(false);
@@ -246,7 +251,7 @@ function Feed({
       if (imageInputRef.current) imageInputRef.current.value = "";
       setNotice(imageUploadFailed
         ? "La publicación se creó, pero alguna imagen no pudo cargarse."
-        : friendsOnly ? "Tu publicación se compartió con tus amigos." : "Tu publicación se compartió con tu unidad.");
+        : friendsOnly ? "Tu publicación se compartió con tus amigos." : sectorName ? "Tu publicación se compartió en este sector." : "Tu publicación se compartió con tu unidad.");
       await loadFeed();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo publicar.");
@@ -382,8 +387,8 @@ function Feed({
       <header className="feed-heading">
         <div>
           <div className="eyebrow">TU COMUNIDAD</div>
-          <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : "Publicaciones de la comunidad"}</h2>
-          {!focusedPost && <p>{friendsOnly ? "Publicaciones personales tuyas y de tus amigos." : "Contenido compartido en la comunidad seleccionada."}</p>}
+          <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : sectorName ? `Publicaciones de ${sectorName}` : "Publicaciones de la comunidad"}</h2>
+          {!focusedPost && <p>{friendsOnly ? "Publicaciones personales tuyas y de tus amigos." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
           {friendsOnly && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}

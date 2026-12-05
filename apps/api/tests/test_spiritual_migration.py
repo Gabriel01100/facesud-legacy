@@ -62,6 +62,13 @@ def test_spiritual_migration_upgrade_and_downgrade(monkeypatch):
                 (id, account_id, kind, title, body, conclusion, created_at, updated_at, note_reference_id)
                 VALUES (:id, :account, 'note', '', 'Nota', '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
             """), {"id": uuid4(), "account": account_id})
+        with engine.connect() as connection:
+            assert inspect(connection).has_table("community_sectors")
+            assert "sector_id" in {column["name"] for column in inspect(connection).get_columns("social_posts")}
+        command.downgrade(config, "0025_reading_plans")
+        with engine.connect() as connection:
+            assert not inspect(connection).has_table("community_sectors")
+            assert connection.scalar(text("SELECT count(*) FROM reading_plans")) == 2
         command.downgrade(config, "0024_personal_study")
         with engine.connect() as connection:
             assert not inspect(connection).has_table("reading_plans")

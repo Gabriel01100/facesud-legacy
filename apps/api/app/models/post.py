@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Index, Text, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Integer, Index, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -10,6 +10,10 @@ from app.models.base import Base
 class Post(Base):
     __tablename__ = "social_posts"
     __table_args__ = (
+        ForeignKeyConstraint(["sector_id", "unit_id"], ["community_sectors.id", "community_sectors.unit_id"],
+                             name="fk_social_posts_sector", ondelete="RESTRICT"),
+        CheckConstraint("sector_id IS NULL OR unit_id IS NOT NULL", name="ck_social_posts_sector_unit"),
+        Index("ix_social_posts_sector_created", "sector_id", "created_at", "id"),
         Index("ix_social_posts_unit_created", "unit_id", "created_at", "id"),
         Index("ix_social_posts_author_created", "author_account_id", "created_at"),
         CheckConstraint("scripture_id IS NULL OR unit_id IS NULL", name="ck_post_scripture_personal"),
@@ -23,6 +27,7 @@ class Post(Base):
     unit_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("community_organization_units.id", ondelete="RESTRICT")
     )
+    sector_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     scripture_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("spiritual_references.id", name="fk_post_scripture", ondelete="RESTRICT"),
     )

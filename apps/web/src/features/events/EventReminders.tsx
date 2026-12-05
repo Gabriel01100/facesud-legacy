@@ -36,7 +36,7 @@ export default function EventReminders({ revision }: { revision: number }) {
       <h2>Recordatorios de eventos</h2>
       <ul>{reminders.map((event) => (
         <li key={event.id}>
-          <a href={`#comunidad/eventos/${event.unit_id}`}>{event.title}</a>
+          <a href={`#comunidad/eventos/${event.unit_id}${event.sector_id ? `/${event.sector_id}` : ""}`}>{event.title}</a>
           <time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time>
         </li>
       ))}</ul>

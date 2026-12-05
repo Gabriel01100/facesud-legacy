@@ -1352,3 +1352,18 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .reading-milestones li + li { margin-top: 0.4rem; }
 .reading-panel h3, .reading-panel p { margin-block: 0; }
 .reading-panel progress { accent-color: var(--fs-color-primary); width: min(100%, 21rem); }
+
+/* Account controls and community directory */
+.account-management, .unit-spaces { display: grid; gap: 0.85rem; }
+.account-management > h2, .account-management > p { margin-block: 0; }
+.account-management > button { justify-self: start; }
+.danger-action { color: var(--fs-color-danger); }
+.management-list { list-style: none; padding: 0; margin: 0; }
+.management-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;
+  padding: 0.65rem 0; border-top: 1px solid var(--fs-color-border); overflow-wrap: anywhere; }
+.management-list li > div:first-child { display: grid; gap: 0.25rem; min-width: 0; }
+.management-list li span { color: var(--fs-color-text-secondary); font-size: 0.85rem; }
+.management-list button { min-height: 42px; }
+.unit-spaces { margin-block: 0.85rem 1rem; padding: 0.8rem; background: var(--fs-color-surface); border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-md); }
+.unit-spaces p { margin-block: 0; }

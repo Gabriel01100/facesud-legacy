@@ -24,7 +24,11 @@ def visible_events(account_id: uuid.UUID):
     )
 
 
-def unit_calendar(account_id: uuid.UUID, unit_id: uuid.UUID, now: datetime):
+def unit_calendar(account_id: uuid.UUID, unit_id: uuid.UUID, now: datetime, sector_id: uuid.UUID | None = None):
+    if sector_id is not None:
+        return visible_events(account_id).where(
+            CommunityEvent.unit_id == unit_id, CommunityEvent.sector_id == sector_id, CommunityEvent.starts_at > now,
+        )
     # The same event is listed in each active descendant's calendar.
     units = OrganizationUnit.__table__
     ancestors = select(units.c.id, units.c.parent_id).where(
@@ -36,7 +40,7 @@ def unit_calendar(account_id: uuid.UUID, unit_id: uuid.UUID, now: datetime):
         .where(units.c.status == UnitStatus.ACTIVE)
     )
     return visible_events(account_id).where(
-        CommunityEvent.unit_id.in_(select(ancestors.c.id)), CommunityEvent.starts_at > now,
+        CommunityEvent.unit_id.in_(select(ancestors.c.id)), CommunityEvent.starts_at > now, CommunityEvent.sector_id.is_(None),
     )
 
 

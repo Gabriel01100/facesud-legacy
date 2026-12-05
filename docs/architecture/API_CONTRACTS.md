@@ -349,3 +349,18 @@ Las rutas de `/api/v1/spiritual/reading` requieren sesión y responden con `Cach
 | `PUT /runs/{id}/reminder` | Crea o actualiza el recordatorio de estudio ligado al intento con el mismo formato que Mi estudio. |
 
 Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `custom`. El servidor valida todas las referencias, incluido que las estudiadas pertenezcan al hito. El inicio repetido devuelve el intento existente y la repetición de un reinicio devuelve el mismo sucesor. Completar un hito repetidamente no suma más avances ni duplica actividad.
+
+### Administración de cuentas
+
+- `DELETE /api/v1/auth/me` recibe `current_password`, confirma la credencial con el límite de intentos de cambio de contraseña, elimina la cuenta y sus datos vinculados, y cierra las sesiones. Devuelve 204 y limpia la cookie de sesión.
+- `GET /api/v1/auth/admin/access` informa `can_manage_accounts` según `ACCOUNT_ADMIN_EMAILS`.
+- `GET /api/v1/auth/admin/accounts` requiere administración global. Acepta `q`, `offset` y `limit`. Devuelve correo, UUID, estado y capacidad de administrar cada cuenta.
+- `POST /api/v1/auth/admin/accounts/{id}/actions` requiere administración global, origen permitido y CSRF. Recibe `action` como `suspend`, `reactivate` o `delete`. Suspender revoca sesiones y tokens de recuperación existentes. Reactivar una cuenta suspendida exige iniciar sesión de nuevo. Las cuentas de administración global están protegidas frente a acciones de este panel.
+
+### Edición, directorio y sectores de comunidad
+
+- `PUT /api/v1/community/units/{id}` requiere revisión comunitaria y CSRF. Edita `name`, `administrative_area` y `locality`. Se mantiene la unicidad normalizada por tipo.
+- `GET /api/v1/community/units/{id}/members` está disponible para sesiones activas con o sin vinculación a la unidad. Acepta `limit` y `offset`. Devuelve solo `display_name` y `username` de cuentas activas con acceso vigente a la unidad, sin duplicarlas por múltiples vinculaciones. Respeta bloqueos bilaterales.
+- `GET /api/v1/community/units/{id}/sectors` lista los sectores que pueden abrir las cuentas con acceso vigente a la unidad. `POST` en la misma ruta requiere además permiso de revisión, y recibe nombre y descripción opcional.
+- `GET /api/v1/social/feed` admite `sector_id` junto con `unit_id`. `POST /api/v1/social/posts` admite `sector_id` para publicaciones comunitarias. Las consultas y publicaciones sin sector usan Comunidad general.
+- La agenda acepta `sector_id` como filtro al listar y como campo al crear. Los miembros con acceso a la unidad pueden crear eventos de sus sectores. Los eventos generales siguen requiriendo permiso de revisión y se heredan por la jerarquía existente. Un evento de sector queda en la agenda de ese sector y utiliza la respuesta y el recordatorio habituales.

@@ -7,23 +7,27 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.community import MembershipStatus, UnitType
 
 
-class UnitCreateRequest(BaseModel):
+class UnitDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=2, max_length=120)
-    unit_type: UnitType
-    country_code: str = Field(min_length=2, max_length=2)
-    parent_id: uuid.UUID | None = None
     administrative_area: str | None = Field(default=None, max_length=120)
     locality: str | None = Field(default=None, max_length=120)
 
-    @field_validator("name", "administrative_area", "locality")
+    @field_validator("name", "administrative_area", "locality", mode="before")
     @classmethod
     def normalize_text(cls, value):
-        if value is None:
-            return None
-        normalized = " ".join(value.split())
-        return normalized or None
+        if not isinstance(value, str):
+            return value
+        if "\x00" in value:
+            raise ValueError("Texto no válido.")
+        return " ".join(value.split()) or None
+
+
+class UnitCreateRequest(UnitDetails):
+    unit_type: UnitType
+    country_code: str = Field(min_length=2, max_length=2)
+    parent_id: uuid.UUID | None = None
 
     @field_validator("country_code")
     @classmethod
@@ -81,3 +85,26 @@ class ReviewQueueItem(BaseModel):
     status: MembershipStatus
     requested_at: datetime
     account_reference: str
+
+class DirectoryMember(BaseModel):
+    display_name: str | None
+    username: str | None
+
+
+class SectorDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=2, max_length=80)
+    description: str = Field(default="", max_length=300)
+
+    @field_validator("name", "description")
+    @classmethod
+    def valid_text(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Texto no válido.")
+        return value
+
+
+class SectorItem(SectorDraft):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID

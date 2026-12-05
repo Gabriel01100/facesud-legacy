@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import EventCalendar from "../events/EventCalendar";
-import CommunityFeed from "../social/CommunityFeed";
+import UnitActivity from "./UnitActivity";
+import UnitEditor from "./UnitEditor";
+import CommunityDirectory from "./CommunityDirectory";
+import { unitLabel } from "./api";
+import type { Unit } from "./api";
 import { authenticatedFetch, apiUrl } from "../../api/client";
 
-type Unit = {
-  id: string; parent_id: string | null; unit_type: "branch" | "ward" | "stake";
-  name: string; country_code: string; administrative_area: string | null; locality: string | null;
-};
 type Membership = { id: string; unit: Unit; status: "pending" | "approved" | "rejected" | "revoked"; requested_at: string; reviewed_at: string | null; provisional: boolean };
 type ReviewItem = { id: string; unit: Unit; status: "pending"; requested_at: string; account_reference: string };
 
-const unitLabel: Record<Unit["unit_type"], string> = { branch: "Rama", ward: "Barrio", stake: "Estaca" };
 const statusLabel: Record<Membership["status"], string> = {
   pending: "Pendiente de revisión", approved: "Vinculación aprobada", rejected: "Solicitud rechazada", revoked: "Vinculación revocada",
 };
@@ -21,10 +19,10 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ eventUnit, onEventPreferencesChange }: {
-  eventUnit?: string; onEventPreferencesChange: () => void;
+export default function CommunityWorkspace({ eventUnit, eventSector, onEventPreferencesChange }: {
+  eventUnit?: string; eventSector?: string; onEventPreferencesChange: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "memberships" | "admin">(eventUnit ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(eventUnit ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
   const [feedUnit, setFeedUnit] = useState(eventUnit ?? "");
@@ -124,6 +122,7 @@ export default function CommunityWorkspace({ eventUnit, onEventPreferencesChange
         <button className="feed-action" type="button" aria-pressed={section === "feed"} onClick={() => setSection("feed")}>Publicaciones</button>
         <button className="feed-action" type="button" aria-pressed={section === "events"} onClick={() => setSection("events")}>Eventos</button>
         <button className="feed-action" type="button" aria-pressed={section === "memberships"} onClick={() => setSection("memberships")}>Mis vinculaciones</button>
+        <button className="feed-action" type="button" aria-pressed={section === "directory"} onClick={() => setSection("directory")}>Ver miembros</button>
         {reviewerMode && <button className="feed-action" type="button" aria-pressed={section === "admin"} onClick={() => setSection("admin")}>Administración</button>}
       </nav>
       {error && <div className="feedback error" role="alert">{error}</div>}
@@ -135,13 +134,13 @@ export default function CommunityWorkspace({ eventUnit, onEventPreferencesChange
           <select id="community-feed-unit" value={feedUnit} onChange={(event) => setFeedUnit(event.target.value)}>
             {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
           </select>
-          {section === "feed" ? <CommunityFeed key={feedUnit} unitId={feedUnit} />
-            : <EventCalendar key={feedUnit} unitId={feedUnit} canCreate={reviewerMode}
-                onPreferencesChange={onEventPreferencesChange} />}
+          <UnitActivity key={feedUnit} unitId={feedUnit} mode={section} reviewer={reviewerMode}
+            initialSector={feedUnit === eventUnit ? eventSector : undefined} onEventPreferencesChange={onEventPreferencesChange} />
         </section>
       ) : (
         <p className="feed-state">Para acceder a esta sección, solicitá una vinculación en <button className="feed-action" type="button" onClick={() => setSection("memberships")}>Mis vinculaciones</button>.</p>
       ))}
+      {section === "directory" && <CommunityDirectory units={units} defaultId={feedUnit} />}
       {section === "memberships" && (
         <section className="workspace-panel community-workspace" aria-labelledby="community-title">
           <h2 id="community-title">Tu vinculación comunitaria</h2>
@@ -185,6 +184,12 @@ export default function CommunityWorkspace({ eventUnit, onEventPreferencesChange
             ))}
           </div>
 
+          <UnitEditor units={units} onSaved={(updated) => {
+            setUnits((current) => current.map((item) => item.id === updated.id ? updated : item));
+            setAccessibleUnits((current) => current?.map((item) => item.id === updated.id ? updated : item));
+            setMemberships((current) => current.map((item) => item.unit.id === updated.id ? { ...item, unit: updated } : item));
+            setReviews((current) => current.map((item) => item.unit.id === updated.id ? { ...item, unit: updated } : item));
+          }} />
           <section className="community-unit-admin" aria-labelledby="unit-admin-title">
             <h3 id="unit-admin-title">Crear unidad</h3>
             <form className="profile-form" onSubmit={createUnit}>

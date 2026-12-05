@@ -7,6 +7,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.community.access import has_unit_access
+from app.community.sectors import sector_in_unit
 from app.models.comment import Comment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
@@ -90,7 +91,7 @@ def require_visible_post(
 
 def create_post(
     db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, personal: bool = False,
-    scripture_id: int | None = None,
+    scripture_id: int | None = None, sector_id: uuid.UUID | None = None,
 ) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
     if account is None or account.status != AccountStatus.ACTIVE:
@@ -101,7 +102,9 @@ def create_post(
         target_unit = unit_id or membership.unit_id
         if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
             raise SocialRuleError("This community is unavailable.")
-    post = Post(author_account_id=author_id, unit_id=target_unit, body=body, scripture_id=scripture_id)
+    if sector_id is not None and (target_unit is None or db.scalar(sector_in_unit(sector_id, target_unit)) is None):
+        raise SocialRuleError("El sector no está disponible en esta comunidad.")
+    post = Post(author_account_id=author_id, unit_id=target_unit, body=body, scripture_id=scripture_id, sector_id=sector_id)
     db.add(post)
     db.flush()
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
@@ -112,6 +115,7 @@ def list_unit_feed(
     db: Session, *, viewer_id: uuid.UUID, limit: int, before: datetime | None = None,
     before_id: uuid.UUID | None = None, post_ids: list[uuid.UUID] | None = None,
     unit_id: uuid.UUID | None = None, friends_only: bool = False, mine_scriptures: bool = False,
+    sector_id: uuid.UUID | None = None,
 ):
     if (before is None) != (before_id is None):
         raise SocialRuleError("Both cursor values must be provided together.")
@@ -126,6 +130,14 @@ def list_unit_feed(
     elif post_ids is None or unit_id is not None:
         direct_unit = _active_direct_unit(db, viewer_id)
         query = query.where(Post.unit_id == (unit_id or direct_unit))
+    if sector_id is not None:
+        if unit_id is None or friends_only or mine_scriptures or db.scalar(sector_in_unit(sector_id, unit_id)) is None:
+            raise SocialRuleError("El sector no está disponible en esta comunidad.")
+        if not db.scalar(select(has_unit_access(viewer_id, unit_id))):
+            raise SocialRuleError("La comunidad no está disponible.")
+        query = query.where(Post.sector_id == sector_id)
+    elif post_ids is None and not friends_only and not mine_scriptures:
+        query = query.where(Post.sector_id.is_(None))
     if post_ids is not None:
         query = query.where(Post.id.in_(post_ids))
     if before is not None and before_id is not None:
