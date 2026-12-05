@@ -1,6 +1,6 @@
 import HomeScripture from "../spiritual/HomeScripture";
 import ScriptureCitation from "../spiritual/ScriptureCitation";
-import type { Scripture } from "../spiritual/references";
+import type { Author, Post } from "./types";
 import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,26 +15,6 @@ import { apiUrl, authenticatedFetch } from "../../api/client";
 import { latestComments, useLiveInteractions } from "./liveInteractions";
 import type { Comment, InteractionSummary, InteractionUpdate } from "./liveInteractions";
 
-type Author = { display_name: string | null; username: string | null; avatar_url: string | null };
-type PostImage = {
-  id: string;
-  url: string;
-  width: number;
-  height: number;
-  byte_size: number;
-};
-type Post = {
-  id: string;
-  body: string;
-  scripture: Scripture | null;
-  created_at: string;
-  author: Author;
-  is_mine: boolean;
-  comment_count: number;
-  reaction_count: number;
-  is_reacted: boolean;
-  images: PostImage[];
-};
 type FeedCursor = { before: string; before_id: string; as_of?: string; before_score?: number };
 type FeedPage = {
   items: Post[];
@@ -506,8 +486,7 @@ function Feed({
                 <AuthorAvatar author={post.author} />
                 <div className="feed-author">
                   <CommunityProfileLink
-                    kind="post" contentId={post.id} label={authorLabel(post.author)}
-                    canOpen={!post.is_mine}
+                    kind="post" contentId={post.id} isMine={post.is_mine} label={authorLabel(post.author)}
                   />
                   <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</time>
                 </div>
@@ -552,8 +531,7 @@ function Feed({
                         <AuthorAvatar author={comment.author} />
                         <div className="feed-comment-content">
                           <CommunityProfileLink
-                            kind="comment" contentId={comment.id} label={authorLabel(comment.author)}
-                            canOpen={!comment.is_mine}
+                            kind="comment" contentId={comment.id} isMine={comment.is_mine} label={authorLabel(comment.author)}
                           />
                           <p>{comment.body}</p>
                         </div>

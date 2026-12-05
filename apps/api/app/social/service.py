@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.community.sectors import sector_in_unit
 from app.models.comment import Comment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
+from app.models.media import MediaAsset
 from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
@@ -151,6 +152,29 @@ def list_unit_feed(
             or_(Post.created_at < before, and_(Post.created_at == before, Post.id < before_id))
         )
     return list(db.execute(query.order_by(Post.created_at.desc(), Post.id.desc()).limit(limit)))
+
+
+def list_profile_posts(
+    db: Session, *, viewer_id: uuid.UUID, author_id: uuid.UUID, limit: int, photos_only: bool,
+    before: datetime | None = None, before_id: uuid.UUID | None = None,
+):
+    query = (visible_posts(viewer_id).add_columns(UserProfile)
+             .outerjoin(UserProfile, UserProfile.account_id == Post.author_account_id)
+             .where(Post.author_account_id == author_id))
+    if photos_only:
+        query = query.where(select(MediaAsset.id).where(MediaAsset.post_id == Post.id).exists())
+    created = Post.created_at
+    cursor_date = before
+    if db.get_bind().dialect.name == "sqlite":
+        # SQLite's default omits fractional seconds; explicit timestamps use six.
+        stored = cast(Post.created_at, String)
+        created = case((func.length(stored) == 19, stored.concat(".000000")), else_=stored)
+        if before is not None:
+            utc_before = before.astimezone(UTC).replace(tzinfo=None) if before.tzinfo is not None else before
+            cursor_date = utc_before.isoformat(sep=" ", timespec="microseconds")
+    if cursor_date is not None and before_id is not None:
+        query = query.where(or_(created < cursor_date, and_(created == cursor_date, Post.id < before_id)))
+    return list(db.execute(query.order_by(created.desc(), Post.id.desc()).limit(limit)))
 
 
 def delete_own_post(db: Session, *, post_id: uuid.UUID, author_id: uuid.UUID) -> bool:
