@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { eventCalendarUrl, formatEventTime, getEventReminders } from "./api";
 import type { CommunityEvent } from "./api";
+import { useUpcomingEvents } from "./useUpcomingEvents";
 
 export default function EventReminders({ revision }: { revision: number }) {
   const [reminders, setReminders] = useState<CommunityEvent[]>([]);
+  const upcoming = useUpcomingEvents(reminders);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -30,11 +32,11 @@ export default function EventReminders({ revision }: { revision: number }) {
     };
   }, [revision]);
 
-  if (reminders.length === 0) return null;
+  if (upcoming.length === 0) return null;
   return (
     <aside className="event-reminders" aria-label="Recordatorios de eventos">
       <h2>Recordatorios de eventos</h2>
-      <ul>{reminders.map((event) => (
+      <ul>{upcoming.map((event) => (
         <li key={event.id}>
           <a href={eventCalendarUrl(event)}>{event.title}</a>
           <time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time>

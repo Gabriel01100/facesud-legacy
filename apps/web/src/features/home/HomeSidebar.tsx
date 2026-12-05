@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { getMyUnits } from "../community/api";
 import { eventCalendarUrl, formatEventTime, getUpcomingEvents } from "../events/api";
+import { useUpcomingEvents } from "../events/useUpcomingEvents";
 import { getConnectedFriends } from "../friends/api";
 import type { ConnectedFriend } from "../friends/api";
 import { useVisibleRefresh } from "./useVisibleRefresh";
@@ -36,6 +37,7 @@ function friendName(friend: ConnectedFriend) {
 export default function HomeSidebar() {
   const friends = useSidebarList(getConnectedFriends, 30_000);
   const events = useSidebarList(getUpcomingEvents, 60_000);
+  const upcoming = useUpcomingEvents(events.status === "ready" ? events.items : undefined);
   const units = useSidebarList(getMyUnits);
   const [expanded, setExpanded] = useState(false);
 
@@ -57,7 +59,7 @@ export default function HomeSidebar() {
         </section>
         <section aria-labelledby="upcoming-events-heading">
           <h2 id="upcoming-events-heading">Próximos eventos</h2>
-          <SidebarList state={events} empty="No hay eventos próximos." error="No se pudieron cargar los eventos.">
+          <SidebarList state={events.status === "ready" ? { ...events, items: upcoming } : events} empty="No hay eventos próximos." error="No se pudieron cargar los eventos.">
             {(items) => <ul>{items.map((event) => (
               <li key={event.id}><a href={eventCalendarUrl(event)}>
                 {event.title}<small><time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time> · {event.unit_name}</small>
