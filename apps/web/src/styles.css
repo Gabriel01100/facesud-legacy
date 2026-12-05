@@ -1297,3 +1297,41 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   font: inherit;
 }
 .spiritual-picker button, .collection-contents > button { justify-self: start; }
+
+/* Personal study */
+.study-sections .feed-action {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.study-sections [aria-current="page"] { background: var(--fs-color-primary-soft); color: var(--fs-color-navy); }
+.spiritual-actions > a.feed-action { display: inline-flex; align-items: center; text-decoration: none; }
+.study-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
+.study-summary h3, .study-list-item h3 { margin: 0; font-size: 1rem; }
+.study-summary ul, .study-activity { padding-left: 1.2rem; }
+.study-summary li + li, .study-activity li + li { margin-top: 0.45rem; }
+.study-activity time { display: inline-block; font-size: 0.85rem; color: var(--fs-color-text-secondary); }
+.study-activity strong, .study-activity a { margin-inline-start: 0.55rem; }
+.study-list-item { display: grid; justify-items: start; gap: 0.45rem; }
+.study-list-item p { margin: 0; }
+.study-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.study-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: end;
+}
+.study-filters label { display: grid; gap: 0.3rem; }
+.study-options {
+  min-inline-size: 0;
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: var(--fs-radius-md);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.3rem;
+  padding: 0.55rem;
+}
+.study-options label, .study-form .study-check { display: flex; align-items: center; gap: 0.35rem; min-height: 36px; }
+.study-form input[type="checkbox"] { width: 1rem; min-height: 1rem; accent-color: var(--fs-color-primary); }
+.study-progress { display: block; }
+.study-panel progress, .spiritual-card progress { accent-color: var(--fs-color-primary); width: min(100%, 21rem); }
+.study-advance { margin-block: 0.6rem; }
+.study-advance input { width: 5rem; padding: 0.4rem; }

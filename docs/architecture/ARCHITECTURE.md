@@ -76,3 +76,7 @@ El módulo de eventos reutiliza los permisos de Comunidad y la jerarquía activa
 ### Espiritualidad
 
 Spiritual administra un catálogo de referencias oficiales, un calendario por fecha local y bibliotecas privadas por cuenta. Social conserva el ciclo de vida y los permisos de sus publicaciones; el adjunto de una escritura es una FK opcional y su reflexión sigue siendo el cuerpo de la publicación. Se mantiene una única implementación de reacciones, comentarios, moderación y visibilidad. La procedencia y el generador de enlaces están en la capa de catálogo.
+
+### Estudio personal
+
+Study usa la sesión de Identity y las referencias y colecciones privadas de Spiritual. Study es dueño de entradas, objetivos, historial y recordatorios. Las mutaciones de favoritos y colecciones pueden incorporar un evento privado en la misma transacción. Un índice único impide repetir la misma actividad por destino en el día. Las modificaciones del progreso bloquean la fila del objetivo y validan el avance esperado. Las búsquedas privadas usan cuerpos POST para que sus términos queden fuera de las URL. Los avisos se calculan a partir de las preferencias y la hora local durante una sesión visible, sin infraestructura de entrega adicional.

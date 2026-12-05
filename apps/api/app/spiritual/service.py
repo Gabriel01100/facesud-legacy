@@ -35,11 +35,13 @@ def list_saved(db: Session, model, owner_field, owner_id: UUID):
 
 def save_reference(db: Session, model, **keys):
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
-    db.execute(insert(model).values(**keys).on_conflict_do_nothing(index_elements=list(keys)))
+    return db.scalar(insert(model).values(**keys).on_conflict_do_nothing(
+        index_elements=list(keys),
+    ).returning(model.reference_id)) is not None
 
 
 def remove_reference(db: Session, model, **keys):
-    db.execute(delete(model).filter_by(**keys))
+    return db.scalar(delete(model).filter_by(**keys).returning(model.reference_id)) is not None
 
 
 def collections_for(db: Session, account_id: UUID):

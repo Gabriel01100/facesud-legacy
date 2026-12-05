@@ -51,6 +51,20 @@ def test_spiritual_migration_upgrade_and_downgrade(monkeypatch):
             assert connection.scalar(text("SELECT count(*) FROM spiritual_references")) == 11
             assert connection.scalar(text("SELECT scripture_id FROM social_posts WHERE id = :id"),
                                      {"id": post_id}) is None
+
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            assert inspect(connection).has_table("study_entries")
+            connection.execute(text("""
+                INSERT INTO study_entries
+                (id, account_id, kind, title, body, conclusion, created_at, updated_at, note_reference_id)
+                VALUES (:id, :account, 'note', '', 'Nota', '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
+            """), {"id": uuid4(), "account": account_id})
+        command.downgrade(config, "0023_spiritual_ecosystem")
+        with engine.connect() as connection:
+            assert not inspect(connection).has_table("study_entries")
+            assert connection.scalar(text("SELECT count(*) FROM spiritual_references")) == 11
+            assert connection.scalar(text("SELECT count(*) FROM social_posts")) == 1
     finally:
         engine.dispose()
         with admin_engine.begin() as connection:

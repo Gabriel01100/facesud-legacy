@@ -313,3 +313,21 @@ Las rutas bajo `/api/v1/spiritual` requieren sesión activa, responden con `Cach
 La referencia incluye `id` numérico, `work`, `book`, `chapter`, `verse_start`, `verse_end`, `source`, `language` y `official_url`. El servidor genera el enlace desde el catálogo. Las colecciones inexistentes o ajenas devuelven 404. Agregar una referencia inexistente a favoritos o colecciones devuelve 404.
 
 `POST /api/v1/social/posts` acepta `scripture_id` junto con `audience: "friends"`. El campo `body` puede quedar vacío si la escritura es válida, o contener una reflexión de hasta 2000 caracteres. Una referencia inválida devuelve 422. Feed, publicación individual y cola de moderación devuelven `scripture` cuando corresponda. `GET /api/v1/social/feed?mine_scriptures=true` devuelve las publicaciones espirituales propias que siguen visibles y admite los cursores habituales.
+
+### Mi estudio
+
+Las rutas bajo `/api/v1/spiritual/study` requieren una sesión válida. Usan `Cache-Control: no-store` y `Vary: Cookie`. Las solicitudes POST, PUT y DELETE requieren Origin permitido y CSRF. El backend obtiene el titular de la sesión y responde 404 para recursos ajenos o inexistentes. Los errores por datos inválidos devuelven 422 sin repetir el contenido.
+
+| Método y ruta relativa | Operación |
+| --- | --- |
+| `GET /summary` | Diario y notas recientes, preguntas pendientes, objetivos activos y actividad reciente. |
+| `POST /entries/search?limit=25` | Lista por `kind` (`journal`, `note`, `question`). Filtros opcionales `text`, `reference_id`, `collection_id`, `order` (`recent` o `oldest`) y `offset`. El texto viaja en el cuerpo. |
+| `POST /entries`, `GET /entries/{id}`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Alta, detalle, edición y eliminación. Los cuerpos de alta/edición incluyen `kind`, `title`, `body`, `reference_ids` y `collection_ids`. Solo las preguntas aceptan `question_status` (`pending` o `answered`) y `conclusion`. El tipo permanece fijo. |
+| `POST /visits` | Registra una apertura explícita. Envía `kind: scripture` con `reference_id` o `kind: collection` con `collection_id`. |
+| `GET /history` | Historial propio con `kind`, `start`, `end`, `limit` y `offset`. Los límites de fecha son inclusivos en Buenos Aires. |
+| `GET /goals`, `POST /goals`, `GET /goals/{id}`, `PUT /goals/{id}`, `DELETE /goals/{id}` | Lista paginada, alta, detalle, edición y borrado. El objetivo incluye `title`, `description`, `start_date`, `target_date`, `frequency` y `target`. La respuesta añade estado y progreso. |
+| `POST /goals/{id}/actions` | `action` admite `pause`, `resume`, `advance` y `complete`. Para `advance`, informar `amount` y `expected_progress`. Un avance repetido con los mismos datos no modifica dos veces el progreso. Un estado incompatible devuelve 409. |
+| `GET /reminders`, `POST /reminders`, `PUT /reminders/{id}`, `DELETE /reminders/{id}` | Gestionan título, fecha de inicio (`start_date`), hora local (`at_time`), frecuencia (`once`, `daily`, `weekly`) y activación (`enabled`). |
+| `GET /reminders/due` | Avisos propios activos dentro de su ventana de una hora. La consulta es pasiva y no renueva la inactividad. |
+
+El contenido y la conclusión de cada entrada admiten hasta 12.000 caracteres cada uno. Una entrada acepta hasta 20 escrituras y 10 colecciones. Las notas admiten exactamente una escritura. La actividad guarda el tipo, fecha, hora y un identificador de destino, sin títulos ni textos privados.

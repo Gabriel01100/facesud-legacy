@@ -1,3 +1,4 @@
+import { recordCollection } from "../study/api";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { changeCollectionItem, deleteCollection, getCollectionItems, saveCollection } from "./api";
@@ -56,7 +57,10 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
   useEffect(() => {
     const controller = new AbortController();
     void getCollectionItems(collection.id, controller.signal).then((loaded) => {
-      if (!controller.signal.aborted) setItems(loaded);
+      if (!controller.signal.aborted) {
+        setItems(loaded);
+        void recordCollection(collection.id, controller.signal).catch(() => undefined);
+      }
     }).catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
   }, [collection.id, retry]);
@@ -120,11 +124,11 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
   );
 }
 
-export default function Collections({ collections, references, renderCard, onChange, onRemove }: {
-  collections: Collection[]; references: Scripture[]; renderCard: RenderCard;
+export default function Collections({ collections, references, renderCard, onChange, onRemove, initialCollectionId }: {
+  initialCollectionId?: string; collections: Collection[]; references: Scripture[]; renderCard: RenderCard;
   onChange: (item: Collection) => void; onRemove: (id: string) => void;
 }) {
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(initialCollectionId ?? "");
   const [form, setForm] = useState<"new" | "edit">();
   const selected = collections.find((item) => item.id === selectedId);
 
@@ -145,6 +149,7 @@ export default function Collections({ collections, references, renderCard, onCha
             {collections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </div>}
+      {selectedId && !selected && <p className="workspace-panel-copy">La colección no está disponible.</p>}
       {selected && <CollectionContents key={selected.id} collection={selected} references={references} renderCard={renderCard}
         onDelete={() => { onRemove(selected.id); setSelectedId(""); setForm(undefined); }} />}
     </>
