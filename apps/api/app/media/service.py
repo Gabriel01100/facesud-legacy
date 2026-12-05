@@ -1,10 +1,11 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.media.images import InvalidImageError, normalize_image
+from app.media.images import normalize_image
 import app.media.lifecycle  # noqa: F401 — register commit/rollback cleanup for all media purposes
 from app.media.storage import MediaStorage, MediaStorageError
 from app.models.identity import Account, AccountStatus
@@ -46,32 +47,23 @@ def upload_post_image(
     current_count = db.scalar(select(func.count(MediaAsset.id)).where(MediaAsset.post_id == post_id)) or 0
     if current_count >= settings.media_max_post_images:
         raise MediaRuleError("The post has reached its image limit.", status_code=409)
-    try:
-        normalized, width, height = normalize_image(raw_content)
-    except InvalidImageError:
-        raise
+    return store_post_image(db, storage, post, normalize_image(raw_content))
+
+
+def store_post_image(
+    db: Session, storage: MediaStorage, post: Post, image: tuple[bytes, int, int],
+) -> MediaAsset:
+    """Attach an already normalized image to a post authorized by the caller."""
+    normalized, width, height = image
     key = f"{uuid.uuid4().hex}.webp"
     storage.put(key, normalized, "image/webp")
     db.info.setdefault("media_pending_uploads", []).append((storage, key))
     asset = MediaAsset(
-        owner_account_id=account_id,
-        post_id=post_id,
-        storage_key=key,
-        purpose="post_image",
-        content_type="image/webp",
-        byte_size=len(normalized),
-        width=width,
-        height=height,
+        owner_account_id=post.author_account_id, post_id=post.id, storage_key=key, purpose="post_image",
+        content_type="image/webp", byte_size=len(normalized), width=width, height=height, created_at=datetime.now(UTC),
     )
     db.add(asset)
-    try:
-        db.flush()
-    except Exception:
-        storage.delete(key)
-        db.info["media_pending_uploads"] = [
-            item for item in db.info.get("media_pending_uploads", []) if item[1] != key
-        ]
-        raise
+    db.flush()
     return asset
 
 

@@ -30,18 +30,30 @@ class ScriptureItem(BaseModel):
         })
 
 
+class DailyVerse(BaseModel):
+    text: str
+    edition: str
+    source_url: str
+
+
 class DailyItem(BaseModel):
     day: date
     timezone: str
     scripture: ScriptureItem
+    excerpt: DailyVerse | None = None
 
 
 class CollectionDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    visibility: Literal["private", "public"] = "private"
 
 
 class CollectionItem(CollectionDraft):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
+
+
+class PublicCollection(CollectionItem):
+    references: list[ScriptureItem]

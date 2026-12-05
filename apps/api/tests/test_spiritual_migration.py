@@ -65,6 +65,12 @@ def test_spiritual_migration_upgrade_and_downgrade(monkeypatch):
         with engine.connect() as connection:
             assert inspect(connection).has_table("community_sectors")
             assert "sector_id" in {column["name"] for column in inspect(connection).get_columns("social_posts")}
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE social_posts SET body = '', image_only = TRUE WHERE id = :id"), {"id": post_id})
+        command.downgrade(config, "0026_community_accounts")
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT body FROM social_posts WHERE id = :id"),
+                                     {"id": post_id}) == "Publicación con imágenes"
         command.downgrade(config, "0025_reading_plans")
         with engine.connect() as connection:
             assert not inspect(connection).has_table("community_sectors")

@@ -1,11 +1,13 @@
 import { recordScripture } from "../study/api";
 import { useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
 import {
-  changeFavorite, getCollections, getDaily, getFavorites, getReferences, getSpiritualPosts, shareScripture,
+  changeFavorite, getCollections, getFavorites, getReferences, getSpiritualPosts,
 } from "./api";
-import type { Collection, DailyScripture, SpiritualPostPage } from "./api";
+import type { Collection, SpiritualPostPage } from "./api";
 import Collections from "./Collections";
+import PublicCollections from "./PublicCollections";
+import DailyScripture, { VerseQuotation } from "./DailyScripture";
+import ShareScriptureForm from "./ShareScriptureForm";
 import { filterScriptures, passageLabel, works } from "./references";
 import type { Scripture, Work } from "./references";
 import ScriptureCitation from "./ScriptureCitation";
@@ -15,53 +17,10 @@ const sections = {
   explore: "Explorar escrituras",
   favorites: "Mis favoritas",
   collections: "Mis colecciones",
+  public: "Colecciones públicas",
   posts: "Mis publicaciones espirituales",
 } as const;
 type Section = keyof typeof sections;
-
-function Daily({ renderCard }: { renderCard: (item: Scripture) => ReactNode }) {
-  const [daily, setDaily] = useState<DailyScripture>();
-  const [error, setError] = useState("");
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let pending = false;
-    async function load() {
-      if (document.hidden || pending) return;
-      pending = true;
-      try {
-        const item = await getDaily(controller.signal);
-        if (!controller.signal.aborted) { setDaily(item); setError(""); }
-      } catch (cause) {
-        if (!controller.signal.aborted) setError((cause as Error).message);
-      } finally {
-        pending = false;
-      }
-    }
-    void load();
-    const timer = window.setInterval(load, 60_000);
-    document.addEventListener("visibilitychange", load);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", load);
-    };
-  }, [version]);
-
-  if (error) return <><p role="alert" className="feedback error">{error}</p>
-    <button className="feed-action" onClick={() => { setError(""); setVersion(version + 1); }}>Reintentar</button></>;
-  if (!daily) return <p role="status">Cargando escritura del día…</p>;
-
-  return (
-    <>
-      <time className="spiritual-day" dateTime={daily.day}>
-        {new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(daily.day))}
-      </time>
-      {renderCard(daily.scripture)}
-    </>
-  );
-}
 
 function MySpiritualPosts() {
   const [page, setPage] = useState<SpiritualPostPage>();
@@ -112,42 +71,8 @@ function MySpiritualPosts() {
   );
 }
 
-function ShareForm({ passage, onCancel, onPublish }: {
-  passage: Scripture; onCancel: () => void; onPublish: (id: string) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const body = String(new FormData(event.currentTarget).get("reflection")).trim();
-    setError("");
-    setBusy(true);
-    try {
-      onPublish((await shareScripture(passage.id, body)).id);
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="profile-form spiritual-form" onSubmit={submit} aria-label={`Compartir ${passageLabel(passage)}`}>
-      <label htmlFor="scripture-reflection">Reflexión personal (opcional)</label>
-      <textarea id="scripture-reflection" name="reflection" maxLength={2000} disabled={busy} />
-      <p className="workspace-panel-copy">La escritura y tu reflexión se publicarán en el feed de amigos.</p>
-      {error && <p className="feedback error" role="alert">{error}</p>}
-      <div className="spiritual-actions">
-        <button className="primary-button" disabled={busy}>{busy ? "Publicando…" : "Publicar en Inicio"}</button>
-        <button className="feed-action" type="button" disabled={busy} onClick={onCancel}>Cancelar</button>
-      </div>
-    </form>
-  );
-}
-
-export default function SpiritualWorkspace({ initialCollectionId }: { initialCollectionId?: string }) {
-  const [section, setSection] = useState<Section>(initialCollectionId ? "collections" : "daily");
+export default function SpiritualWorkspace({ initialCollectionId, publicRoute }: { initialCollectionId?: string; publicRoute?: { id?: string } }) {
+  const [section, setSection] = useState<Section>(publicRoute ? "public" : initialCollectionId ? "collections" : "daily");
   const [references, setReferences] = useState<Scripture[]>();
   const [favorites, setFavorites] = useState<Scripture[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -200,7 +125,7 @@ export default function SpiritualWorkspace({ initialCollectionId }: { initialCol
               setComposer((current) => current === passage.id ? undefined : passage.id);
             }}>Compartir</button>
         </div>
-        {composer === passage.id && <ShareForm passage={passage} onCancel={() => setComposer(undefined)}
+        {composer === passage.id && <ShareScriptureForm passage={passage} onCancel={() => setComposer(undefined)}
           onPublish={(id) => { setComposer((current) => current === passage.id ? undefined : current); setPublished(id); }} />}
       </article>
     );
@@ -223,13 +148,13 @@ export default function SpiritualWorkspace({ initialCollectionId }: { initialCol
         </p>}
         {notice && <p className="feedback success" role="status">{notice}</p>}
         {error && <p className="feedback error" role="alert">{error}</p>}
-        {section === "posts" ? <MySpiritualPosts /> : !references ? (
+        {section === "posts" ? <MySpiritualPosts /> : section === "public" ? <PublicCollections selected={publicRoute?.id} /> : !references ? (
           loadError ? <><p className="feedback error" role="alert">{loadError}</p>
             <button className="feed-action" onClick={() => { setLoadError(""); setAttempt(attempt + 1); }}>Reintentar</button></>
             : <p role="status">Cargando escrituras…</p>
         ) : (
           <>
-            {section === "daily" && <Daily renderCard={renderCard} />}
+            {section === "daily" && <DailyScripture renderCard={(passage, excerpt) => <>{excerpt && <VerseQuotation excerpt={excerpt} />}{renderCard(passage)}</>} />}
             {section === "explore" && <>
               <div className="spiritual-filters">
                 <div className="spiritual-picker">

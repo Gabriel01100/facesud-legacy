@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Integer, Index, Text, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Integer, Index, Text, Uuid, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -17,7 +17,7 @@ class Post(Base):
         Index("ix_social_posts_unit_created", "unit_id", "created_at", "id"),
         Index("ix_social_posts_author_created", "author_account_id", "created_at"),
         CheckConstraint("scripture_id IS NULL OR unit_id IS NULL", name="ck_post_scripture_personal"),
-        CheckConstraint("scripture_id IS NOT NULL OR length(body) > 0", name="ck_post_has_content"),
+        CheckConstraint("scripture_id IS NOT NULL OR length(body) > 0 OR image_only", name="ck_post_has_content"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -32,6 +32,7 @@ class Post(Base):
         Integer, ForeignKey("spiritual_references.id", name="fk_post_scripture", ondelete="RESTRICT"),
     )
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    image_only: Mapped[bool] = mapped_column(default=False, server_default=false())
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(

@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import and_, case, delete, or_, select
+from sqlalchemy import and_, case, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -136,3 +136,17 @@ def send_message(db: Session, *, account_id: UUID, request_id: UUID, body: str) 
     db.add(message)
     db.flush()
     return message
+
+
+def latest_seen_message(db: Session, request_id: UUID, sender_id: UUID) -> UUID | None:
+    return db.scalar(select(PrivateMessage.id).where(
+        PrivateMessage.request_id == request_id, PrivateMessage.sender_id == sender_id, PrivateMessage.read_at.is_not(None),
+    ).order_by(PrivateMessage.created_at.desc(), PrivateMessage.id.desc()).limit(1))
+
+
+def mark_messages_read(db: Session, *, account_id: UUID, request_id: UUID, message_ids: list[UUID]):
+    require_conversation(db, account_id=account_id, request_id=request_id, lock=True)
+    db.execute(update(PrivateMessage).where(
+        PrivateMessage.request_id == request_id, PrivateMessage.sender_id != account_id,
+        PrivateMessage.id.in_(message_ids), PrivateMessage.read_at.is_(None),
+    ).values(read_at=datetime.now(UTC)))

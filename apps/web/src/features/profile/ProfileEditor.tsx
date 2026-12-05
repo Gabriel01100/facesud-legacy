@@ -8,7 +8,7 @@ import {
   updateMyProfile,
   uploadMyAvatar,
 } from "./api";
-import { memberLabels } from "./types";
+import { activityLabels, maritalLabels, memberLabels } from "./types";
 import type { MemberLabel, Profile } from "./types";
 import { notifyProfileUpdated } from "./events";
 import { toProfileUpdate } from "./form";
@@ -66,11 +66,19 @@ export default function ProfileEditor() {
       if ((place || start || end) && (!place || !start || !end || end < start)) {
         throw new Error("Completá el lugar y las dos fechas de misión. La fecha final debe ser igual o posterior a la inicial.");
       }
+      const age = String(data.get("presentation_age") ?? "");
+      const recommend = data.get("temple_recommend");
       const updated = await updateMyProfile({
         ...toProfileUpdate({ displayName, username, bio }),
         calling: String(data.get("calling") ?? "").trim() || null,
         member_label: data.get("member_label") as MemberLabel,
         mission: place ? { place, start, end } : null,
+        presentation: {
+          member_activity: (data.get("member_activity") || null) as keyof typeof activityLabels | null,
+          presentation_age: age ? Number(age) : null,
+          temple_recommend: recommend === "yes" ? true : recommend === "no" ? false : null,
+          marital_status: (data.get("marital_status") || null) as keyof typeof maritalLabels | null,
+        },
       });
       setProfile(updated);
       setDisplayName(updated.display_name ?? "");
@@ -244,6 +252,28 @@ export default function ProfileEditor() {
               <input id="profile-mission-end" name="mission_end" type="date" defaultValue={profile?.mission?.end ?? ""} />
             </fieldset>
 
+            <fieldset className="profile-mission">
+              <legend>Presentación opcional</legend>
+              <p className="workspace-panel-copy">Quienes puedan abrir tu perfil verán los datos que completes.</p>
+              <label htmlFor="presentation-activity">Actividad como miembro</label>
+              <select id="presentation-activity" name="member_activity" defaultValue={profile?.presentation?.member_activity ?? ""}>
+                <option value="">Sin indicar</option>
+                {Object.entries(activityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <label htmlFor="presentation-age">Edad de presentación</label>
+              <input id="presentation-age" name="presentation_age" type="number" min={12} max={120}
+                defaultValue={profile?.presentation?.presentation_age ?? ""} />
+              <label htmlFor="presentation-recommend">Recomendación para el templo</label>
+              <select id="presentation-recommend" name="temple_recommend"
+                defaultValue={profile?.presentation?.temple_recommend === true ? "yes" : profile?.presentation?.temple_recommend === false ? "no" : ""}>
+                <option value="">Sin indicar</option><option value="yes">Sí</option><option value="no">No</option>
+              </select>
+              <label htmlFor="presentation-marital">Estado civil</label>
+              <select id="presentation-marital" name="marital_status" defaultValue={profile?.presentation?.marital_status ?? ""}>
+                <option value="">Sin indicar</option>
+                {Object.entries(maritalLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </fieldset>
             <div className="profile-readonly-grid">
               <div>
                 <span>Cuenta creada</span>

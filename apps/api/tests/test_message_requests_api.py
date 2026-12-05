@@ -204,3 +204,29 @@ def test_conversation_forward_paging_does_not_skip_a_burst(dated_community):
     assert newer["next_after"] is None
     assert reader.get(messages, params={"after": newer["items"][-1]["id"]}).json()["items"] == []
     assert reader.get(messages, params={"after": oldest["next_after"], "before": newer["items"][-1]["id"]}).status_code == 422
+
+
+def test_read_receipts_only_record_messages_read_by_the_recipient(dated_community):
+    (sender, recipient, outsider), (sender_headers, recipient_headers, outsider_headers), _, _ = dated_community
+    post_id = make_post(recipient, recipient_headers, "Contenido visible")
+    assert sender.post(REQUESTS, json={"kind": "post", "content_id": post_id}, headers=sender_headers).status_code == 204
+    request_id = recipient.get(REQUESTS).json()["items"][0]["id"]
+    path = f"{REQUESTS}/{request_id}/messages"
+    assert recipient.put(f"{REQUESTS}/{request_id}/accept", headers=recipient_headers).status_code == 204
+    first = sender.post(path, json={"body": "Primero"}, headers=sender_headers).json()
+    second = sender.post(path, json={"body": "Segundo"}, headers=sender_headers).json()
+    payload = {"message_ids": [second["id"]]}
+    assert recipient.get(path).json()["items"][-1]["is_read"] is False
+    assert sender.get(path).json()["seen_message_id"] is None
+    assert outsider.put(f"{path}/read", json=payload, headers=outsider_headers).status_code == 404
+    assert sender.put(f"{path}/read", json=payload, headers=sender_headers).status_code == 204
+    assert sender.get(path).json()["seen_message_id"] is None
+    assert recipient.put(f"{path}/read", json=payload, headers=ORIGIN).status_code == 403
+    assert recipient.put(f"{path}/read", json=payload, headers=recipient_headers).status_code == 204
+    assert recipient.put(f"{path}/read", json=payload, headers=recipient_headers).status_code == 204
+    receipt = sender.get(path, params={"after": second["id"]}).json()
+    assert receipt["items"] == [] and receipt["seen_message_id"] == second["id"]
+    original = sender.get(path, params={"before": second["id"]}).json()["items"][0]
+    assert original["id"] == first["id"] and original["is_read"] is False
+    assert create_block(sender, sender_headers, post_id).status_code == 204
+    assert recipient.put(f"{path}/read", json=payload, headers=recipient_headers).status_code == 404

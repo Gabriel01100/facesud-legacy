@@ -50,6 +50,8 @@ def test_daily_cutover_and_calendar_override(accounts):
     assert today.headers["vary"] == "Cookie"
     assert today.json() == friend.get(f"{PREFIX}/daily").json()
     assert today.json()["timezone"] == "America/Argentina/Buenos_Aires"
+    assert today.json()["excerpt"]["edition"] == "Reina Valera 1909"
+    assert today.json()["excerpt"]["text"].strip()
 
     with Session(engine) as db:
         before = datetime(2026, 12, 5, 2, 59, 59, tzinfo=UTC)
@@ -99,7 +101,7 @@ def test_collections_are_private_and_support_crud(accounts):
     created = owner.post(endpoint, json={"name": "  Fe  ", "description": "Apuntes"}, headers=owner_headers)
     assert created.status_code == 201
     data = created.json()
-    assert data.keys() == {"id", "name", "description"}
+    assert data.keys() == {"id", "name", "description", "visibility"}
     assert data["name"] == "Fe"
     url = f"{endpoint}/{data['id']}"
     items = f"{url}/references"
@@ -111,7 +113,7 @@ def test_collections_are_private_and_support_crud(accounts):
         assert friend.request(method, path, json=payload, headers=other_headers).status_code == 404
     assert owner.get(f"{endpoint}/{uuid4()}/references").status_code == 404
     edited = owner.put(url, json={"name": "Esperanza", "description": "Lecturas"}, headers=owner_headers)
-    assert edited.json() == {"id": data["id"], "name": "Esperanza", "description": "Lecturas"}
+    assert edited.json() == {"id": data["id"], "name": "Esperanza", "description": "Lecturas", "visibility": "private"}
     assert owner.put(f"{items}/999999", headers=owner_headers).status_code == 404
     assert owner.put(f"{items}/1", headers=owner_headers).status_code == 204
     assert owner.put(f"{items}/1", headers=owner_headers).status_code == 204
@@ -166,3 +168,31 @@ def test_spiritual_post_uses_feed_interactions_visibility_and_review(accounts, m
                       json={"decision": "hide", "note": "Prueba."}, headers=moderator_headers).status_code == 204
     assert owner.get(f"{POSTS}/{post['id']}").status_code == 404
     assert len(owner.get(f"{FEED}?mine_scriptures=true").json()["items"]) == 1
+
+
+def test_public_collections_are_read_only_and_revert_to_private(accounts):
+    (owner, friend, outsider), emails, _, _ = accounts
+    owner_headers = headers(owner, emails[0])
+    friend_headers = headers(friend, emails[1])
+    public = f"{PREFIX}/public-collections"
+    assert outsider.get(public).status_code == 401
+    headers(outsider, emails[2])
+    assert outsider.get(public).json() == []
+    collections = f"{PREFIX}/collections"
+    created = owner.post(collections, json={"name": "Referencias"}, headers=owner_headers).json()
+    own_path = f"{collections}/{created['id']}"
+    public_path = f"{public}/{created['id']}"
+    assert friend.get(public_path).status_code == 404
+    assert owner.put(f"{own_path}/references/1", headers=owner_headers).status_code == 204
+    assert owner.put(own_path, json={"name": "Referencias", "visibility": "public"}, headers=owner_headers).status_code == 200
+    assert owner.put(own_path, json={"name": "Referencias"}, headers=owner_headers).json()["visibility"] == "public"
+    assert outsider.get(public).json()[0]["id"] == created["id"]
+    read = outsider.get(public_path)
+    assert read.headers["cache-control"] == "no-store"
+    assert read.json()["references"][0]["id"] == 1
+    assert "account_id" not in read.json()
+    assert friend.get(f"{own_path}/references").status_code == 404
+    assert friend.put(own_path, json={"name": "Cambio"}, headers=friend_headers).status_code == 404
+    assert owner.put(own_path, json={"name": "Referencias", "visibility": "private"}, headers=owner_headers).status_code == 200
+    assert outsider.get(public_path).status_code == 404
+    assert outsider.get(public).json() == []

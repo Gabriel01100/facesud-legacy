@@ -1,18 +1,19 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
-from app.api.schemas.scripture import CollectionDraft, CollectionItem, DailyItem, ScriptureItem, Work
+from app.api.schemas.scripture import CollectionDraft, CollectionItem, DailyItem, DailyVerse, PublicCollection, ScriptureItem, Work
 from app.core.database import get_db
 from app.models.identity import UserSession
 from app.models.scripture import ScriptureCollection, ScriptureCollectionItem, ScriptureFavorite, ScriptureReference
 from app.spiritual.catalog import PILOT_ZONE
+from app.spiritual.daily_verses import EDITION, SOURCE_URL, daily_verse
 from app.spiritual.service import (
     collection_references, collections_for, favorites, list_references, owned_collection,
-    reference_of_day, remove_reference, save_reference,
+    public_collections, reference_of_day, remove_reference, save_reference,
 )
 from app.study.activity import record_activity, remove_activity
 
@@ -38,7 +39,11 @@ def daily(_session: UserSession = Depends(get_passive_session), db: Session = De
     day, reference = reference_of_day(db, datetime.now(UTC))
     if reference is None:
         raise HTTPException(503, "La escritura del día no está disponible.")
-    return DailyItem(day=day, timezone=PILOT_ZONE.key, scripture=ScriptureItem.from_reference(reference))
+    verse = daily_verse(reference)
+    return DailyItem(
+        day=day, timezone=PILOT_ZONE.key, scripture=ScriptureItem.from_reference(reference),
+        excerpt=DailyVerse(text=verse, edition=EDITION, source_url=SOURCE_URL) if verse else None,
+    )
 
 
 @router.get("/references", response_model=list[ScriptureItem])
@@ -87,6 +92,8 @@ def update_collection(collection_id: UUID, data: CollectionDraft, session: UserS
     collection = _collection(db, session.account_id, collection_id, lock=True)
     collection.name = data.name
     collection.description = data.description
+    if "visibility" in data.model_fields_set:
+        collection.visibility = data.visibility
     db.flush()
     record_activity(db, session.account_id, "collection_updated", collection.id)
     return collection
@@ -121,3 +128,24 @@ def delete_collection_reference(collection_id: UUID, reference_id: int = Path(ge
     _collection(db, session.account_id, collection_id, lock=True)
     if remove_reference(db, ScriptureCollectionItem, collection_id=collection_id, reference_id=reference_id):
         record_activity(db, session.account_id, "collection_updated", collection_id)
+
+@router.get("/public-collections", response_model=list[CollectionItem])
+def list_public_collections(
+    offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(25, ge=1, le=50),
+    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+):
+    query = public_collections(session.account_id).order_by(ScriptureCollection.name, ScriptureCollection.id)
+    return list(db.scalars(query.offset(offset).limit(limit)))
+
+
+@router.get("/public-collections/{collection_id}", response_model=PublicCollection)
+def get_public_collection(
+    collection_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+):
+    collection = db.scalar(public_collections(session.account_id).where(
+        ScriptureCollection.id == collection_id,
+    ).with_for_update(of=ScriptureCollection, read=True))
+    if collection is None:
+        raise HTTPException(404, "La colección no está disponible.")
+    refs = [ScriptureItem.from_reference(reference) for reference in collection_references(db, collection_id)]
+    return PublicCollection(**CollectionItem.model_validate(collection).model_dump(), references=refs)

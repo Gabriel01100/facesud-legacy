@@ -1,3 +1,4 @@
+import { publicCollectionUrl } from "./PublicCollections";
 import { recordCollection } from "../study/api";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -22,7 +23,7 @@ function CollectionForm({ selected, onSaved, onCancel }: {
     setBusy(true);
     setError("");
     try {
-      onSaved(await saveCollection({ name, description: String(fields.get("description")).trim() }, selected?.id));
+      onSaved(await saveCollection({ name, description: String(fields.get("description")).trim(), visibility: fields.get("visibility") === "public" ? "public" : "private" }, selected?.id));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -36,6 +37,11 @@ function CollectionForm({ selected, onSaved, onCancel }: {
       <input id="collection-name" name="name" defaultValue={selected?.name} required maxLength={80} disabled={busy} />
       <label htmlFor="collection-description">Descripción (opcional)</label>
       <textarea id="collection-description" name="description" defaultValue={selected?.description} maxLength={300} disabled={busy} />
+      <label htmlFor="collection-visibility">Visibilidad</label>
+      <select id="collection-visibility" name="visibility" defaultValue={selected?.visibility ?? "private"} disabled={busy}>
+        <option value="private">Privada · solo vos</option>
+        <option value="public">Pública · cuentas de FaceSud</option>
+      </select>
       {error && <p role="alert" className="feedback error">{error}</p>}
       <div className="spiritual-actions">
         <button className="primary-button" disabled={busy}>Guardar colección</button>
@@ -97,6 +103,9 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
   const chosen = available.find((item) => String(item.id) === chosenId);
   return (
     <div className="collection-contents">
+      {collection.visibility === "public" && <div className="spiritual-actions">
+        <a className="feed-action" href={publicCollectionUrl(collection.id)}>Abrir vista pública</a>
+      </div>}
       {collection.description && <p className="collection-description">{collection.description}</p>}
       {error && <p role="alert" className="feedback error">{error}</p>}
       {items === undefined ? (error ? <button className="feed-action" onClick={() => { setError(""); setRetry(retry + 1); }}>Reintentar</button>
@@ -134,7 +143,7 @@ export default function Collections({ collections, references, renderCard, onCha
 
   return (
     <>
-      <p className="workspace-panel-copy">Solo vos podés ver tus colecciones.</p>
+      <p className="workspace-panel-copy">Elegí si querés mantener cada colección privada o compartirla con otras cuentas de FaceSud.</p>
       <div className="spiritual-actions">
         <button className="feed-action" onClick={() => setForm("new")}>Nueva colección</button>
         {selected && <button className="feed-action" onClick={() => setForm("edit")}>Editar colección</button>}

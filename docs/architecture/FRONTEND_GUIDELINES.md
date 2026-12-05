@@ -55,3 +55,5 @@ Inicio contiene el feed, las notificaciones y la moderación de contenido. Comun
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 
 Espiritualidad agrupa escritura del día, exploración, favoritos, colecciones y publicaciones espirituales propias. Las referencias usan el mismo componente visual en Espiritualidad, el feed y la cola de moderación. El enlace abre la Biblioteca del Evangelio y la reflexión del autor tiene una etiqueta propia.
+
+Inicio reutiliza la escritura del día de Espiritualidad con acceso rápido para guardar y compartir. El sistema visual compartido distingue los CTA principales rellenos, los secundarios con borde y las acciones destructivas. Se mantiene la paleta de FaceSud, el foco visible y los estados deshabilitados claros. El compositor admite publicaciones con texto, imágenes o ambos y conserva el borrador si la carga falla.

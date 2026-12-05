@@ -6,7 +6,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.api.schemas.profile import CommunityProfileResponse, MissionDetails, ProfileResponse, ProfileUpdateRequest
+from app.api.schemas.profile import (
+    CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
+)
 from app.core.config import settings
 from app.core.database import get_db
 from app.friends.service import accepted_friend_account
@@ -33,6 +35,7 @@ def _display_profile(profile, avatar_url: str | None) -> CommunityProfileRespons
     mission = None
     if profile and profile.mission_place and profile.mission_start and profile.mission_end:
         mission = MissionDetails(place=profile.mission_place, start=profile.mission_start, end=profile.mission_end)
+    presentation = PresentationFields.model_validate(profile) if profile else None
     return CommunityProfileResponse(
         display_name=profile.display_name if profile else None,
         username=profile.username if profile else None,
@@ -41,6 +44,7 @@ def _display_profile(profile, avatar_url: str | None) -> CommunityProfileRespons
         calling=profile.calling if profile else None,
         member_label=profile.member_label if profile else "member",
         mission=mission,
+        presentation=presentation if presentation and presentation.model_dump(exclude_none=True) else None,
     )
 
 

@@ -43,7 +43,7 @@ def test_profile_card_returns_approved_fields_and_protects_avatar(community):
     assert response.status_code == 200
     assert response.json() == {
         "display_name": "Autora", "username": "autora", "bio": "Biografía privada",
-        "avatar_url": f"{url}/avatar", "calling": None, "member_label": "member", "mission": None,
+        "avatar_url": f"{url}/avatar", "calling": None, "member_label": "member", "mission": None, "presentation": None,
     }
     avatar = reader.get(f"{url}/avatar")
     assert avatar.status_code == 200
@@ -127,7 +127,10 @@ def test_profile_details_are_editable_and_friend_view_requires_an_active_friends
     post_id = make_post(author, author_headers, "Perfil con datos")
     visible = reader.get(profile_url("post", post_id)).json()
     assert visible["mission"] == mission
-    assert set(visible) == {"display_name", "username", "bio", "avatar_url", "calling", "member_label", "mission"}
+    assert visible["presentation"] is None
+    assert set(visible) == {
+        "display_name", "username", "bio", "avatar_url", "calling", "member_label", "mission", "presentation",
+    }
 
     path = "/api/v1/friends"
     assert reader.post(path, json={"kind": "post", "content_id": post_id}, headers=reader_headers).status_code == 204
@@ -147,3 +150,29 @@ def test_profile_details_are_editable_and_friend_view_requires_an_active_friends
     assert cleared.status_code == 200
     assert cleared.json()["mission"] is None
     assert cleared.json()["calling"] == "Instructor de jóvenes"
+
+
+def test_presentation_follows_profile_access_and_can_be_cleared(community):
+    (reader, author, _), (reader_headers, author_headers, _), _, _ = community
+    base = "/api/v1/profile"
+    presentation = {
+        "member_activity": "inactive", "presentation_age": 31,
+        "temple_recommend": False, "marital_status": "widowed",
+    }
+    saved = author.patch(f"{base}/me", json={"presentation": presentation}, headers=author_headers)
+    assert saved.status_code == 200
+    assert saved.json()["presentation"] == presentation
+    assert "birth_date" not in saved.json()
+    post_id = make_post(author, author_headers, "Perfil")
+    url = profile_url("post", post_id)
+    # The reader can open profiles in this community before becoming a friend.
+    assert reader.get(url).json()["presentation"] == presentation
+    assert author.patch(
+        f"{base}/me", json={"presentation": {"presentation_age": 9}}, headers=author_headers,
+    ).status_code == 422
+    changed = author.patch(f"{base}/me", json={"presentation": {"marital_status": None}}, headers=author_headers)
+    assert changed.json()["presentation"] == {**presentation, "marital_status": None}
+    assert author.patch(f"{base}/me", json={"presentation": None}, headers=author_headers).status_code == 200
+    assert reader.get(url).json()["presentation"] is None
+    assert create_block(reader, reader_headers, post_id).status_code == 204
+    assert reader.get(url).status_code == 404

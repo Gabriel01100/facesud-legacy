@@ -39,6 +39,10 @@ function currentWorkspaceView() {
     return { id: "mi-estudio" as const, name: "Planes de lectura", readingPath: id.slice(19) };
   }
   if (id.startsWith("mi-estudio/")) return { id: "mi-estudio" as const, name: "Mi estudio", studyPath: id.slice(11) };
+  const publicCollection = /^espiritualidad\/coleccion-publica\/([0-9a-f-]{36})$/i.exec(id);
+  if (id === "espiritualidad/colecciones-publicas" || publicCollection) {
+    return { id: "espiritualidad" as const, name: "Espiritualidad", publicCollections: { id: publicCollection?.[1] } };
+  }
   const collection = /^espiritualidad\/coleccion\/([0-9a-f-]{36})$/i.exec(id);
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
@@ -74,6 +78,7 @@ export default function App() {
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
   const [email, setEmail] = useState("");
+  const authEmail = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [verificationToken, setVerificationToken] = useState(
@@ -284,6 +289,7 @@ export default function App() {
     window.history.replaceState({}, "", next === "reset-confirm" ? "/reset-password" : next === "verify" ? "/verify-email" : "/");
   }
 
+  const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
   const studyPath = "studyPath" in view ? view.studyPath : undefined;
@@ -331,8 +337,8 @@ export default function App() {
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && <CommunityFeed key={"postId" in view ? view.postId : "home"}
               initialPostId={"postId" in view ? view.postId : undefined} />}
-            {view.id === "espiritualidad" && <SpiritualWorkspace key={collectionId ?? "spiritual"}
-              initialCollectionId={collectionId} />}
+            {view.id === "espiritualidad" && <SpiritualWorkspace key={publicRoute?.id ?? (publicRoute ? "public-collections" : collectionId ?? "spiritual")}
+              initialCollectionId={collectionId} publicRoute={publicRoute} />}
             {view.id === "mi-estudio" && (readingPath !== undefined
               ? <ReadingWorkspace key={readingPath} path={readingPath}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />
@@ -379,7 +385,7 @@ export default function App() {
                   {["login", "register", "reset-request"].includes(mode) && (
                     <>
                       <label htmlFor="email">Correo electrónico</label>
-                      <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
+                      <input ref={authEmail} id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
                   {mode === "register" && (
@@ -392,7 +398,13 @@ export default function App() {
 
                   {["login", "register", "reset-confirm"].includes(mode) && (
                     <>
-                      <label htmlFor="password">{mode === "reset-confirm" ? "Nueva contraseña" : "Contraseña"}</label>
+                      <div className="auth-password-heading">
+                        <label htmlFor="password">{mode === "reset-confirm" ? "Nueva contraseña" : "Contraseña"}</label>
+                        {mode === "login" && <button type="button" className="text-button" disabled={loading} onClick={() => {
+                          switchMode("reset-request");
+                          authEmail.current?.focus();
+                        }}>Olvidé mi contraseña</button>}
+                      </div>
                       <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : "Mínimo 12 caracteres"} minLength={mode === "login" ? 1 : 12} required />
                     </>
                   )}
@@ -414,11 +426,10 @@ export default function App() {
                   </button>
                 </form>
 
-                <div className="secondary-actions">
-                  {mode === "login" && <button type="button" className="text-button" onClick={() => switchMode("reset-request")}>¿Olvidaste tu contraseña?</button>}
+                {mode !== "login" && <div className="secondary-actions">
                   {mode === "verify" && <button type="button" className="text-button" onClick={resendVerification} disabled={loading || !email}>Reenviar correo de verificación</button>}
-                  {mode !== "login" && <button type="button" className="text-button muted" onClick={() => switchMode("login")}>Volver al inicio de sesión</button>}
-                </div>
+                  <button type="button" className="text-button muted" disabled={loading} onClick={() => switchMode("login")}>Volver al inicio de sesión</button>
+                </div>}
                 {mode === "register" && <p className="password-hint">La contraseña debe tener al menos 12 caracteres.</p>}
             </>
           </section>

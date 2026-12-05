@@ -22,6 +22,15 @@ class MissionDetails(BaseModel):
         return self
 
 
+class PresentationFields(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    member_activity: Literal["active", "inactive"] | None = None
+    presentation_age: int | None = Field(default=None, strict=True, ge=12, le=120)
+    temple_recommend: bool | None = Field(default=None, strict=True)
+    marital_status: Literal["married", "single", "widowed", "divorced"] | None = None
+
+
 class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -32,6 +41,7 @@ class ProfileUpdateRequest(BaseModel):
     calling: str | None = Field(default=None, max_length=100)
     member_label: MemberLabel = "member"
     mission: MissionDetails | None = None
+    presentation: PresentationFields | None = None
 
     @field_validator("display_name", "bio", "calling")
     @classmethod
@@ -66,6 +76,7 @@ class CommunityProfileResponse(BaseModel):
     calling: str | None = None
     member_label: MemberLabel = "member"
     mission: MissionDetails | None = None
+    presentation: PresentationFields | None = None
 
 
 class ProfileResponse(CommunityProfileResponse):

@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, UniqueConstraint, Uuid, func
+from sqlalchemy import CheckConstraint, Date, DateTime, Boolean, ForeignKey, Integer, String, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -12,6 +12,9 @@ class UserProfile(Base):
     __table_args__ = (
         UniqueConstraint("account_id", name="uq_profiles_user_profiles_account_id"),
         UniqueConstraint("username", name="uq_profiles_user_profiles_username"),
+        CheckConstraint("member_activity IN ('active', 'inactive')", name="ck_profile_member_activity"),
+        CheckConstraint("presentation_age BETWEEN 12 AND 120", name="ck_profile_presentation_age"),
+        CheckConstraint("marital_status IN ('married', 'single', 'widowed', 'divorced')", name="ck_profile_marital_status"),
         CheckConstraint("member_label IN ('member', 'young_man', 'jas', 'mas')", name="ck_profiles_member_label"),
         CheckConstraint(
             "(mission_place IS NULL AND mission_start IS NULL AND mission_end IS NULL) OR "
@@ -28,6 +31,10 @@ class UserProfile(Base):
     display_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
     username: Mapped[str | None] = mapped_column(String(24), nullable=True)
     bio: Mapped[str | None] = mapped_column(String(280), nullable=True)
+    member_activity: Mapped[str | None] = mapped_column(String(8))
+    presentation_age: Mapped[int | None] = mapped_column(Integer)
+    temple_recommend: Mapped[bool | None] = mapped_column(Boolean)
+    marital_status: Mapped[str | None] = mapped_column(String(8))
     calling: Mapped[str | None] = mapped_column(String(100))
     member_label: Mapped[str] = mapped_column(String(16), server_default="member")
     mission_place: Mapped[str | None] = mapped_column(String(120))

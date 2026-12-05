@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/fonts/cormorant-garamond-latin-semibold-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --fs-color-primary: #167a99;
@@ -65,6 +73,9 @@ h1 span { color: var(--fs-color-primary); }
 .mode-switch button.active { color: var(--fs-color-primary); background: white; box-shadow: 0 1px 4px rgba(23, 47, 67, .1); }
 .auth-card form { display: flex; flex-direction: column; }
 .auth-card label { margin: 0 0 8px; color: #344f60; font-size: 12px; font-weight: 650; }
+.auth-password-heading { display: flex; align-items: center; justify-content: space-between; gap: .35rem .75rem; flex-wrap: wrap; margin-bottom: 8px; }
+.auth-password-heading label { margin: 0; }
+.auth-password-heading .text-button { min-height: 24px; text-decoration: underline; }
 .auth-card input { width: 100%; min-height: 46px; margin: 0 0 19px; padding: 0 13px; border: 1px solid var(--fs-color-border-strong); border-radius: 9px; outline: none; color: var(--fs-color-navy); background: #fff; font-size: 13px; transition: border-color .15s, box-shadow .15s; }
 .auth-card input::placeholder { color: #a0acb3; }
 .auth-card input:focus { border-color: var(--fs-color-primary); box-shadow: 0 0 0 3px rgba(22, 122, 153, .12); }
@@ -1367,3 +1378,155 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .unit-spaces { margin-block: 0.85rem 1rem; padding: 0.8rem; background: var(--fs-color-surface); border: 1px solid var(--fs-color-border);
   border-radius: var(--fs-radius-md); }
 .unit-spaces p { margin-block: 0; }
+
+/* Shared hierarchy and actions */
+:root {
+  --fs-color-action: #086d87;
+  --fs-color-action-hover: #075a70;
+  --fs-color-action-pressed: #064e60;
+  --fs-shadow-action: 0 2px 4px rgba(8, 82, 105, .17);
+  --fs-shadow-surface: 0 2px 4px rgba(23, 47, 67, .045);
+}
+.primary-button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--fs-color-action);
+  box-shadow: var(--fs-shadow-action);
+  font-size: .875rem;
+  line-height: 1.2;
+  letter-spacing: .005em;
+  transition: background-color .15s, box-shadow .15s, transform .15s;
+}
+.primary-button:hover:not(:disabled) { background: var(--fs-color-action-hover); box-shadow: 0 4px 10px rgba(8, 82, 105, .24); }
+.primary-button:active:not(:disabled) { background: var(--fs-color-action-pressed); box-shadow: none; }
+.primary-button:disabled { box-shadow: none; }
+.feed-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: .45rem .7rem;
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: 10px;
+  color: var(--fs-color-action-hover);
+  background: var(--fs-color-surface);
+  font-size: .79rem;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: color .15s, background-color .15s, border-color .15s;
+}
+.feed-action:hover:not(:disabled), .feed-action[aria-pressed="true"], .feed-action[aria-current="page"] {
+  border-color: var(--fs-color-banner-border);
+  color: var(--fs-color-action-pressed);
+  background-color: var(--fs-color-primary-soft);
+}
+.feed-action:disabled { cursor: not-allowed; }
+.feed-action.danger-action { color: var(--fs-color-danger); border-color: var(--fs-color-danger-border); }
+.feed-action.danger-action:hover:not(:disabled) { background: var(--fs-color-danger-surface); }
+.community-sections .feed-action, .study-sections .feed-action { border-color: transparent; background: transparent; }
+.community-sections .feed-action:hover:not(:disabled), .community-sections .feed-action[aria-pressed="true"],
+.study-sections .feed-action[aria-current="page"] { background: var(--fs-color-primary-soft); }
+.primary-button:focus-visible, .feed-action:focus-visible, .text-button:focus-visible {
+  outline-color: var(--fs-color-action);
+  outline-offset: 3px;
+}
+.workspace-main { background: var(--fs-color-background); }
+.workspace-header { border-bottom: 1px solid var(--fs-color-border-strong); padding-bottom: 1rem; }
+.workspace-nav-item { border: 1px solid transparent; font-weight: 650; }
+.workspace-nav-item[aria-current="page"] { color: var(--fs-color-action-pressed); border-color: var(--fs-color-banner-border); font-weight: 750; }
+.workspace-panel, .post-composer, .feed-post, .unit-spaces { box-shadow: var(--fs-shadow-surface); border-color: var(--fs-color-border-strong); }
+.workspace-panel h2, .feed-heading h2 { letter-spacing: -.035em; line-height: 1.2; }
+.auth-card { border-color: var(--fs-color-border-strong); box-shadow: var(--fs-shadow-card); }
+.auth-card .mode-switch button.active { color: var(--fs-color-action-hover); }
+.workspace-main :is(input, textarea, select):not([type="checkbox"], [type="file"], [type="radio"]) { border-radius: 10px; }
+.feed-heading > div:last-child { display: flex; flex-wrap: wrap; gap: .4rem; }
+.feed-heading { gap: .75rem; }
+.post-composer-footer .primary-button { min-height: 44px; }
+.post-composer label.post-image-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .85rem;
+  background: var(--fs-color-surface-subtle);
+}
+.post-image-picker-action {
+  padding: .5rem .7rem;
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: 9px;
+  color: var(--fs-color-action-hover);
+  background: var(--fs-color-surface);
+  cursor: pointer;
+}
+.post-image-picker:hover .post-image-picker-action { background: var(--fs-color-primary-soft); }
+.post-image-picker:focus-within .post-image-picker-action { outline: 2px solid var(--fs-color-action); outline-offset: 3px; }
+.post-image-picker small { align-self: center; font-weight: 500; }
+.post-image-choices { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.post-image-choices .post-image-selection { margin: 0; min-width: 0; font-size: .8rem; }
+
+.home-scripture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .55rem 1rem;
+  margin-bottom: 1rem;
+  padding: clamp(.8rem, 2vw, 1.1rem);
+  border: 1px solid var(--fs-color-banner-border);
+  border-inline-start: 4px solid var(--fs-color-action);
+  border-radius: var(--fs-radius-lg);
+  background: var(--fs-color-primary-soft);
+}
+.home-scripture h2 { margin: 0; font-size: .875rem; color: var(--fs-color-action-pressed); }
+.home-scripture .spiritual-day { color: var(--fs-color-navy); font-size: .8rem; }
+.home-scripture-passage h3 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.65rem); line-height: 1.2; letter-spacing: -.035em; }
+.home-scripture-passage p { margin: .3rem 0 0; font-size: .85rem; color: var(--fs-color-navy); }
+.home-scripture .feedback, .home-scripture .spiritual-form { grid-column: 1 / -1; margin: 0; }
+.home-scripture .spiritual-form { box-sizing: border-box; padding-top: .85rem; border-top: 1px solid var(--fs-color-banner-border); }
+@media (max-width: 540px) {
+  .feed-heading { flex-direction: column; align-items: stretch; }
+  .home-scripture { grid-template-columns: 1fr; }
+  .home-scripture .spiritual-day { grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary-button, .feed-action { transition: none; }
+  .primary-button:active:not(:disabled) { transform: none; }
+}
+
+.home-scripture-passage h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; }
+.conversation-messages .conversation-seen {
+  display: inline-block;
+  margin-inline-start: .55rem;
+  color: var(--fs-color-action-hover);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.conversation-messages { max-height: min(54vh, 34rem); overflow-y: auto; padding-inline: .25rem; }
+.daily-verse {
+  grid-column: 1 / -1;
+  margin: .25rem 0;
+  padding: .85rem 0;
+  border-block: 1px solid var(--fs-color-banner-border);
+}
+.daily-verse blockquote {
+  margin: 0;
+  color: var(--fs-color-navy);
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.daily-verse figcaption { margin-top: .6rem; color: var(--fs-color-text-secondary); font-size: .78rem; }
+.home-scripture .daily-verse { margin: 0; padding: .4rem 0; }
+.home-scripture .daily-verse blockquote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+.home-scripture .daily-verse figcaption { margin-top: .25rem; }
+.home-scripture-actions { grid-column: 1 / -1; justify-content: flex-start; }
