@@ -1,3 +1,4 @@
+import type { Scripture } from "../spiritual/references";
 import { apiUrl, authenticatedFetch } from "../../api/client";
 
 export const reportReasons = {
@@ -15,6 +16,7 @@ export type ReviewItem = {
   id: string;
   target_kind: TargetKind;
   body: string | null;
+  scripture?: Scripture;
   reason: ReportReason;
   note: string | null;
   image_urls: string[];

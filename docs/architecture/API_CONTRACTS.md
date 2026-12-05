@@ -290,3 +290,26 @@ La lectura de conversaciones admite `before` para historial y `after` para recup
 - `POST /api/v1/community/units/{unit_id}/events` requiere CSRF, permiso de revisión comunitaria y acceso vigente a la unidad. Recibe `title`, `event_type`, `starts_at` (fecha futura ISO 8601 con zona horaria) y `presiding_authority`. El evento se almacena una vez y aparece en las agendas descendientes activas.
 - `PUT /api/v1/community/events/{event_id}/response` requiere CSRF y acceso al evento vigente. Guarda `attendance` (`accepted`, `declined` o `null`) y `reminder_enabled` (booleano, independiente de la asistencia). La preferencia es privada y única por cuenta y evento.
 - `GET /api/v1/community/events/reminders` devuelve los eventos todavía accesibles que empiezan en las próximas 24 horas y cuyo recordatorio activó la cuenta. La consulta no renueva la inactividad de la sesión. El recordatorio se muestra dentro de la aplicación.
+
+### Espiritualidad
+
+Las rutas bajo `/api/v1/spiritual` requieren sesión activa, responden con `Cache-Control: no-store` y `Vary: Cookie`, y las mutaciones requieren Origin permitido y CSRF.
+
+| Método y ruta relativa | Operación |
+| --- | --- |
+| `GET /daily` | Devuelve `day`, `timezone` y `scripture`. La consulta no renueva la inactividad. |
+| `GET /references` | Lista las referencias. Acepta `work`, uno de `old_testament`, `new_testament`, `book_of_mormon`, `doctrine_covenants`, `pearl_great_price`. |
+| `GET /favorites` | Lista las referencias guardadas por el titular. |
+| `PUT /favorites/{reference_id}` | Agrega una referencia del catálogo. Devuelve 204, incluso si ya estaba guardada. |
+| `DELETE /favorites/{reference_id}` | Quita el favorito de la cuenta. Devuelve 204. |
+| `GET /collections` | Lista las colecciones privadas del titular. |
+| `POST /collections` | Crea una colección y devuelve 201. Recibe `name` (1–80 caracteres) y `description` (opcional, hasta 300). |
+| `PUT /collections/{id}` | Actualiza nombre y descripción con el mismo formato. |
+| `DELETE /collections/{id}` | Elimina la colección y sus entradas. Devuelve 204. |
+| `GET /collections/{id}/references` | Lista las referencias de una colección propia. |
+| `PUT /collections/{id}/references/{reference_id}` | Agrega una referencia del catálogo a la colección. Devuelve 204. |
+| `DELETE /collections/{id}/references/{reference_id}` | Quita la referencia de la colección. Devuelve 204. |
+
+La referencia incluye `id` numérico, `work`, `book`, `chapter`, `verse_start`, `verse_end`, `source`, `language` y `official_url`. El servidor genera el enlace desde el catálogo. Las colecciones inexistentes o ajenas devuelven 404. Agregar una referencia inexistente a favoritos o colecciones devuelve 404.
+
+`POST /api/v1/social/posts` acepta `scripture_id` junto con `audience: "friends"`. El campo `body` puede quedar vacío si la escritura es válida, o contener una reflexión de hasta 2000 caracteres. Una referencia inválida devuelve 422. Feed, publicación individual y cola de moderación devuelven `scripture` cuando corresponda. `GET /api/v1/social/feed?mine_scriptures=true` devuelve las publicaciones espirituales propias que siguen visibles y admite los cursores habituales.

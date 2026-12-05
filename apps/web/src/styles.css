@@ -1244,3 +1244,56 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   .workspace-nav-item { min-height: 44px; font-size: 0.81rem; }
   .workspace-sidebar-account { display: none; }
 }
+
+/* Spirituality */
+.spiritual-panel { display: grid; gap: 1rem; }
+.spiritual-panel > h2 { margin: 0; }
+.spiritual-panel > .workspace-panel-copy { margin: 0; }
+.spiritual-day { color: var(--fs-color-text-secondary); font-size: 0.875rem; }
+.spiritual-list, .collection-contents { display: grid; gap: 0.8rem; }
+.spiritual-card, .collection-entry {
+  min-width: 0;
+  padding: clamp(0.8rem, 2.5vw, 1.2rem);
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: var(--fs-radius-lg);
+  overflow-wrap: anywhere;
+}
+.collection-entry > .spiritual-card { padding: 0; border: 0; margin-bottom: 0.5rem; }
+.collection-description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.scripture-citation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  background: var(--fs-color-primary-soft);
+  border-radius: var(--fs-radius-md);
+}
+.scripture-citation span, .scripture-citation strong { display: block; }
+.scripture-citation span { color: var(--fs-color-navy); font-size: 0.75rem; }
+.scripture-citation strong { font-size: 1rem; margin-top: 0.2rem; }
+.scripture-citation a, .spiritual-panel a { color: var(--fs-color-primary-hover); overflow-wrap: anywhere; }
+.scripture-citation a { font-size: 0.85rem; font-weight: 650; }
+.reflection-label { margin: 1rem 0 0; font-size: 0.8rem; color: var(--fs-color-text-secondary); }
+.spiritual-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; }
+.spiritual-card > .spiritual-actions { margin-top: 0.6rem; }
+.spiritual-actions .feed-action, .spiritual-picker .feed-action { min-height: 44px; }
+.spiritual-actions .primary-button { width: auto; margin: 0; padding-inline: 0.85rem; }
+.spiritual-actions [aria-pressed="true"] { background: var(--fs-color-primary-soft); color: var(--fs-color-primary-hover); }
+.spiritual-form { margin-top: 0.6rem; max-width: 42rem; }
+.spiritual-filters { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.spiritual-picker { display: grid; gap: 0.4rem; min-width: 0; }
+.spiritual-filters > .spiritual-picker { flex: 1 1 12rem; }
+.spiritual-picker label { font-size: 0.85rem; font-weight: 700; }
+.spiritual-picker input, .spiritual-picker select {
+  max-width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: var(--fs-radius-sm);
+  color: inherit;
+  background: var(--fs-color-surface);
+  font: inherit;
+}
+.spiritual-picker button, .collection-contents > button { justify-self: start; }
