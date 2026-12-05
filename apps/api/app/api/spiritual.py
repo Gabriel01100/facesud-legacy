@@ -14,6 +14,7 @@ from app.spiritual.service import (
     collection_references, collections_for, favorites, list_references, owned_collection,
     reference_of_day, remove_reference, save_reference,
 )
+from app.study.activity import record_activity, remove_activity
 
 router = APIRouter(prefix="/api/v1/spiritual", tags=["spiritual"])
 
@@ -55,7 +56,8 @@ def get_favorites(session: UserSession = Depends(get_current_session), db: Sessi
 def add_favorite(reference_id: int = Path(ge=1, le=2_147_483_647), session: UserSession = Depends(require_csrf),
                  db: Session = Depends(get_db)):
     _reference(db, reference_id)
-    save_reference(db, ScriptureFavorite, account_id=session.account_id, reference_id=reference_id)
+    if save_reference(db, ScriptureFavorite, account_id=session.account_id, reference_id=reference_id):
+        record_activity(db, session.account_id, "favorite_saved", reference_id)
 
 
 @router.delete("/favorites/{reference_id}", status_code=204)
@@ -75,6 +77,7 @@ def create_collection(data: CollectionDraft, session: UserSession = Depends(requ
     collection = ScriptureCollection(account_id=session.account_id, **data.model_dump())
     db.add(collection)
     db.flush()
+    record_activity(db, session.account_id, "collection_updated", collection.id)
     return collection
 
 
@@ -85,12 +88,15 @@ def update_collection(collection_id: UUID, data: CollectionDraft, session: UserS
     collection.name = data.name
     collection.description = data.description
     db.flush()
+    record_activity(db, session.account_id, "collection_updated", collection.id)
     return collection
 
 
 @router.delete("/collections/{collection_id}", status_code=204)
 def delete_collection(collection_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
-    db.delete(_collection(db, session.account_id, collection_id, lock=True))
+    collection = _collection(db, session.account_id, collection_id, lock=True)
+    remove_activity(db, session.account_id, collection.id, "collection_opened", "collection_updated")
+    db.delete(collection)
 
 
 @router.get("/collections/{collection_id}/references", response_model=list[ScriptureItem])
@@ -105,11 +111,13 @@ def add_collection_reference(collection_id: UUID, reference_id: int = Path(ge=1,
                              session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
     _collection(db, session.account_id, collection_id, lock=True)
     _reference(db, reference_id)
-    save_reference(db, ScriptureCollectionItem, collection_id=collection_id, reference_id=reference_id)
+    if save_reference(db, ScriptureCollectionItem, collection_id=collection_id, reference_id=reference_id):
+        record_activity(db, session.account_id, "collection_updated", collection_id)
 
 
 @router.delete("/collections/{collection_id}/references/{reference_id}", status_code=204)
 def delete_collection_reference(collection_id: UUID, reference_id: int = Path(ge=1, le=2_147_483_647),
                                 session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
     _collection(db, session.account_id, collection_id, lock=True)
-    remove_reference(db, ScriptureCollectionItem, collection_id=collection_id, reference_id=reference_id)
+    if remove_reference(db, ScriptureCollectionItem, collection_id=collection_id, reference_id=reference_id):
+        record_activity(db, session.account_id, "collection_updated", collection_id)

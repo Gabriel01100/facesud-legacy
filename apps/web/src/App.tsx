@@ -1,3 +1,5 @@
+import StudyWorkspace from "./features/study/StudyWorkspace";
+import { StudyReminderBanner } from "./features/study/StudyReminders";
 import SpiritualWorkspace from "./features/spiritual/SpiritualWorkspace";
 import EventReminders from "./features/events/EventReminders";
 import ProfileView from "./features/profile/ProfileView";
@@ -24,6 +26,7 @@ const workspaceViews = [
   { id: "inicio", name: "Inicio" },
   { id: "comunidad", name: "Comunidad" },
   { id: "espiritualidad", name: "Espiritualidad" },
+  { id: "mi-estudio", name: "Mi estudio" },
   { id: "mensajes", name: "Mensajes" },
   { id: "configuracion", name: "Configuración" },
   { id: "seguridad", name: "Seguridad" },
@@ -31,6 +34,9 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  if (id.startsWith("mi-estudio/")) return { id: "mi-estudio" as const, name: "Mi estudio", studyPath: id.slice(11) };
+  const collection = /^espiritualidad\/coleccion\/([0-9a-f-]{36})$/i.exec(id);
+  if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
   const calendar = /^comunidad\/eventos\/([0-9a-f-]{36})$/i.exec(id);
@@ -45,6 +51,7 @@ function currentWorkspaceView() {
 export default function App() {
   const [view, setView] = useState(currentWorkspaceView);
   const [reminderRevision, setReminderRevision] = useState(0);
+  const [studyReminderRevision, setStudyReminderRevision] = useState(0);
 
   useEffect(() => {
     const update = () => setView(currentWorkspaceView());
@@ -263,6 +270,8 @@ export default function App() {
     window.history.replaceState({}, "", next === "reset-confirm" ? "/reset-password" : next === "verify" ? "/verify-email" : "/");
   }
 
+  const collectionId = "collectionId" in view ? view.collectionId : undefined;
+  const studyPath = "studyPath" in view ? view.studyPath : undefined;
   const statusText = {
     loading: "Comprobando conexión con el servidor…",
     connected: "Servicio disponible",
@@ -302,11 +311,15 @@ export default function App() {
             </header>
 
             {error && <div className="feedback error" role="alert">{error}</div>}
+            <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && <CommunityFeed key={"postId" in view ? view.postId : "home"}
               initialPostId={"postId" in view ? view.postId : undefined} />}
-            {view.id === "espiritualidad" && <SpiritualWorkspace />}
+            {view.id === "espiritualidad" && <SpiritualWorkspace key={collectionId ?? "spiritual"}
+              initialCollectionId={collectionId} />}
+            {view.id === "mi-estudio" && <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
+              onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />}
             {view.id === "comunidad" && <CommunityWorkspace
               key={"eventUnit" in view ? view.eventUnit : "community"}
               eventUnit={"eventUnit" in view ? view.eventUnit : undefined}

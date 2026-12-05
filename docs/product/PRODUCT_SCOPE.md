@@ -56,3 +56,7 @@ Las cuentas autorizadas para revisar comunidades pueden publicar eventos en las 
 ## Ecosistema espiritual — Etapa 1
 
 Escritura del día, exploración de referencias oficiales en español, favoritos, colecciones privadas y publicaciones de escrituras con reflexión opcional en el feed de amigos. La lectura del texto se realiza en la Biblioteca del Evangelio. Ver el [alcance de Espiritualidad](SPIRITUAL_ECOSYSTEM.md).
+
+## Ecosistema espiritual — Etapa 2
+
+Mi estudio incluye diario, notas, preguntas, colecciones asociadas, historial, objetivos y recordatorios en la aplicación. El contenido y el progreso son accesibles únicamente desde la cuenta que los creó. Ver [Mi estudio](SPIRITUAL_ECOSYSTEM.md#etapa-2--mi-estudio).

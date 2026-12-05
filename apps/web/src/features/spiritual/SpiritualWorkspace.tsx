@@ -1,3 +1,4 @@
+import { recordScripture } from "../study/api";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
@@ -145,8 +146,8 @@ function ShareForm({ passage, onCancel, onPublish }: {
   );
 }
 
-export default function SpiritualWorkspace() {
-  const [section, setSection] = useState<Section>("daily");
+export default function SpiritualWorkspace({ initialCollectionId }: { initialCollectionId?: string }) {
+  const [section, setSection] = useState<Section>(initialCollectionId ? "collections" : "daily");
   const [references, setReferences] = useState<Scripture[]>();
   const [favorites, setFavorites] = useState<Scripture[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -188,8 +189,9 @@ export default function SpiritualWorkspace() {
     const saved = favorites.some((item) => item.id === passage.id);
     return (
       <article className="spiritual-card" key={passage.id} aria-label={passageLabel(passage)}>
-        <ScriptureCitation scripture={passage} />
+        <ScriptureCitation scripture={passage} onOpen={() => { void recordScripture(passage.id).catch(() => undefined); }} />
         <div className="spiritual-actions">
+          <a className="feed-action" href={`#mi-estudio/notas/${passage.id}`}>Mis notas de esta escritura</a>
           <button className="feed-action" aria-pressed={saved} disabled={mutating !== undefined}
             onClick={() => void toggleFavorite(passage, saved)}>{saved ? "Quitar de favoritas" : "Guardar en favoritas"}</button>
           <button className="feed-action" aria-expanded={composer === passage.id}
@@ -247,7 +249,7 @@ export default function SpiritualWorkspace() {
             </>}
             {section === "favorites" && (favorites.length > 0 ? <div className="spiritual-list">{favorites.map(renderCard)}</div>
               : <p className="workspace-panel-copy">Todavía no guardaste escrituras favoritas.</p>)}
-            {section === "collections" && <Collections collections={collections} references={references} renderCard={renderCard}
+            {section === "collections" && <Collections initialCollectionId={initialCollectionId} collections={collections} references={references} renderCard={renderCard}
               onChange={(item) => setCollections((current) => [...current.filter((entry) => entry.id !== item.id), item]
                 .sort((a, b) => a.name.localeCompare(b.name, "es")))}
               onRemove={(id) => setCollections((current) => current.filter((item) => item.id !== id))} />}
