@@ -17,7 +17,6 @@ export type Presentation = {
   temple_recommend: boolean | null;
   marital_status: keyof typeof maritalLabels | null;
 };
-export type OwnPresentation = Presentation & { presentation_visibility: "private" | "friends" };
 
 export type CommunityProfile = {
   display_name: string | null;
@@ -31,7 +30,6 @@ export type CommunityProfile = {
 };
 
 export type Profile = CommunityProfile & {
-  presentation: OwnPresentation | null;
   account_created_at: string;
   community_unit: { name: string; kind: "branch" | "ward" | "stake" } | null;
 };

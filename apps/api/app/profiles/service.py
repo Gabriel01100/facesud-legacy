@@ -42,7 +42,7 @@ def update_profile_for_owner(
         elif field == "presentation":
             presentation = value if isinstance(value, dict) else {
                 "member_activity": None, "presentation_age": None, "temple_recommend": None,
-                "marital_status": None, "presentation_visibility": "private",
+                "marital_status": None,
             }
             for key, item in presentation.items():
                 setattr(profile, key, item)

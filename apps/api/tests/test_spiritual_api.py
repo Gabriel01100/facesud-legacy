@@ -196,27 +196,3 @@ def test_public_collections_are_read_only_and_revert_to_private(accounts):
     assert owner.put(own_path, json={"name": "Referencias", "visibility": "private"}, headers=owner_headers).status_code == 200
     assert outsider.get(public_path).status_code == 404
     assert outsider.get(public).json() == []
-
-
-def test_presentation_is_private_until_owner_shares_with_friends(accounts):
-    (owner, friend, outsider), emails, _, _ = accounts
-    auth = headers(owner, emails[0])
-    headers(friend, emails[1])
-    headers(outsider, emails[2])
-    base = "/api/v1/profile"
-    presentation = {"member_activity": "inactive", "presentation_age": 31, "temple_recommend": False,
-                    "marital_status": "widowed"}
-    response = owner.patch(f"{base}/me", json={"presentation": presentation}, headers=auth)
-    assert response.status_code == 200
-    assert response.json()["presentation"] == {**presentation, "presentation_visibility": "private"}
-    assert "birth_date" not in response.json()
-    post = owner.post(POSTS, json={"audience": "friends", "body": "Perfil"}, headers=auth).json()
-    link = f"{base}/from-content/post/{post['id']}"
-    assert friend.get(link).json()["presentation"] is None
-    shared = owner.patch(f"{base}/me", json={"presentation": {"presentation_visibility": "friends"}}, headers=auth)
-    assert shared.json()["presentation"] == {**presentation, "presentation_visibility": "friends"}
-    assert friend.get(link).json()["presentation"] == presentation
-    assert outsider.get(link).status_code == 404
-    assert owner.patch(f"{base}/me", json={"presentation": {"presentation_age": 9}}, headers=auth).status_code == 422
-    assert owner.patch(f"{base}/me", json={"presentation": None}, headers=auth).status_code == 200
-    assert friend.get(link).json()["presentation"] is None

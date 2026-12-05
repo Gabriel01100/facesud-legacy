@@ -150,3 +150,29 @@ def test_profile_details_are_editable_and_friend_view_requires_an_active_friends
     assert cleared.status_code == 200
     assert cleared.json()["mission"] is None
     assert cleared.json()["calling"] == "Instructor de jóvenes"
+
+
+def test_presentation_follows_profile_access_and_can_be_cleared(community):
+    (reader, author, _), (reader_headers, author_headers, _), _, _ = community
+    base = "/api/v1/profile"
+    presentation = {
+        "member_activity": "inactive", "presentation_age": 31,
+        "temple_recommend": False, "marital_status": "widowed",
+    }
+    saved = author.patch(f"{base}/me", json={"presentation": presentation}, headers=author_headers)
+    assert saved.status_code == 200
+    assert saved.json()["presentation"] == presentation
+    assert "birth_date" not in saved.json()
+    post_id = make_post(author, author_headers, "Perfil")
+    url = profile_url("post", post_id)
+    # The reader can open profiles in this community before becoming a friend.
+    assert reader.get(url).json()["presentation"] == presentation
+    assert author.patch(
+        f"{base}/me", json={"presentation": {"presentation_age": 9}}, headers=author_headers,
+    ).status_code == 422
+    changed = author.patch(f"{base}/me", json={"presentation": {"marital_status": None}}, headers=author_headers)
+    assert changed.json()["presentation"] == {**presentation, "marital_status": None}
+    assert author.patch(f"{base}/me", json={"presentation": None}, headers=author_headers).status_code == 200
+    assert reader.get(url).json()["presentation"] is None
+    assert create_block(reader, reader_headers, post_id).status_code == 204
+    assert reader.get(url).status_code == 404

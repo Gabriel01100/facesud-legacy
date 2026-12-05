@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/fonts/cormorant-garamond-latin-semibold-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --fs-color-primary: #167a99;
@@ -1500,9 +1508,11 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .daily-verse blockquote {
   margin: 0;
   color: var(--fs-color-navy);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(1.05rem, 2vw, 1.35rem);
-  line-height: 1.65;
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.5;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

@@ -31,10 +31,6 @@ class PresentationFields(BaseModel):
     marital_status: Literal["married", "single", "widowed", "divorced"] | None = None
 
 
-class ProfilePresentation(PresentationFields):
-    presentation_visibility: Literal["private", "friends"] = "private"
-
-
 class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -45,7 +41,7 @@ class ProfileUpdateRequest(BaseModel):
     calling: str | None = Field(default=None, max_length=100)
     member_label: MemberLabel = "member"
     mission: MissionDetails | None = None
-    presentation: ProfilePresentation | None = None
+    presentation: PresentationFields | None = None
 
     @field_validator("display_name", "bio", "calling")
     @classmethod
@@ -84,6 +80,5 @@ class CommunityProfileResponse(BaseModel):
 
 
 class ProfileResponse(CommunityProfileResponse):
-    presentation: ProfilePresentation | None = None
     account_created_at: datetime
     community_unit: dict[str, str] | None = None

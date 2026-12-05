@@ -78,7 +78,6 @@ export default function ProfileEditor() {
           presentation_age: age ? Number(age) : null,
           temple_recommend: recommend === "yes" ? true : recommend === "no" ? false : null,
           marital_status: (data.get("marital_status") || null) as keyof typeof maritalLabels | null,
-          presentation_visibility: data.get("presentation_visibility") === "friends" ? "friends" : "private",
         },
       });
       setProfile(updated);
@@ -255,12 +254,7 @@ export default function ProfileEditor() {
 
             <fieldset className="profile-mission">
               <legend>Presentación opcional</legend>
-              <label htmlFor="presentation-visibility">Quién puede ver estos datos</label>
-              <select id="presentation-visibility" name="presentation_visibility"
-                defaultValue={profile?.presentation?.presentation_visibility ?? "private"}>
-                <option value="private">Solo vos</option>
-                <option value="friends">Tus amistades aceptadas</option>
-              </select>
+              <p className="workspace-panel-copy">Quienes puedan abrir tu perfil verán los datos que completes.</p>
               <label htmlFor="presentation-activity">Actividad como miembro</label>
               <select id="presentation-activity" name="member_activity" defaultValue={profile?.presentation?.member_activity ?? ""}>
                 <option value="">Sin indicar</option>

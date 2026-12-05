@@ -15,7 +15,6 @@ class UserProfile(Base):
         CheckConstraint("member_activity IN ('active', 'inactive')", name="ck_profile_member_activity"),
         CheckConstraint("presentation_age BETWEEN 12 AND 120", name="ck_profile_presentation_age"),
         CheckConstraint("marital_status IN ('married', 'single', 'widowed', 'divorced')", name="ck_profile_marital_status"),
-        CheckConstraint("presentation_visibility IN ('private', 'friends')", name="ck_profile_presentation_visibility"),
         CheckConstraint("member_label IN ('member', 'young_man', 'jas', 'mas')", name="ck_profiles_member_label"),
         CheckConstraint(
             "(mission_place IS NULL AND mission_start IS NULL AND mission_end IS NULL) OR "
@@ -36,7 +35,6 @@ class UserProfile(Base):
     presentation_age: Mapped[int | None] = mapped_column(Integer)
     temple_recommend: Mapped[bool | None] = mapped_column(Boolean)
     marital_status: Mapped[str | None] = mapped_column(String(8))
-    presentation_visibility: Mapped[str] = mapped_column(String(7), server_default="private")
     calling: Mapped[str | None] = mapped_column(String(100))
     member_label: Mapped[str] = mapped_column(String(16), server_default="member")
     mission_place: Mapped[str | None] = mapped_column(String(120))
