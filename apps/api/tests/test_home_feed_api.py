@@ -15,6 +15,7 @@ from app.models.reaction import Reaction
 from tests import test_account_blocks_api
 from tests.test_account_blocks_api import SOCIAL, create_block, make_post
 from tests.test_friends_community_feeds import FRIENDS, make_hierarchy
+from tests.test_moderation_api import resolve
 from tests.test_photo_posts_api import photo
 from tests.test_social_feed_api import login, seed_account
 
@@ -87,13 +88,14 @@ def test_discovery_across_units_preserves_authorship_resources_and_blocks(commun
     assert ids_of(home_page(reader)) == []
     assert reader.get(image_url).status_code == 404
     assert reader.get(f"{SOCIAL}/interactions", params={"post_ids": [post_id]}).json() == {}
-    assert ids_of(home_page(author)) == [post_id]
+    assert set(ids_of(home_page(author))) == {post_id, private_post}
     monkeypatch.setattr(settings, "personal_moderator_accounts", {ids[1]})
     report, = author.get("/api/v1/moderation/queue").json()
-    assert author.post(f'/api/v1/moderation/queue/{report["id"]}/resolve', headers=author_headers,
-                       json={"decision": "hide"}).status_code == 204
-    assert ids_of(home_page(author)) == []
+    assert resolve(author, author_headers, report["id"], "hide").status_code == 204
+    assert ids_of(home_page(author)) == [private_post]
     assert outsider.get(image_url).status_code == 404
+    new_post = personal(outsider, outsider_headers, "Publicación para miembros")
+    assert new_post in ids_of(home_page(author))
 
     with Session(engine) as db:
         membership = db.scalar(select(UnitMembership).where(UnitMembership.account_id == ids[1]))
@@ -101,7 +103,7 @@ def test_discovery_across_units_preserves_authorship_resources_and_blocks(commun
         db.commit()
     outside_page = home_page(author)
     assert outside_page["can_publish"] is False
-    assert not ids_of(outside_page)
+    assert ids_of(outside_page) == [private_post]
     assert author.post(f"{SOCIAL}/posts", headers=author_headers, json={"body": "Nuevo", "audience": "members"}).status_code == 403
 
 
