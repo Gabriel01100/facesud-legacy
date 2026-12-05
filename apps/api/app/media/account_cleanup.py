@@ -1,0 +1,39 @@
+import logging
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.database import SessionLocal
+from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
+from app.models.account_management import AccountMediaDeletion
+
+logger = logging.getLogger(__name__)
+
+
+def purge_account_media(db: Session, storage: MediaStorage, keys: list[str] | None = None) -> int:
+    query = select(AccountMediaDeletion).order_by(AccountMediaDeletion.created_at, AccountMediaDeletion.storage_key)
+    if keys is not None:
+        if not keys:
+            return 0
+        query = query.where(AccountMediaDeletion.storage_key.in_(keys))
+    rows = db.scalars(query.limit(100).with_for_update(skip_locked=True)).all()
+    removed = 0
+    for row in rows:
+        try:
+            storage.delete(row.storage_key)
+        except MediaStorageError:
+            logger.warning("Account media deletion deferred for retry.")
+        else:
+            db.delete(row)
+            removed += 1
+    return removed
+
+
+def main():
+    with SessionLocal.begin() as db:
+        removed = purge_account_media(db, get_media_storage())
+    print(f"Account media objects removed: {removed}")
+
+
+if __name__ == "__main__":
+    main()
