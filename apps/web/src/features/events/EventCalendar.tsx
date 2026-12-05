@@ -98,7 +98,7 @@ function EventCard({ event, onChange }: { event: CommunityEvent; onChange: (id: 
         <label className="event-reminder-option">
           <input type="checkbox" checked={preference.reminder_enabled}
             onChange={(change) => void save({ attendance: event.attendance, reminder_enabled: change.target.checked })} />
-          Recibir recordatorio en FaceSud
+          Recibir recordatorio en nexud
         </label>
       </fieldset>
       {error && <p className="feedback error" role="alert">{error}</p>}

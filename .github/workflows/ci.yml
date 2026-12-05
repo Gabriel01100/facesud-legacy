@@ -102,3 +102,5 @@ jobs:
         run: docker compose config --quiet
       - name: Build application images
         run: docker compose build
+      - name: Verify the web image contains the nexud logo and favicon
+        run: docker compose run --rm --no-deps web sh -ec 'test -s public/nexud-n.svg'

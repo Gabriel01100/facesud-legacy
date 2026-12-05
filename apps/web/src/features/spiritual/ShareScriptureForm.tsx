@@ -28,7 +28,7 @@ export default function ShareScriptureForm({ passage, onCancel, onPublish }: {
     <form className="profile-form spiritual-form" onSubmit={submit} aria-label={`Compartir ${passageLabel(passage)}`}>
       <label htmlFor="scripture-reflection">Reflexión personal (opcional)</label>
       <textarea id="scripture-reflection" name="reflection" maxLength={2000} disabled={busy} />
-      <p className="workspace-panel-copy">La escritura y tu reflexión se publicarán en Inicio para los miembros de FaceSud.</p>
+      <p className="workspace-panel-copy">La escritura y tu reflexión se publicarán en Inicio para los miembros de nexud.</p>
       {error && <p className="feedback error" role="alert">{error}</p>}
       <div className="spiritual-actions">
         <button className="primary-button" disabled={busy}>{busy ? "Publicando…" : "Publicar en Inicio"}</button>

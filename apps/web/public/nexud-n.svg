@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6.75 -29.5 143.5 143.5" width="1024" height="1024" role="img" aria-label="Nexud: la letra n vestida de saco y corbata con una trompeta dorada">
+  <title>Nexud</title>
+  <path d="M34 104 V64 A26 26 0 0 1 86 64 V104" fill="none" stroke="#0E1330" stroke-width="18" stroke-linecap="butt" stroke-linejoin="round" />
+  <path d="M43 104 V64 A17 17 0 0 1 77 64 V104 Z" fill="#FFFFFF" />
+  <polygon points="55,50 65,50 63,57 57,57" fill="#4F5BFF" />
+  <polygon points="57,57 63,57 66,86 60,94 54,86" fill="#4F5BFF" />
+  <circle cx="60" cy="15" r="11" fill="#0E1330" />
+  <g transform="translate(71 14) rotate(-23)">
+    <path d="M0 -3.2 Q2.4 -3.2 4.6 -1.7 L4.6 1.7 Q2.4 3.2 0 3.2 Z" fill="#9C7A2E" />
+    <rect x="4" y="-1.6" width="36" height="3.2" fill="#C9A24B" />
+    <path d="M38 -1.8 C47 -1.8 55 -4.2 63 -10.5 L63 10.5 C55 4.2 47 1.8 38 1.8 Z" fill="#C9A24B" />
+    <rect x="13" y="-2.9" width="3.2" height="5.8" rx="1.1" fill="#9C7A2E" />
+    <rect x="28" y="-2.9" width="3.2" height="5.8" rx="1.1" fill="#9C7A2E" />
+    <ellipse cx="63" cy="0" rx="3" ry="10.5" fill="#9C7A2E" />
+    <ellipse cx="63" cy="0" rx="3" ry="10.5" fill="none" stroke="#E6CB85" stroke-width="1.4" />
+    <path d="M7 -0.8 H38 C46 -0.8 53 -3 60 -8.2" fill="none" stroke="#E6CB85" stroke-width="1" stroke-linecap="round" />
+  </g>
+</svg>

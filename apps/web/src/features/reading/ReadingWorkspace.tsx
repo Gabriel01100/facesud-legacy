@@ -14,7 +14,7 @@ import PlanForm from "./PlanForm";
 import ReadingStep, { stepStates } from "./ReadingStep";
 
 const root = "#mi-estudio/lectura";
-const categoryLabels = { personal: "Plan personal", facesud: "Plan de FaceSud · referencias oficiales", official: "Plan oficial" };
+const categoryLabels = { personal: "Plan personal", facesud: "Plan de nexud · referencias oficiales", official: "Plan oficial" };
 const runUrl = (id: string) => `${root}/intento/${id}`;
 const planUrl = (id: string) => `${root}/plan/${id}`;
 

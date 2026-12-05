@@ -66,7 +66,7 @@ export default function StudyReminders({ onChange }: { onChange: () => void }) {
   }
 
   return <>
-    <p className="workspace-panel-copy">Los recordatorios aparecen en FaceSud durante una hora a partir del horario elegido.</p>
+    <p className="workspace-panel-copy">Los recordatorios aparecen en nexud durante una hora a partir del horario elegido.</p>
     <div className="spiritual-actions"><button className="feed-action" disabled={!!editing || busy} onClick={() => setEditing("new")}>
       Crear recordatorio
     </button></div>
