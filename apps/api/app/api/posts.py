@@ -1,20 +1,24 @@
 import uuid
 from datetime import datetime
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.api.schemas.posts import FeedResponse, PostAuthorResponse, PostCreateRequest, PostResponse
+from app.api.schemas.posts import FeedResponse, PostAuthorResponse, PostCreateRequest, PostDraft, PostResponse
 from app.api.schemas.media import PostMediaResponse
 from app.api.schemas.scripture import ScriptureItem
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.identity import UserSession
 from app.models.post import Post
 from app.models.media import MediaAsset
-from app.media.service import list_post_media, delete_post_images_for_owner
-from app.media.storage import get_media_storage
+from app.media.images import InvalidImageError, normalize_image
+from app.media.service import list_post_media, delete_post_images_for_owner, store_post_image
+from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
 from app.models.profile import UserProfile
 from app.models.scripture import ScriptureReference
 from app.profiles.avatar_service import accounts_with_avatar
@@ -147,6 +151,48 @@ def add_post(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
     avatars = accounts_with_avatar(db, {post.author_account_id})
     return _post_response(post, profile, session.account_id, has_avatar=bool(avatars), scripture=scripture)
+
+
+@router.post("/posts/with-images", response_model=PostResponse, status_code=201)
+def add_post_with_images(
+    images: Annotated[list[UploadFile], File()],
+    body: Annotated[str, Form(max_length=2000)] = "",
+    unit_id: Annotated[uuid.UUID | None, Form()] = None,
+    sector_id: Annotated[uuid.UUID | None, Form()] = None,
+    audience: Annotated[Literal["friends", "community"], Form()] = "community",
+    session: UserSession = Depends(require_csrf),
+    db: Session = Depends(get_db),
+    storage: MediaStorage = Depends(get_media_storage),
+):
+    if not 1 <= len(images) <= settings.media_max_post_images:
+        raise HTTPException(422, f"Seleccioná entre 1 y {settings.media_max_post_images} imágenes.")
+    try:
+        draft = PostDraft(body=body, unit_id=unit_id, sector_id=sector_id, audience=audience)
+    except ValidationError:
+        raise HTTPException(422, "La comunidad o el sector seleccionado no es válido.") from None
+
+    normalized = []
+    for image in images:
+        content = image.file.read(settings.media_max_upload_bytes + 1)
+        if len(content) > settings.media_max_upload_bytes:
+            raise HTTPException(413, "Una imagen supera el tamaño permitido.")
+        try:
+            normalized.append(normalize_image(content))
+        except InvalidImageError:
+            raise HTTPException(422, "Una imagen no es válida. Usá JPG, PNG o WebP.") from None
+    try:
+        post, profile = create_post(
+            db, author_id=session.account_id, body=draft.body, unit_id=unit_id, sector_id=sector_id,
+            personal=audience == "friends", image_only=not draft.body,
+        )
+        assets = [store_post_image(db, storage, post, image) for image in normalized]
+    except SocialRuleError as exc:
+        raise HTTPException(403, str(exc)) from None
+    except MediaStorageError:
+        raise HTTPException(503, "No se pudieron guardar las imágenes. Intentá nuevamente.") from None
+
+    avatars = accounts_with_avatar(db, {post.author_account_id})
+    return _post_response(post, profile, session.account_id, images=assets, has_avatar=bool(avatars))
 
 
 @router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)

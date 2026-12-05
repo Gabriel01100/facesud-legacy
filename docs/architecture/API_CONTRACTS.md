@@ -364,3 +364,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `GET /api/v1/community/units/{id}/sectors` lista los sectores que pueden abrir las cuentas con acceso vigente a la unidad. `POST` en la misma ruta requiere además permiso de revisión, y recibe nombre y descripción opcional.
 - `GET /api/v1/social/feed` admite `sector_id` junto con `unit_id`. `POST /api/v1/social/posts` admite `sector_id` para publicaciones comunitarias. Las consultas y publicaciones sin sector usan Comunidad general.
 - La agenda acepta `sector_id` como filtro al listar y como campo al crear. Los miembros con acceso a la unidad pueden crear eventos de sus sectores. Los eventos generales siguen requiriendo permiso de revisión y se heredan por la jerarquía existente. Un evento de sector queda en la agenda de ese sector y utiliza la respuesta y el recordatorio habituales.
+
+### Publicación con imágenes en una solicitud
+
+`POST /api/v1/social/posts/with-images` requiere sesión, origen permitido y CSRF. Usa `multipart/form-data` con una o más partes repetidas `images`, `body` opcional y los mismos campos de audiencia (`audience`, `unit_id`, `sector_id`). Aplica el límite y la normalización WebP existentes. El resultado 201 incluye la publicación y sus medios privados. El contenido y las imágenes se confirman juntos. Un error de validación o almacenamiento revierte la publicación y limpia las cargas ya realizadas mediante el mecanismo de rollback de Media. El endpoint JSON conserva la validación de texto o referencia.

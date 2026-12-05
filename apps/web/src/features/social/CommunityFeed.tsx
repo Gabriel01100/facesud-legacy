@@ -1,3 +1,4 @@
+import HomeScripture from "../spiritual/HomeScripture";
 import ScriptureCitation from "../spiritual/ScriptureCitation";
 import type { Scripture } from "../spiritual/references";
 import Friendships from "../friends/Friendships";
@@ -221,38 +222,37 @@ function Feed({
     setNotice("");
     const finishUpdate = beginLocalUpdate();
     try {
-      const response = await authenticatedFetch(apiUrl("/api/v1/social/posts"), {
+      const draft = { body, unit_id: unitId, sector_id: sectorId, audience: friendsOnly ? "friends" : "community" };
+      const hasImages = selectedImages.length > 0;
+      const form = new FormData();
+      if (hasImages) {
+        form.set("body", body);
+        form.set("audience", draft.audience);
+        if (unitId) form.set("unit_id", unitId);
+        if (sectorId) form.set("sector_id", sectorId);
+        for (const image of selectedImages) form.append("images", image);
+      }
+      const response = await authenticatedFetch(apiUrl(hasImages ? "/api/v1/social/posts/with-images" : "/api/v1/social/posts"), {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ body, unit_id: unitId, sector_id: sectorId, audience: friendsOnly ? "friends" : "community" }),
+        headers: hasImages ? undefined : { "Content-Type": "application/json", Accept: "application/json" },
+        body: hasImages ? form : JSON.stringify(draft),
       });
       if (response.status === 403) {
         setEligible(false);
         throw new Error("Necesitás una vinculación comunitaria aprobada para publicar.");
       }
-      if (!response.ok) throw new Error("No se pudo publicar. Revisá el contenido e intentá nuevamente.");
-      const post = (await response.json()) as Post;
-      let imageUploadFailed = false;
-      for (const file of selectedImages) {
-        const formData = new FormData();
-        formData.append("file", file);
-        try {
-          const upload = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${post.id}/media`), {
-            method: "POST",
-            body: formData,
-          });
-          if (!upload.ok) imageUploadFailed = true;
-        } catch {
-          imageUploadFailed = true;
-        }
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null) as { detail?: unknown } | null;
+        throw new Error(hasImages && typeof failure?.detail === "string"
+          ? failure.detail : "No se pudo publicar. Revisá el contenido e intentá nuevamente.");
       }
+      const post = (await response.json()) as Post;
+      setItems((current) => [post, ...current.filter((item) => item.id !== post.id)]);
       setBody("");
       setSelectedImages([]);
       if (imageInputRef.current) imageInputRef.current.value = "";
-      setNotice(imageUploadFailed
-        ? "La publicación se creó, pero alguna imagen no pudo cargarse."
-        : friendsOnly ? "Tu publicación se compartió con tus amigos." : sectorName ? "Tu publicación se compartió en este sector." : "Tu publicación se compartió con tu unidad.");
-      await loadFeed();
+      setNotice(friendsOnly ? "Tu publicación se compartió con tus amigos."
+        : sectorName ? "Tu publicación se compartió en este sector." : "Tu publicación se compartió con tu unidad.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo publicar.");
     } finally {
@@ -386,7 +386,6 @@ function Feed({
     <section className="feed-section" aria-labelledby="feed-title">
       <header className="feed-heading">
         <div>
-          <div className="eyebrow">TU COMUNIDAD</div>
           <h2 id="feed-title">{focusedPost ? "Publicación" : friendsOnly ? "Publicaciones de amigos" : sectorName ? `Publicaciones de ${sectorName}` : "Publicaciones de la comunidad"}</h2>
           {!focusedPost && <p>{friendsOnly ? "Publicaciones personales tuyas y de tus amigos." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
@@ -400,6 +399,10 @@ function Feed({
         </div>
       </header>
 
+      {friendsOnly && !focusedPost && <HomeScripture onShared={() => {
+        const finish = beginLocalUpdate();
+        void loadFeed().catch(() => setError("La escritura se compartió. No se pudo actualizar el feed.")).finally(finish);
+      }} />}
       {eligible && !focusedPost && (
         <form className="post-composer" onSubmit={publish}>
           <label htmlFor="post-body">¿Qué querés compartir?</label>
@@ -410,26 +413,31 @@ function Feed({
             maxLength={2000}
             rows={4}
             placeholder={friendsOnly ? "Escribí una publicación para tus amigos…" : "Escribí una publicación para tu comunidad…"}
-            required
+            disabled={posting}
           />
           <label className="post-image-picker">
-            <span>Agregar imágenes (hasta 4, 5 MB cada una)</span>
+            <span className="post-image-picker-action">Elegir fotos</span>
+            <small>Hasta 4 imágenes de 5 MB cada una</small>
             <input
               ref={imageInputRef}
+              className="sr-only"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
+              disabled={posting}
               onChange={(event) => {
                 const files = Array.from(event.currentTarget.files || []);
                 if (files.length > 4) {
                   setError("Podés adjuntar hasta 4 imágenes por publicación.");
                   event.currentTarget.value = "";
+                  setSelectedImages([]);
                   return;
                 }
                 const oversized = files.some((file) => file.size > 5 * 1024 * 1024);
                 if (oversized) {
                   setError("Cada imagen debe pesar como máximo 5 MB.");
                   event.currentTarget.value = "";
+                  setSelectedImages([]);
                   return;
                 }
                 setError("");
@@ -438,11 +446,17 @@ function Feed({
             />
           </label>
           {selectedImages.length > 0 && (
-            <p className="post-image-selection">{selectedImages.map((file) => file.name).join(" · ")}</p>
+            <div className="post-image-choices">
+              <p className="post-image-selection">{selectedImages.map((file) => file.name).join(" · ")}</p>
+              <button className="feed-action" type="button" disabled={posting} onClick={() => {
+                setSelectedImages([]);
+                if (imageInputRef.current) imageInputRef.current.value = "";
+              }}>Quitar fotos</button>
+            </div>
           )}
           <div className="post-composer-footer">
             <span>{body.length}/2000</span>
-            <button className="primary-button" type="submit" disabled={posting || !body.trim()}>
+            <button className="primary-button" type="submit" disabled={posting || (!body.trim() && selectedImages.length === 0)}>
               {posting ? "Publicando…" : "Publicar"}
             </button>
           </div>

@@ -91,7 +91,7 @@ def require_visible_post(
 
 def create_post(
     db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, personal: bool = False,
-    scripture_id: int | None = None, sector_id: uuid.UUID | None = None,
+    scripture_id: int | None = None, sector_id: uuid.UUID | None = None, image_only: bool = False,
 ) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
     if account is None or account.status != AccountStatus.ACTIVE:
@@ -104,7 +104,10 @@ def create_post(
             raise SocialRuleError("This community is unavailable.")
     if sector_id is not None and (target_unit is None or db.scalar(sector_in_unit(sector_id, target_unit)) is None):
         raise SocialRuleError("El sector no está disponible en esta comunidad.")
-    post = Post(author_account_id=author_id, unit_id=target_unit, body=body, scripture_id=scripture_id, sector_id=sector_id)
+    if not body and scripture_id is None and not image_only:
+        raise SocialRuleError("La publicación debe tener contenido.")
+    post = Post(author_account_id=author_id, unit_id=target_unit, body=body, scripture_id=scripture_id,
+                sector_id=sector_id, image_only=image_only)
     db.add(post)
     db.flush()
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
