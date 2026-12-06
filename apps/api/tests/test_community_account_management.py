@@ -70,7 +70,7 @@ def test_global_account_admin_suspends_reactivates_and_removes(management_accoun
     monkeypatch.setattr(settings, "community_reviewer_emails", emails[2])
     routes = f"{AUTH}/admin/accounts"
     action = f"{routes}/{ids[1]}/actions"
-    assert member.get(f"{AUTH}/admin/access").json() == {"can_manage_accounts": False}
+    assert member.get(f"{AUTH}/admin/access").json() == {"can_manage_accounts": False, "can_manage_invites": False}
     assert member.get(routes).status_code == 403
     assert member.post(action, json={"action": "suspend"}, headers=member_auth).status_code == 403
     assert admin.get(routes).headers["vary"] == "Cookie"

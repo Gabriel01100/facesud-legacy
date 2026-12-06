@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import _clear_session_cookie
 from app.api.dependencies.identity import get_current_session, identity_client_address, require_csrf_without_touch
+from app.api.schemas.identity import InvitationSummary, IssuedInvitation
 from app.core.config import settings
 from app.core.database import get_db
 from app.identity.account_management import erase_account, lock_account, suspend_account, validate_current_password
+from app.identity.invitations import issue_invite, list_available_invites, revoke_invite
 from app.identity.rate_limit import consume_password_change_attempt
 from app.media.account_cleanup import purge_account_media
 from app.media.storage import MediaStorage, get_media_storage
@@ -79,7 +81,39 @@ def delete_my_account(data: DeleteOwnAccount, request: Request, response: Respon
 
 @router.get("/admin/access")
 def admin_access(session: UserSession = Depends(get_current_session)) -> dict[str, bool]:
-    return {"can_manage_accounts": _is_admin(session)}
+    is_admin = _is_admin(session)
+    return {"can_manage_accounts": is_admin, "can_manage_invites": is_admin and settings.registration_invite_only}
+
+
+def _require_invite_admin(session: UserSession) -> None:
+    _require_admin(session)
+    if not settings.registration_invite_only:
+        raise HTTPException(404, "Las invitaciones están deshabilitadas.")
+
+
+@router.get("/admin/invitations", response_model=list[InvitationSummary])
+def admin_invitations(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    _require_invite_admin(session)
+    return list_available_invites(db)
+
+
+@router.post("/admin/invitations", response_model=IssuedInvitation, status_code=201)
+def create_invitation(session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db)):
+    _require_invite_admin(session)
+    invite, token = issue_invite(db, session.account_id)
+    return IssuedInvitation(
+        id=invite.id, created_at=invite.created_at, expires_at=invite.expires_at,
+        url=f"{settings.frontend_base_url.rstrip('/')}/invite#{token}",
+    )
+
+
+@router.delete("/admin/invitations/{invite_id}", status_code=204)
+def delete_invitation(
+    invite_id: UUID, session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db),
+):
+    _require_invite_admin(session)
+    if not revoke_invite(db, invite_id):
+        raise HTTPException(404, "La invitación ya no está disponible.")
 
 
 @router.get("/admin/accounts", response_model=list[AccountItem])

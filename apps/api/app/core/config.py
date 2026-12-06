@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     email_from: str | None = None
     smtp_timeout_seconds: int = 10
     registration_invite_only: bool = False
-    pilot_invited_emails: str = ""
     trust_render_edge_client_ip: bool = False
     web_dist_path: str | None = None
     community_reviewer_emails: str = ""
@@ -43,10 +42,6 @@ class Settings(BaseSettings):
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
-
-    @property
-    def invited_registrants(self) -> set[str]:
-        return {email.strip().casefold() for email in self.pilot_invited_emails.split(",") if email.strip()}
 
     @property
     def account_admins(self) -> set[str]:
@@ -72,8 +67,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_environment_configuration(self):
-        if self.registration_invite_only and not self.invited_registrants:
-            raise ValueError("Invite-only registration requires PILOT_INVITED_EMAILS")
+        if self.registration_invite_only and not self.account_admins:
+            raise ValueError("Invite-only registration requires ACCOUNT_ADMIN_EMAILS")
         if self.media_storage_backend.strip().lower() not in {"local", "s3"}:
             raise ValueError("MEDIA_STORAGE_BACKEND must be local or s3")
         if not 1024 <= self.media_max_upload_bytes <= 10_485_760:

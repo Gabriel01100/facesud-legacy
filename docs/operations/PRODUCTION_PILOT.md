@@ -27,17 +27,27 @@ Creá un Blueprint en Render con este repositorio y la rama que contiene `render
 | `EMAIL_FROM` | Dirección validada en el proveedor SMTP. Podés incluir el nombre visible `nexud`. |
 | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL` | Nombre, región y endpoint S3 HTTPS del bucket. El endpoint se configura sin el nombre del bucket al final. |
 | `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | Clave de aplicación restringida al bucket. En B2 corresponden a `keyID` y `applicationKey`. |
-| `PILOT_INVITED_EMAILS` | Correos autorizados a registrarse, separados por comas. Incluí el correo del anfitrión y luego el del invitado. |
-| `COMMUNITY_REVIEWER_EMAILS`, `ACCOUNT_ADMIN_EMAILS` | Listas de correos autorizados a gestionar unidades y administrar cuentas, respectivamente. Para la primera demostración pueden apuntar al anfitrión. |
+| `ACCOUNT_ADMIN_EMAILS` | Correo del anfitrión. Una cuenta configurada aquí puede registrarse desde la portada, verificar el correo y generar invitaciones desde Seguridad. Si hay varias cuentas de administración, separá los correos con comas. |
+| `COMMUNITY_REVIEWER_EMAILS` | Correos autorizados a crear unidades y aprobar solicitudes comunitarias. Para la demostración, incluí el correo del anfitrión. |
 
 El contenedor toma `FRONTEND_BASE_URL` de `RENDER_EXTERNAL_URL` y usa esa URL como origen permitido. Para un dominio propio, actualizá `FRONTEND_BASE_URL` y `CORS_ORIGINS` con la nueva URL HTTPS. Si administrás el contenedor en otro proveedor, configurá `FRONTEND_BASE_URL` directamente y conservá `TRUST_RENDER_EDGE_CLIENT_IP` desactivado. El Blueprint usa el [encabezado de IP que reemplaza el proxy público de Render](https://render.com/articles/host-pocketbase-on-render) para limitar los intentos de autenticación por cliente.
+
+## Configurar el correo real
+
+Creá una cuenta Mailjet Free y validá el remitente que usará nexud. En Render cargá `SMTP_HOST=in-v3.mailjet.com`, la clave API como `SMTP_USERNAME`, la clave secreta como `SMTP_PASSWORD` y el remitente validado como `EMAIL_FROM`. El Blueprint usa el puerto `2525` y la app exige STARTTLS en producción. Probá con el correo del anfitrión antes de invitar a alguien.
+
+## Generar y compartir una invitación
+
+1. Abrí la URL HTTPS de nexud. Creá tu cuenta con el correo configurado en `ACCOUNT_ADMIN_EMAILS`, abrí el enlace de verificación y después iniciá sesión.
+2. Entrá en **Seguridad → Invitaciones al piloto → Generar enlace**. Copiá el enlace que aparece y compartilo por privado por el canal que ya usás para hablar con la persona.
+3. El invitado abre el enlace desde su dispositivo, completa el formulario con su propio correo y confirma ese correo desde su buzón. Para acceder al contenido comunitario, solicita la vinculación y el anfitrión la aprueba desde **Comunidad**.
+
+Cada enlace vence a los 7 días y se consume cuando se crea la cuenta pendiente y el proveedor SMTP acepta el correo de verificación. Si el envío falla en ese momento, se puede reintentar con el mismo enlace. Después de crear la cuenta, el formulario de verificación permite reenviar el correo. El enlace completo solo se muestra al generarlo. Podés revocar uno que siga pendiente y generar otro. Para revocar el acceso de una cuenta ya creada, usá la suspensión en administración de cuentas.
 
 ## Prueba antes de compartir el enlace
 
 1. Abrí el enlace HTTPS en un navegador móvil o una ventana privada. Confirmá que `/api/v1/health/ready` devuelve HTTP 200 y que cargan la portada y el favicon.
-2. Registrá un correo de prueba invitado. Abrí el enlace que llega al buzón real, iniciá sesión, completá el perfil y verificá que funciona el restablecimiento de contraseña. Probá también un correo de prueba fuera de la lista y comprobá que no recibe correo ni obtiene una cuenta.
-3. Con la cuenta del anfitrión, creá la unidad de demostración y aprobá la solicitud del invitado desde Comunidad. La invitación habilita el alta y el correo la verifica. La aprobación comunitaria da acceso al contenido del piloto.
-4. Publicá una foto, revisá su visibilidad desde una segunda cuenta con acceso y comprobá que sigue disponible después de reiniciar el servicio. Verificá que el bucket permanezca privado.
-5. Agregá el correo del interesado a `PILOT_INVITED_EMAILS`, aplicá la actualización y compartile la URL HTTPS. Cuando reciba el correo de verificación podrá activar su cuenta desde su dispositivo.
-
-La lista controla altas nuevas. Para revocar el acceso de una cuenta ya creada, usá la suspensión en administración de cuentas.
+2. Creá una invitación de prueba y usala con un segundo buzón que controles. Abrí el enlace que llega al buzón real, iniciá sesión, completá el perfil y verificá el restablecimiento de contraseña.
+3. Probá reutilizar el enlace en una ventana privada con un correo distinto. Verificá también que una dirección común que se registra desde la portada queda fuera del piloto.
+4. Con la cuenta del anfitrión, creá la unidad de demostración y aprobá la solicitud de la cuenta de prueba desde Comunidad.
+5. Publicá una foto, revisá su visibilidad desde la segunda cuenta con acceso y comprobá que sigue disponible después de reiniciar el servicio. Verificá que el bucket permanezca privado.

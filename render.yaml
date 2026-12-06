@@ -12,8 +12,6 @@ services:
         value: "true"
       - key: REGISTRATION_INVITE_ONLY
         value: "true"
-      - key: PILOT_INVITED_EMAILS
-        sync: false
       - key: COMMUNITY_REVIEWER_EMAILS
         sync: false
       - key: ACCOUNT_ADMIN_EMAILS

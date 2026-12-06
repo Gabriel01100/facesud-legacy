@@ -12,6 +12,7 @@ def mount_web(app: FastAPI, dist: Path) -> None:
         raise RuntimeError("The nexud web build is incomplete.")
 
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/invite", methods=["GET", "HEAD"], include_in_schema=False)
     @app.api_route("/verify-email", methods=["GET", "HEAD"], include_in_schema=False)
     @app.api_route("/reset-password", methods=["GET", "HEAD"], include_in_schema=False)
     def web_entrypoint() -> FileResponse:

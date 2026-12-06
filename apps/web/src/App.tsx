@@ -84,6 +84,7 @@ export default function App() {
   const [apiState, setApiState] = useState<ApiState>("loading");
   const [mode, setMode] = useState<AuthMode>(() => {
     const path = window.location.pathname;
+    if (path === "/invite") return "register";
     if (path.endsWith("/reset-password")) return "reset-confirm";
     if (path.endsWith("/verify-email") || new URLSearchParams(window.location.search).has("token")) return "verify";
     return "login";
@@ -130,7 +131,7 @@ export default function App() {
         window.history.replaceState({}, "", window.location.pathname);
         return;
       }
-      if (window.location.pathname.endsWith("/reset-password")) return;
+      if (window.location.pathname === "/invite" || window.location.pathname.endsWith("/reset-password")) return;
 
       try {
         const response = await authenticatedFetch(`${AUTH_URL}/me`);
@@ -172,15 +173,19 @@ export default function App() {
         setPassword("");
         setNotice("");
       } else if (mode === "register") {
+        const invitation = window.location.pathname === "/invite" ? window.location.hash.slice(1) : "";
+        if (window.location.pathname === "/invite" && !invitation) {
+          throw new Error("El enlace de invitación está incompleto. Pedí un enlace nuevo.");
+        }
         const response = await fetch(`${AUTH_URL}/register`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, password, birth_date: birthDate }),
+          body: JSON.stringify({ email, password, birth_date: birthDate, invitation_token: invitation || undefined }),
         });
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { detail?: unknown } | null;
-          if (response.status === 422 && typeof body?.detail === "string") throw new Error(body.detail);
+          if ([400, 422, 503].includes(response.status) && typeof body?.detail === "string") throw new Error(body.detail);
           throw new Error(response.status === 429
             ? "Se alcanzó el límite de registros desde esta conexión. Probá más tarde."
             : response.status === 503
@@ -189,6 +194,7 @@ export default function App() {
         }
         const result = (await response.json()) as { message: string };
         setNotice(result.message);
+        window.history.replaceState({}, "", "/verify-email");
         setMode("verify");
         setBirthDate("");
         setPassword("");
@@ -305,6 +311,7 @@ export default function App() {
 
   useVisibleRefresh(reportPresence, 30_000, Boolean(account));
 
+  const viaInvitation = mode === "register" && window.location.pathname === "/invite";
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
@@ -397,10 +404,10 @@ export default function App() {
                 <div className="card-heading">
                   <div className="eyebrow">{mode === "register" ? "SUMATE A LA COMUNIDAD" : mode === "verify" ? "CONFIRMÁ TU CORREO" : mode.startsWith("reset") ? "RECUPERÁ TU ACCESO" : "BIENVENIDO DE NUEVO"}</div>
                   <h2 id="auth-title">{mode === "register" ? "Crear cuenta" : mode === "verify" ? "Verificá tu correo" : mode === "reset-request" ? "Recuperar contraseña" : mode === "reset-confirm" ? "Elegí una nueva contraseña" : "Iniciar sesión"}</h2>
-                  <p>{mode === "register" ? "Completá tus datos para comenzar." : mode === "verify" ? "Ingresá el código del enlace que recibiste por correo." : mode === "reset-request" ? "Te enviaremos un enlace si existe una cuenta asociada a ese correo." : mode === "reset-confirm" ? "El enlace vence en 30 minutos y solo puede utilizarse una vez." : "Ingresá con tu correo y contraseña."}</p>
+                  <p>{mode === "register" ? (viaInvitation ? "Usá tu correo para registrarte y confirmar tu cuenta." : "Completá tus datos para comenzar.") : mode === "verify" ? "Ingresá el código del enlace que recibiste por correo." : mode === "reset-request" ? "Te enviaremos un enlace si existe una cuenta asociada a ese correo." : mode === "reset-confirm" ? "El enlace vence en 30 minutos y solo puede utilizarse una vez." : "Ingresá con tu correo y contraseña."}</p>
                 </div>
 
-                {["login", "register"].includes(mode) && (
+                {!viaInvitation && ["login", "register"].includes(mode) && (
                   <div className="mode-switch" role="tablist" aria-label="Tipo de acceso">
                     <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => switchMode("login")}>Ingresar</button>
                     <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} onClick={() => switchMode("register")}>Crear cuenta</button>

@@ -23,7 +23,7 @@ def test_production_web_serves_entrypoints_and_preserves_api_routing(tmp_path):
     mount_web(app, tmp_path)
 
     with TestClient(app) as client:
-        for path in ("/", "/verify-email?token=verification", "/reset-password?token=recovery"):
+        for path in ("/", "/invite", "/verify-email?token=verification", "/reset-password?token=recovery"):
             response = client.get(path)
             assert response.status_code == 200
             assert response.text == "<title>nexud</title>"

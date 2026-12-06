@@ -26,6 +26,7 @@ from app.core.database import get_db
 from app.identity.age import meets_minimum_age
 from app.identity.authentication import authenticate_local_account
 from app.identity.email import EmailDeliveryError, send_password_reset_email, send_verification_email
+from app.identity.invitations import redeem_invite
 from app.identity.rate_limit import (
     clear_login_attempts,
     consume_login_attempt,
@@ -130,14 +131,18 @@ def register(
             headers={"Retry-After": str(retry_after)},
         )
 
-    if settings.registration_invite_only and normalize_email(str(data.email)) not in settings.invited_registrants:
-        return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
-
     try:
+        if data.invitation_token is not None:
+            if not redeem_invite(db, data.invitation_token):
+                raise HTTPException(400, "La invitación no es válida, venció o ya fue utilizada.")
+        elif settings.registration_invite_only and normalize_email(str(data.email)) not in settings.account_admins:
+            return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
+
         created = create_pending_account(
             db, email=str(data.email), password=data.password, birth_date=data.birth_date
         )
         if created is None:
+            db.rollback()
             return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
         account, raw_token = created
         send_verification_email(account.email_normalized, raw_token)
@@ -150,7 +155,7 @@ def register(
         logger.warning("Verification email could not be delivered for a new registration")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not send verification email. Try again later.",
+            detail="No pudimos enviar el correo de verificación. Intentá nuevamente.",
         ) from None
     return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
 
