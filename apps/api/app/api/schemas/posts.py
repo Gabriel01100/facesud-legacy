@@ -47,6 +47,7 @@ class PostResponse(BaseModel):
     id: uuid.UUID
     body: str
     created_at: datetime
+    updated_at: datetime
     scripture: ScriptureItem | None = None
     sector_id: uuid.UUID | None = None
     author: PostAuthorResponse

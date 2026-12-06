@@ -19,18 +19,6 @@ export async function listMessageRequests(section: MessageSection, after?: strin
   return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null; needs_birth_date: boolean }>;
 }
 
-export async function sendMessageRequest(kind: "post" | "comment", contentId: string) {
-  const response = await authenticatedFetch(apiUrl(path), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind, content_id: contentId }),
-  });
-  if (response.status === 404) {
-    throw new Error("La solicitud no está disponible. Revisá tus datos en Mensajes y los requisitos de acceso.");
-  }
-  if (!response.ok) throw new Error("No se pudo enviar la solicitud de mensaje.");
-}
-
 export async function decideMessageRequest(id: string, accept: boolean) {
   const response = await authenticatedFetch(apiUrl(`${path}/${id}${accept ? "/accept" : ""}`), {
     method: accept ? "PUT" : "DELETE",
@@ -75,4 +63,10 @@ export async function markMessagesRead(requestId: string, ids: string[], signal:
   if (response.status === 403 || response.status === 404) return false;
   if (!response.ok) throw new Error("No se pudo registrar la lectura.");
   return true;
+}
+
+export async function getConversation(id: string, signal: AbortSignal) {
+  const response = await authenticatedFetch(apiUrl(`${path}/${id}`), { signal });
+  if (!response.ok) throw new Error("La conversación ya no está disponible.");
+  return response.json() as Promise<MessageRequest>;
 }

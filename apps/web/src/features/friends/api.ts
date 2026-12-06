@@ -15,15 +15,6 @@ export async function getConnections(after?: string) {
   return response.json() as Promise<{ items: Connection[]; next_after: string | null }>;
 }
 
-export async function sendFriendship(kind: "post" | "comment", contentId: string) {
-  const response = await authenticatedFetch(apiUrl(path), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind, content_id: contentId }),
-  });
-  if (!response.ok) throw new Error("No se pudo enviar la solicitud de amistad.");
-}
-
 export async function changeFriendship(id: string, action: "accept" | "remove") {
   const suffix = action === "accept" ? "/accept" : "";
   const response = await authenticatedFetch(apiUrl(`${path}/${id}${suffix}`), {

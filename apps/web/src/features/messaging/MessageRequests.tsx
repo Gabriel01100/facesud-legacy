@@ -7,8 +7,8 @@ import type { MessageRequest, MessageSection } from "./api";
 const status = { incoming: "Recibida", outgoing: "Enviada", accepted: "Aceptada" };
 const removeLabel = { incoming: "Rechazar", outgoing: "Cancelar", accepted: "Retirar permiso" };
 
-export default function MessageRequests() {
-  const [section, setSection] = useState<MessageSection>("conversations");
+export default function MessageRequests({ initialSection = "conversations" }: { initialSection?: MessageSection }) {
+  const [section, setSection] = useState<MessageSection>(initialSection);
   const [needsBirthDate, setNeedsBirthDate] = useState(false);
   const [conversation, setConversation] = useState<MessageRequest>();
   const [items, setItems] = useState<MessageRequest[]>([]);

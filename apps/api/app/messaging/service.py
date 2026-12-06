@@ -29,6 +29,21 @@ def needs_birth_date(db: Session, account_id: UUID) -> bool:
     return db.scalar(select(_birth_date(account_id))) is None
 
 
+def _recipient_conditions(account_id: UUID):
+    return (
+        Account.status == AccountStatus.ACTIVE,
+        accounts_can_interact(account_id, Account.id),
+        share_community(account_id, Account.id),
+        eligible_ages(_birth_date(account_id), Account.birth_date),
+    )
+
+
+def recipient_available(db: Session, account_id: UUID, other_id: UUID) -> bool:
+    return account_id != other_id and db.scalar(
+        select(Account.id).where(Account.id == other_id, *_recipient_conditions(account_id))
+    ) is not None
+
+
 def _visible_requests(account_id: UUID):
     other = case(
         (MessageRequest.account_low == account_id, MessageRequest.account_high),
@@ -39,31 +54,38 @@ def _visible_requests(account_id: UUID):
         .join(Account, Account.id == other)
         .where(
             _participant(account_id),
-            Account.status == AccountStatus.ACTIVE,
-            accounts_can_interact(account_id, Account.id),
-            share_community(account_id, Account.id),
-            eligible_ages(_birth_date(account_id), Account.birth_date),
+            *_recipient_conditions(account_id),
         )
     )
 
 
 def request_contact(db: Session, *, sender_id: UUID, kind: TargetKind, content_id: UUID) -> None:
     other_id, _ = visible_content_author(db, viewer_id=sender_id, kind=kind, target_id=content_id)
-    eligible = db.scalar(
-        select(Account.id).where(
-            Account.id == other_id,
-            Account.status == AccountStatus.ACTIVE,
-            share_community(sender_id, Account.id),
-            eligible_ages(_birth_date(sender_id), Account.birth_date),
-        )
-    )
-    if other_id == sender_id or eligible is None:
-        raise SocialRuleError("Content not found.")
+    request_contact_with(db, sender_id=sender_id, other_id=other_id)
+
+
+def request_contact_with(db: Session, *, sender_id: UUID, other_id: UUID) -> None:
+    if not recipient_available(db, sender_id, other_id):
+        raise SocialRuleError("Message request unavailable.")
     low, high = sorted((sender_id, other_id))
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
     db.execute(insert(MessageRequest).values(
         account_low=low, account_high=high, sender_id=sender_id,
     ).on_conflict_do_nothing(index_elements=["account_low", "account_high"]))
+
+
+def message_request_between(db: Session, viewer_id: UUID, other_id: UUID) -> MessageRequest | None:
+    low, high = sorted((viewer_id, other_id))
+    return db.scalar(_visible_requests(viewer_id).where(
+        MessageRequest.account_low == low, MessageRequest.account_high == high,
+    ))
+
+
+def conversation_details(db: Session, account_id: UUID, request_id: UUID):
+    return db.execute(_visible_requests(account_id)
+        .add_columns(UserProfile.display_name, UserProfile.username)
+        .outerjoin(UserProfile, UserProfile.account_id == Account.id)
+        .where(MessageRequest.id == request_id, MessageRequest.accepted_at.is_not(None))).one_or_none()
 
 
 def list_requests(db: Session, *, account_id: UUID, after: UUID | None, limit: int, accepted: bool | None = None):

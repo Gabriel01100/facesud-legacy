@@ -11,7 +11,7 @@ from app.media.storage import MediaStorage, MediaStorageError
 from app.models.identity import Account, AccountStatus
 from app.models.media import MediaAsset
 from app.models.post import Post
-from app.social.service import SocialRuleError, require_visible_post
+from app.social.service import SocialRuleError, require_visible_post, visible_posts
 
 
 class MediaRuleError(Exception):
@@ -27,6 +27,21 @@ def _visible_post_for_member(db: Session, *, post_id: uuid.UUID, account_id: uui
         raise MediaRuleError("Post not found.") from None
 
 
+def _locked_owned_post(db: Session, post_id: uuid.UUID, account_id: uuid.UUID) -> Post:
+    # Match the account-first lock order of avatar uploads and account removal.
+    account = db.scalar(select(Account.id).where(
+        Account.id == account_id, Account.status == AccountStatus.ACTIVE,
+    ).with_for_update())
+    if account is None:
+        raise MediaRuleError("Post not found.")
+    post = db.scalar(visible_posts(account_id).where(
+        Post.id == post_id, Post.author_account_id == account_id,
+    ).with_for_update(of=Post))
+    if post is None:
+        raise MediaRuleError("Post not found.")
+    return post
+
+
 def upload_post_image(
     db: Session,
     storage: MediaStorage,
@@ -35,19 +50,47 @@ def upload_post_image(
     account_id: uuid.UUID,
     raw_content: bytes,
 ) -> MediaAsset:
-    # Match the account-first lock order of avatar uploads and account removal.
-    account = db.scalar(select(Account.id).where(
-        Account.id == account_id, Account.status == AccountStatus.ACTIVE,
-    ).with_for_update())
-    if account is None:
-        raise MediaRuleError("Post not found.")
-    post = _visible_post_for_member(db, post_id=post_id, account_id=account_id, lock=True)
-    if post.author_account_id != account_id:
-        raise MediaRuleError("Post not found.")
+    post = _locked_owned_post(db, post_id, account_id)
     current_count = db.scalar(select(func.count(MediaAsset.id)).where(MediaAsset.post_id == post_id)) or 0
     if current_count >= settings.media_max_post_images:
         raise MediaRuleError("The post has reached its image limit.", status_code=409)
-    return store_post_image(db, storage, post, normalize_image(raw_content))
+    asset = store_post_image(db, storage, post, normalize_image(raw_content))
+    post.updated_at = datetime.now(UTC)
+    return asset
+
+
+def revise_post(
+    db: Session, storage: MediaStorage, *, post_id: uuid.UUID, account_id: uuid.UUID,
+    version: datetime, body: str, keep_ids: list[uuid.UUID], images: list[tuple[bytes, int, int]],
+) -> Post:
+    post = _locked_owned_post(db, post_id, account_id)
+    stored_version = post.updated_at
+    if stored_version.tzinfo is None:
+        stored_version = stored_version.replace(tzinfo=UTC)
+    if stored_version != version:
+        raise MediaRuleError("La publicación cambió. Volvé a abrir la edición para ver la versión actual.", 409)
+
+    assets = list_post_media(db, [post_id])[post_id]
+    kept = set(keep_ids)
+    if len(kept) != len(keep_ids) or not kept.issubset({asset.id for asset in assets}):
+        raise MediaRuleError("La selección de fotos no es válida.", 422)
+    count = len(kept) + len(images)
+    if count > settings.media_max_post_images:
+        raise MediaRuleError(f"Podés adjuntar hasta {settings.media_max_post_images} fotos por publicación.", 422)
+    if not body and not count and post.scripture_id is None:
+        raise MediaRuleError("Agregá texto o al menos una foto.", 422)
+
+    post.body = body
+    post.image_only = not body and count > 0
+    post.updated_at = datetime.now(UTC)
+    for asset in assets:
+        if asset.id not in kept:
+            db.info.setdefault("media_pending_deletes", []).append((storage, asset.storage_key))
+            db.delete(asset)
+    for image in images:
+        store_post_image(db, storage, post, image)
+    db.flush()
+    return post
 
 
 def store_post_image(

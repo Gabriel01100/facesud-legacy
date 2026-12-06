@@ -1,15 +1,16 @@
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.community.access import share_community
+from app.community.access import has_active_membership, share_community
 from app.friends.policy import are_friends
 from app.models.comment import Comment
-from app.models.identity import Account
+from app.models.identity import Account, AccountStatus
 from app.models.post import Post
-from app.models.profile import UserProfile
+from app.models.profile import PeopleSearchHistory, UserProfile
+from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
 from app.social.visibility import original_personal_audience
 
@@ -80,3 +81,44 @@ def get_community_profile(
     else:
         profile_access = profile_access.join(Comment, Comment.post_id == Post.id).where(Comment.id == content_id)
     return account_id, profile, bool(db.scalar(profile_access))
+
+def directory_profiles(viewer_id: UUID):
+    return select(UserProfile).join(Account, Account.id == UserProfile.account_id).where(
+        has_active_membership(viewer_id),
+        has_active_membership(Account.id),
+        Account.status == AccountStatus.ACTIVE,
+        Account.id != viewer_id,
+        accounts_can_interact(viewer_id, Account.id),
+    )
+
+
+def search_people(db: Session, viewer_id: UUID, term: str, offset: int, limit: int) -> list[UserProfile]:
+    priority = case(
+        (func.lower(UserProfile.username) == term.lower(), 0),
+        (UserProfile.username.istartswith(term, autoescape=True), 1),
+        (UserProfile.display_name.istartswith(term, autoescape=True), 2),
+        else_=3,
+    )
+    return list(db.scalars(directory_profiles(viewer_id)
+        .where(or_(UserProfile.display_name.icontains(term, autoescape=True),
+                   UserProfile.username.icontains(term, autoescape=True)))
+        .order_by(priority, func.lower(UserProfile.display_name), UserProfile.username, UserProfile.id)
+        .offset(offset).limit(limit)))
+
+def people_search_history(db: Session, account_id: UUID) -> list[str]:
+    return db.scalar(select(PeopleSearchHistory.terms).where(PeopleSearchHistory.account_id == account_id)) or []
+
+
+def update_people_search_history(db: Session, account_id: UUID, term: str | None) -> None:
+    # Serialize both first-time creation and clearing against searches by the same account.
+    db.scalar(select(Account.id).where(Account.id == account_id).with_for_update())
+    history = db.get(PeopleSearchHistory, account_id)
+    if term is None:
+        if history is not None:
+            db.delete(history)
+        return
+    if history is None:
+        db.add(PeopleSearchHistory(account_id=account_id, terms=[term]))
+        return
+    key = term.removeprefix("@").strip().casefold()
+    history.terms = [term, *(old for old in history.terms if old.removeprefix("@").strip().casefold() != key)][:5]

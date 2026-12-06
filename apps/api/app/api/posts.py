@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.models.identity import UserSession
 from app.media.images import InvalidImageError, normalize_image
-from app.media.service import list_post_media, delete_post_images_for_owner, store_post_image
+from app.media.service import MediaRuleError, delete_post_images_for_owner, list_post_media, revise_post, store_post_image
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
 from app.models.profile import UserProfile
 from app.models.scripture import ScriptureReference
@@ -143,6 +143,19 @@ def add_post(
     return post_response(post, profile, session.account_id, has_avatar=bool(avatars), scripture=scripture)
 
 
+def _normalize_post_images(images: list[UploadFile]) -> list[tuple[bytes, int, int]]:
+    normalized = []
+    for image in images:
+        content = image.file.read(settings.media_max_upload_bytes + 1)
+        if len(content) > settings.media_max_upload_bytes:
+            raise HTTPException(413, "Una imagen supera el tamaño permitido.")
+        try:
+            normalized.append(normalize_image(content))
+        except InvalidImageError:
+            raise HTTPException(422, "Una imagen no es válida. Usá JPG, PNG o WebP.") from None
+    return normalized
+
+
 @router.post("/posts/with-images", response_model=PostResponse, status_code=201)
 def add_post_with_images(
     images: Annotated[list[UploadFile], File()],
@@ -161,15 +174,7 @@ def add_post_with_images(
     except ValidationError:
         raise HTTPException(422, "La comunidad o el sector seleccionado no es válido.") from None
 
-    normalized = []
-    for image in images:
-        content = image.file.read(settings.media_max_upload_bytes + 1)
-        if len(content) > settings.media_max_upload_bytes:
-            raise HTTPException(413, "Una imagen supera el tamaño permitido.")
-        try:
-            normalized.append(normalize_image(content))
-        except InvalidImageError:
-            raise HTTPException(422, "Una imagen no es válida. Usá JPG, PNG o WebP.") from None
+    normalized = _normalize_post_images(images)
     try:
         post, profile = create_post(
             db, author_id=session.account_id, body=draft.body, unit_id=unit_id, sector_id=sector_id,
@@ -183,6 +188,34 @@ def add_post_with_images(
 
     avatars = accounts_with_avatar(db, {post.author_account_id})
     return post_response(post, profile, session.account_id, images=assets, has_avatar=bool(avatars))
+
+
+@router.patch("/posts/{post_id}", response_model=PostResponse)
+def edit_post(
+    post_id: uuid.UUID,
+    version: Annotated[AwareDatetime, Form()],
+    body: Annotated[str, Form(max_length=2000)] = "",
+    keep_image_ids: Annotated[list[uuid.UUID] | None, Form()] = None,
+    images: Annotated[list[UploadFile] | None, File()] = None,
+    session: UserSession = Depends(require_csrf),
+    db: Session = Depends(get_db),
+    storage: MediaStorage = Depends(get_media_storage),
+):
+    keep = keep_image_ids or []
+    uploads = images or []
+    if len(keep) + len(uploads) > settings.media_max_post_images:
+        raise HTTPException(422, f"Podés adjuntar hasta {settings.media_max_post_images} fotos por publicación.")
+    try:
+        post = revise_post(
+            db, storage, post_id=post_id, account_id=session.account_id, version=version,
+            body=body.strip(), keep_ids=keep, images=_normalize_post_images(uploads),
+        )
+    except MediaRuleError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from None
+    except MediaStorageError:
+        raise HTTPException(503, "No se pudieron guardar las fotos. Intentá nuevamente.") from None
+    profile = db.scalar(select(UserProfile).where(UserProfile.account_id == post.author_account_id))
+    return feed_items(db, [(post, profile)], session.account_id)[0]
 
 
 @router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)

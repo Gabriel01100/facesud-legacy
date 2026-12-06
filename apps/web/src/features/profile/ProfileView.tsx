@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import PrivateImage from "../../components/PrivateImage";
-import { sendFriendship } from "../friends/api";
-import { sendMessageRequest } from "../messaging/api";
+import PostComposer from "../social/PostComposer";
+import ProfileContactActions from "./ProfileContactActions";
 import ProfileActivity from "./ProfileActivity";
 import { getCommunityProfile, getMyProfile } from "./api";
 import { activityLabels, maritalLabels, memberLabels } from "./types";
-import type { CommunityProfile, ProfileTarget } from "./types";
-
-type Feedback = { action: "friendship" | "message"; state: "sending" | "done" | "failed" };
+import type { CommunityProfile, Profile, ProfileTarget } from "./types";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(value));
@@ -16,9 +14,9 @@ function formatDate(value: string) {
 export default function ProfileView({ target }: { target?: ProfileTarget }) {
   const kind = target?.kind;
   const id = target?.id;
-  const [profile, setProfile] = useState<CommunityProfile>();
+  const [profile, setProfile] = useState<CommunityProfile | Profile>();
   const [error, setError] = useState("");
-  const [feedback, setFeedback] = useState<Feedback>();
+  const [latestPost, setLatestPost] = useState<string>();
   useEffect(() => {
     const controller = new AbortController();
     const load = kind && id ? getCommunityProfile(kind, id, controller.signal) : getMyProfile(controller.signal);
@@ -28,18 +26,6 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
       });
     return () => controller.abort();
   }, [kind, id]);
-
-  async function request(action: Feedback["action"]) {
-    if (!kind || !id || kind === "friend") return;
-    setFeedback({ action, state: "sending" });
-    try {
-      if (action === "friendship") await sendFriendship(kind, id);
-      else await sendMessageRequest(kind, id);
-      setFeedback({ action, state: "done" });
-    } catch {
-      setFeedback({ action, state: "failed" });
-    }
-  }
 
   if (error) return <p className="feedback error" role="alert">{error}</p>;
   if (!profile) return <p role="status">Cargando perfil…</p>;
@@ -80,18 +66,14 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
             </div>
           )}
         </dl>
-        {kind && kind !== "friend" && (
-          <div className="feed-interactions">
-            <button type="button" className="feed-action" disabled={feedback?.state === "sending"}
-              onClick={() => void request("friendship")}>Solicitar amistad</button>
-            <button type="button" className="feed-action" disabled={feedback?.state === "sending"}
-              onClick={() => void request("message")}>Solicitar conversación</button>
-            {feedback?.state === "done" && <p role="status">Solicitud registrada.</p>}
-            {feedback?.state === "failed" && <p role="alert">No se pudo registrar la solicitud.</p>}
-          </div>
-        )}
+        {target && <ProfileContactActions target={target} />}
       </section>
-      <ProfileActivity target={target} />
+      {!target && <div className="profile-composer">
+        {"community_unit" in profile && profile.community_unit
+          ? <PostComposer onPublished={(post) => setLatestPost(post.id)} />
+          : <p className="workspace-panel-copy">Para publicar necesitás una <a href="#comunidad">vinculación comunitaria aprobada</a>.</p>}
+      </div>}
+      <ProfileActivity key={latestPost ?? "activity"} target={target} />
     </>
   );
 }
