@@ -89,6 +89,7 @@ Mensajes separa las conversaciones de la bandeja de solicitudes entre cuentas co
 - [Guías frontend](docs/architecture/FRONTEND_GUIDELINES.md)
 - [Estrategia de pruebas](docs/operations/TESTING_STRATEGY.md)
 - [Desarrollo local](docs/operations/LOCAL_DEVELOPMENT.md)
+- [Despliegue del piloto por invitación](docs/operations/PRODUCTION_PILOT.md)
 - [Entrega de correo electrónico](docs/operations/EMAIL_DELIVERY.md)
 - [Registro de decisiones](docs/decisions/DECISIONS.md)
 - [Decisiones pendientes](docs/decisions/OPEN_DECISIONS.md)

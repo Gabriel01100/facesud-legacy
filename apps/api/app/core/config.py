@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     email_from: str | None = None
     smtp_timeout_seconds: int = 10
+    registration_invite_only: bool = False
+    pilot_invited_emails: str = ""
+    web_dist_path: str | None = None
     community_reviewer_emails: str = ""
     account_admin_emails: str = ""
     moderation_unit_accounts: dict[UUID, set[UUID]] | None = None
@@ -34,11 +37,15 @@ class Settings(BaseSettings):
     media_s3_access_key_id: str | None = None
     media_s3_secret_access_key: str | None = None
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def invited_registrants(self) -> set[str]:
+        return {email.strip().casefold() for email in self.pilot_invited_emails.split(",") if email.strip()}
 
     @property
     def account_admins(self) -> set[str]:
@@ -64,6 +71,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_environment_configuration(self):
+        if self.registration_invite_only and not self.invited_registrants:
+            raise ValueError("Invite-only registration requires PILOT_INVITED_EMAILS")
         if self.media_storage_backend.strip().lower() not in {"local", "s3"}:
             raise ValueError("MEDIA_STORAGE_BACKEND must be local or s3")
         if not 1024 <= self.media_max_upload_bytes <= 10_485_760:

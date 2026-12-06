@@ -95,3 +95,8 @@ def test_production_rejects_local_mailpit_transport():
             smtp_starttls=True,
             email_from="FaceSud <no-reply@facesud.local>",
         )
+
+
+def test_invite_only_registration_requires_invited_addresses():
+    with pytest.raises(ValidationError, match="Invite-only registration requires PILOT_INVITED_EMAILS"):
+        Settings(registration_invite_only=True, pilot_invited_emails=" , ")

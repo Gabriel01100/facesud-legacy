@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -19,6 +21,7 @@ from app.api.spiritual import router as spiritual_router
 from app.api.study import router as study_router
 from app.api.reading import router as reading_router
 from app.core.config import settings
+from app.core.web import mount_web
 from app.models import comment as comment_models, community as community_models, media as media_models, post as post_models, profile_avatar as profile_avatar_models, reaction as reaction_models  # noqa: F401 — register domain tables
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
@@ -64,3 +67,6 @@ app.include_router(messaging_router)
 app.include_router(spiritual_router)
 app.include_router(study_router)
 app.include_router(reading_router)
+
+if settings.web_dist_path:
+    mount_web(app, Path(settings.web_dist_path))

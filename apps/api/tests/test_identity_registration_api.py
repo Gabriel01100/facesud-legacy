@@ -1,12 +1,12 @@
 import os
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import Settings
 from app.core.database import get_db
 from app.identity.security import token_digest
 from app.main import app
@@ -14,7 +14,7 @@ from app.models.base import Base
 from app.models.identity import Account, AccountStatus, EmailVerificationToken, PasswordCredential
 
 
-def build_client(monkeypatch):
+def build_client(monkeypatch, *, invited_emails=None):
     database_url = os.getenv("IDENTITY_TEST_DATABASE_URL")
     if database_url:
         engine = create_engine(database_url, pool_pre_ping=True)
@@ -38,7 +38,14 @@ def build_client(monkeypatch):
                 raise
 
     app.dependency_overrides[get_db] = override_get_db
-    monkeypatch.setattr("app.api.auth.settings", SimpleNamespace(email_delivery_configured=True, session_cookie_name="facesud_session", secure_cookies=False))
+    config = Settings(
+        app_env="test",
+        smtp_host="mailpit",
+        email_from="nexud <noreply@nexud.local>",
+        registration_invite_only=invited_emails is not None,
+        pilot_invited_emails=invited_emails or "",
+    )
+    monkeypatch.setattr("app.api.auth.settings", config)
     sent = []
 
     def fake_send(recipient, token):
@@ -82,6 +89,25 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
     finally:
         teardown(client, engine)
 
+
+
+def test_invite_only_registration_creates_accounts_only_for_invited_addresses(monkeypatch):
+    client, engine, sent = build_client(monkeypatch, invited_emails=" , Guest@Example.com ,")
+    try:
+        headers = {"Origin": "http://localhost:5173"}
+        data = {"birth_date": "1990-06-15", "password": "a-long-test-password"}
+        path = "/api/v1/auth/register"
+        blocked = client.post(path, json={**data, "email": "other@example.com"}, headers=headers)
+        invited = client.post(path, json={**data, "email": "GUEST@example.com"}, headers=headers)
+
+        assert blocked.status_code == invited.status_code == 202
+        assert blocked.json() == invited.json()
+        assert len(sent) == 1
+        assert sent[0][0] == "guest@example.com"
+        with Session(engine) as db:
+            assert list(db.scalars(select(Account.email_normalized))) == ["guest@example.com"]
+    finally:
+        teardown(client, engine)
 
 
 def test_registration_rolls_back_pending_account_when_email_delivery_fails(monkeypatch):

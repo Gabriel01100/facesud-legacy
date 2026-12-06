@@ -130,6 +130,9 @@ def register(
             headers={"Retry-After": str(retry_after)},
         )
 
+    if settings.registration_invite_only and normalize_email(str(data.email)) not in settings.invited_registrants:
+        return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
+
     try:
         created = create_pending_account(
             db, email=str(data.email), password=data.password, birth_date=data.birth_date
