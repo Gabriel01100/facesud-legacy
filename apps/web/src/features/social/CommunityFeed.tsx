@@ -23,7 +23,6 @@ type FeedPage = {
   next_before: string | null;
   next_before_id: string | null;
   next_cursor?: FeedCursor | null;
-  can_publish?: boolean;
 };
 function authorLabel(author: Author) {
   const username = author.username ? `@${author.username}` : null;
@@ -111,7 +110,6 @@ function Feed({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [eligible, setEligible] = useState<boolean | null>(null);
-  const [canPublish, setCanPublish] = useState(!isHome);
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -178,7 +176,6 @@ function Feed({
     if (!response.ok) throw new Error("No se pudo cargar el feed.");
     const page = (await response.json()) as FeedPage;
     setEligible(true);
-    setCanPublish(page.can_publish ?? !isHome);
     setItems((current) => {
       if (!cursor) return page.items;
       const loadedIds = new Set(current.map((post) => post.id));
@@ -321,8 +318,6 @@ function Feed({
     }
   }
 
-  const showHomeMembershipNotice = eligible === true && isHome && !focusedPost && !canPublish;
-
   return (
     <section className="feed-section" aria-labelledby="feed-title">
       {isHome && !focusedPost && <HomeScripture onShared={() => {
@@ -344,34 +339,26 @@ function Feed({
         </div>
       </header>
 
-      {eligible && canPublish && !focusedPost && (
+      {eligible && !focusedPost && (
         <PostComposer unitId={unitId} sectorId={sectorId} sectorName={sectorName} onPublished={(post) => {
           setItems((current) => [post, ...current.filter((item) => item.id !== post.id)]);
-        }} onDenied={() => {
-          if (isHome) setCanPublish(false);
-          else setEligible(false);
-        }} />
+        }} onDenied={() => setEligible(false)} />
       )}
 
-      {showHomeMembershipNotice && (
-        <div className="feed-state feed-gated">
-          <h3>Completá tu vinculación comunitaria</h3>
-          <p>Para publicar, elegí tu unidad en Comunidad y solicitá la vinculación. Cuando un responsable la apruebe, vas a poder publicar en Inicio.</p>
-          <a className="feed-action" href="#comunidad/vinculaciones">Ir a Mis vinculaciones</a>
-        </div>
-      )}
       {error && <div className="feedback error" role="alert">{error}</div>}
       {blockNotice && <p className="feedback success" role="status">{blockNotice}</p>}
 
       {loading ? (
         <p className="feed-state">Cargando publicaciones…</p>
+      ) : eligible === false && isHome ? (
+        <p className="feed-state" role="alert">No se pudo cargar Inicio.</p>
       ) : eligible === false ? (
         <div className="feed-state feed-gated">
           <h3>Tu comunidad todavía no está habilitada</h3>
           <p>Para ver y compartir publicaciones necesitás una vinculación comunitaria aprobada.</p>
           <a className="feed-action" href="#comunidad/vinculaciones">Ir a Mis vinculaciones</a>
         </div>
-      ) : items.length === 0 && (focusedPost || showHomeMembershipNotice || !eligible) ? null : items.length === 0 ? (
+      ) : items.length === 0 && (focusedPost || !eligible) ? null : items.length === 0 ? (
         <div className="feed-state">
           <h3>Tu feed está listo</h3>
           {isHome ? (

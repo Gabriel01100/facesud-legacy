@@ -155,7 +155,7 @@ Las decisiones técnicas confirmadas para esta base no aprueban automáticamente
 - **Estado:** confirmada por el propietario.
 - **Decisión:** las publicaciones y el feed solo serán visibles para cuentas activas con acceso a la unidad exacta de la publicación. La vinculación aprobada habilita la unidad vinculada y sus unidades superiores activas.
 - **Alcance:** el feed se ordena cronológicamente, de más reciente a más antigua. La primera entrega admite publicaciones de texto de hasta 2.000 caracteres.
-- **Autorización:** el servidor valida la vinculación del lector y del autor; la interfaz no es una frontera de seguridad. Una cuenta autenticada sin vinculación aprobada no puede leer ni crear publicaciones.
+- **Autorización:** el servidor valida la vinculación del lector y del autor; la interfaz no es una frontera de seguridad. Una cuenta autenticada sin vinculación aprobada carece de acceso a las publicaciones de la unidad.
 - **Privacidad:** no se publican perfiles, directorios ni búsquedas. El feed devuelve únicamente nombre visible/username opcionales y contenido de la publicación; no expone correo ni identificadores de cuenta del autor.
 - **Evolución:** imágenes requieren una etapa separada de almacenamiento y entrega protegidos. Comentarios y reacciones se implementan conforme a D-025.
 - **Justificación:** habilitar interacción local sin convertir publicaciones ni perfiles en contenido público o visible entre unidades.
@@ -195,6 +195,10 @@ Las amistades son bilaterales y se activan cuando el destinatario acepta la soli
 ### Publicaciones personales
 
 La sección Inicio originalmente contenía publicaciones personales propias y de amistades aceptadas. El feed personalizado amplía las publicaciones de Inicio, incluidas las anteriores, a miembros con una vinculación comunitaria vigente. Comunidad contiene las publicaciones de la unidad seleccionada. Los comentarios y reacciones anteriores a la ampliación conservan su audiencia previa. La afinidad usa reacciones y comentarios recientes del lector, con prioridad adicional para amistades aceptadas.
+
+### Acceso a Inicio con una cuenta activa
+
+El propietario definió que publicar en Inicio es independiente de pertenecer a una comunidad. Tras verificar el correo, cualquier cuenta activa puede publicar en Inicio o desde Mi perfil y acceder al contenido de Inicio destinado a miembros. El alcance incluye las publicaciones anteriores con esa audiencia. Comunidad conserva el acceso por unidad. Los permisos de detalle de perfil, los bloqueos, la moderación y el alcance de las interacciones anteriores a la apertura del feed siguen sus reglas específicas.
 
 ### Edad y mensajes privados
 

@@ -78,7 +78,7 @@ Incluye:
 - Solicitudes de amistad e Inicio personalizado con publicaciones de miembros y prioridad para las amistades. Comunidad permite elegir la unidad vinculada o una unidad superior activa.
 - Imágenes normalizadas a WebP, almacenadas en volumen privado local o bucket S3-compatible privado en producción.
 
-Las publicaciones y sus interacciones respetan su audiencia. Las publicaciones comunitarias requieren acceso a su unidad. Las publicaciones de Inicio se comparten entre miembros con vinculación vigente y respetan los bloqueos. La aprobación comunitaria es provisional y no equivale a verificación institucional.
+Las publicaciones y sus interacciones respetan su audiencia. Las publicaciones comunitarias requieren acceso a su unidad. Las publicaciones de Inicio destinadas a miembros se comparten entre cuentas activas y respetan los bloqueos. Se puede publicar en Inicio o desde Mi perfil tras verificar el correo. La aprobación comunitaria es provisional y no equivale a verificación institucional.
 
 Mensajes separa las conversaciones de la bandeja de solicitudes entre cuentas con acceso vigente a una comunidad compartida. Las conversaciones requieren consentimiento, acceso comunitario vigente y edades compatibles según la fecha de nacimiento privada. Los directorios, las búsquedas y los aportes siguen pendientes. El alcance conceptual completo se mantiene en `docs/product/PRODUCT_SCOPE.md`.
 

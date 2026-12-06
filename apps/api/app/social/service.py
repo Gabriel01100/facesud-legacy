@@ -100,12 +100,11 @@ def create_post(
     if account is None or account.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
     target_unit = None
-    if audience != "friends":
+    if audience == "community":
         membership = _approved_membership(db, author_id)
-        if audience == "community":
-            target_unit = unit_id or membership.unit_id
-            if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
-                raise SocialRuleError("This community is unavailable.")
+        target_unit = unit_id or membership.unit_id
+        if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
+            raise SocialRuleError("This community is unavailable.")
     if sector_id is not None and (target_unit is None or db.scalar(sector_in_unit(sector_id, target_unit)) is None):
         raise SocialRuleError("El sector no está disponible en esta comunidad.")
     if not body and scripture_id is None and not image_only:

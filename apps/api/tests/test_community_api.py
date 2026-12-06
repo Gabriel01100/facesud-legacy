@@ -102,12 +102,12 @@ def test_community_requires_authentication_and_supports_request_review(monkeypat
         member_headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": member_csrf}
         home = "/api/v1/social/home-feed"
         posts = "/api/v1/social/posts"
-        new_post = {"body": "Mi primera publicación", "audience": "members"}
+        community_post = {"body": "Mi primera publicación comunitaria", "audience": "community", "unit_id": unit_id}
 
         initial_feed = member.get(home)
         assert initial_feed.status_code == 200
-        assert initial_feed.json()["can_publish"] is False
-        assert member.post(posts, json=new_post, headers=member_headers).status_code == 403
+        assert initial_feed.json()["can_publish"] is True
+        assert member.post(posts, json=community_post, headers=member_headers).status_code == 403
 
         unauthorized_unit = member.post(
             "/api/v1/community/units",
@@ -124,8 +124,8 @@ def test_community_requires_authentication_and_supports_request_review(monkeypat
         assert request_response.status_code == 201
         assert request_response.json()["status"] == "pending"
         assert request_response.json()["provisional"] is True
-        assert member.get(home).json()["can_publish"] is False
-        assert member.post(posts, json=new_post, headers=member_headers).status_code == 403
+        assert member.get(home).json()["can_publish"] is True
+        assert member.post(posts, json=community_post, headers=member_headers).status_code == 403
 
         duplicate = member.post(
             "/api/v1/community/membership-requests",
@@ -163,9 +163,10 @@ def test_community_requires_authentication_and_supports_request_review(monkeypat
         assert own.json()[0]["status"] == "approved"
 
         assert member.get(home).json()["can_publish"] is True
-        published = member.post(posts, json=new_post, headers=member_headers)
+        published = member.post(posts, json=community_post, headers=member_headers)
         assert published.status_code == 201
-        assert member.get(home).json()["items"][0]["id"] == published.json()["id"]
+        assert member.get(home).json()["items"] == []
+        assert member.get("/api/v1/social/feed").json()["items"][0]["id"] == published.json()["id"]
 
         profile = member.get("/api/v1/profile/me")
         assert profile.status_code == 200
