@@ -40,7 +40,7 @@ Creá una cuenta Mailjet Free y validá el remitente que usará nexud. En Render
 
 1. Abrí la URL HTTPS de nexud. Creá tu cuenta con el correo configurado en `ACCOUNT_ADMIN_EMAILS`, abrí el enlace de verificación y después iniciá sesión.
 2. Entrá en **Seguridad → Invitaciones al piloto → Generar enlace**. Copiá el enlace que aparece y compartilo por privado por el canal que ya usás para hablar con la persona.
-3. El invitado abre el enlace desde su dispositivo, completa el formulario con su propio correo y confirma ese correo desde su buzón. Para acceder al contenido comunitario, solicita la vinculación y el anfitrión la aprueba desde **Comunidad**.
+3. El invitado abre el enlace desde su dispositivo, completa el formulario con su propio correo y confirma ese correo desde su buzón. Con la cuenta activa ya puede publicar en **Inicio**. Para acceder al contenido comunitario, solicita la vinculación y el anfitrión la aprueba desde **Comunidad**.
 
 Cada enlace vence a los 7 días y se consume cuando se crea la cuenta pendiente y el proveedor SMTP acepta el correo de verificación. Si el envío falla en ese momento, se puede reintentar con el mismo enlace. Después de crear la cuenta, el formulario de verificación permite reenviar el correo. El enlace completo solo se muestra al generarlo. Podés revocar uno que siga pendiente y generar otro. Para revocar el acceso de una cuenta ya creada, usá la suspensión en administración de cuentas.
 
