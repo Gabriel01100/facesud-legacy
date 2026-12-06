@@ -1,3 +1,5 @@
+from ipaddress import ip_address
+
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
@@ -26,6 +28,18 @@ def get_current_session(request: Request, db: Session = Depends(get_db)) -> User
 
 def get_passive_session(request: Request, db: Session = Depends(get_db)) -> UserSession:
     return _active_session(request, db, touch=False)
+
+
+def identity_client_address(request: Request) -> str:
+    if settings.trust_render_edge_client_ip:
+        # Render's public edge replaces this header with the connecting IP.
+        edge_address = request.headers.get("cf-connecting-ip")
+        if edge_address:
+            try:
+                return str(ip_address(edge_address))
+            except ValueError:
+                pass
+    return request.client.host if request.client else "unknown"
 
 
 def require_allowed_origin(request: Request) -> None:

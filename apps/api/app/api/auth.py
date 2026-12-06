@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_allowed_origin, require_csrf
+from app.api.dependencies.identity import get_current_session, identity_client_address, require_allowed_origin, require_csrf
 from app.api.schemas.identity import (
     AuthenticatedAccount,
     BirthDateRequest,
@@ -26,6 +26,7 @@ from app.core.database import get_db
 from app.identity.age import meets_minimum_age
 from app.identity.authentication import authenticate_local_account
 from app.identity.email import EmailDeliveryError, send_password_reset_email, send_verification_email
+from app.identity.invitations import redeem_invite
 from app.identity.rate_limit import (
     clear_login_attempts,
     consume_login_attempt,
@@ -120,7 +121,7 @@ def register(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_registration_attempt(db, ip_address=ip_address, email=str(data.email))
     db.commit()
     if retry_after is not None:
@@ -131,10 +132,17 @@ def register(
         )
 
     try:
+        if data.invitation_token is not None:
+            if not redeem_invite(db, data.invitation_token):
+                raise HTTPException(400, "La invitación no es válida, venció o ya fue utilizada.")
+        elif settings.registration_invite_only and normalize_email(str(data.email)) not in settings.account_admins:
+            return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
+
         created = create_pending_account(
             db, email=str(data.email), password=data.password, birth_date=data.birth_date
         )
         if created is None:
+            db.rollback()
             return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
         account, raw_token = created
         send_verification_email(account.email_normalized, raw_token)
@@ -147,7 +155,7 @@ def register(
         logger.warning("Verification email could not be delivered for a new registration")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not send verification email. Try again later.",
+            detail="No pudimos enviar el correo de verificación. Intentá nuevamente.",
         ) from None
     return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
 
@@ -164,7 +172,7 @@ def resend_verification(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_resend_attempt(db, ip_address=ip_address, email=str(data.email))
     db.commit()
     if retry_after is not None:
@@ -216,7 +224,7 @@ def login(
     db: Session = Depends(get_db),
 ) -> LoginResponse:
     require_allowed_origin(request)
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_login_attempt(db, ip_address=ip_address, email=str(data.email))
     # Persist attempts before doing the expensive Argon2 verification.
     db.commit()
@@ -318,7 +326,7 @@ def request_password_reset(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_reset_attempt(
         db, ip_address=ip_address, email=str(data.email)
     )
@@ -359,7 +367,7 @@ def confirm_password_reset(
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_reset_attempt(
         db, ip_address=ip_address, email="reset-confirmation"
     )
@@ -386,7 +394,7 @@ def change_password(
     db: Session = Depends(get_db),
 ) -> Response:
     response.headers["Cache-Control"] = "no-store"
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_change_attempt(
         db, ip_address=ip_address, email=session.account.email_normalized
     )

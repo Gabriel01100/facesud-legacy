@@ -1,20 +1,24 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
+from threading import Barrier
+from urllib.parse import urlsplit
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import Settings
 from app.core.database import get_db
 from app.identity.security import token_digest
 from app.main import app
 from app.models.base import Base
-from app.models.identity import Account, AccountStatus, EmailVerificationToken, PasswordCredential
+from app.models.identity import Account, AccountStatus, EmailVerificationToken, PasswordCredential, RegistrationInvite
 
 
-def build_client(monkeypatch):
+def build_client(monkeypatch, *, admin_email=None):
     database_url = os.getenv("IDENTITY_TEST_DATABASE_URL")
     if database_url:
         engine = create_engine(database_url, pool_pre_ping=True)
@@ -38,7 +42,15 @@ def build_client(monkeypatch):
                 raise
 
     app.dependency_overrides[get_db] = override_get_db
-    monkeypatch.setattr("app.api.auth.settings", SimpleNamespace(email_delivery_configured=True, session_cookie_name="facesud_session", secure_cookies=False))
+    config = Settings(
+        app_env="test",
+        smtp_host="mailpit",
+        email_from="nexud <noreply@nexud.local>",
+        registration_invite_only=admin_email is not None,
+        account_admin_emails=admin_email or "",
+    )
+    monkeypatch.setattr("app.api.auth.settings", config)
+    monkeypatch.setattr("app.api.accounts.settings", config)
     sent = []
 
     def fake_send(recipient, token):
@@ -82,6 +94,136 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
     finally:
         teardown(client, engine)
 
+
+
+ORIGIN = {"Origin": "http://localhost:5173"}
+AUTH_PATH = "/api/v1/auth"
+INVITES_PATH = f"{AUTH_PATH}/admin/invitations"
+ADMIN_EMAIL = "admin@example.com"
+REGISTRATION = {"birth_date": "1990-06-15", "password": "a-long-test-password"}
+
+
+@pytest.fixture
+def pilot_client(monkeypatch):
+    client, engine, sent = build_client(monkeypatch, admin_email=" , Admin@Example.com ,")
+    try:
+        uninvited = client.post(f"{AUTH_PATH}/register", json={**REGISTRATION, "email": "outside@example.com"}, headers=ORIGIN)
+        owner = client.post(f"{AUTH_PATH}/register", json={**REGISTRATION, "email": ADMIN_EMAIL}, headers=ORIGIN)
+        assert uninvited.status_code == owner.status_code == 202
+        assert uninvited.json() == owner.json()
+        assert [email for email, _ in sent] == [ADMIN_EMAIL]
+        verify = client.post(f"{AUTH_PATH}/email-verification/verify", json={"token": sent[0][1]}, headers=ORIGIN)
+        assert verify.status_code == 200
+        login = client.post(
+            f"{AUTH_PATH}/login", json={"email": ADMIN_EMAIL, "password": REGISTRATION["password"]}, headers=ORIGIN,
+        )
+        assert login.status_code == 200
+        headers = {**ORIGIN, "X-CSRF-Token": login.json()["csrf_token"]}
+        sent.clear()
+        yield client, engine, sent, headers
+    finally:
+        teardown(client, engine)
+
+
+def issue_pilot_invite(client, headers):
+    response = client.post(INVITES_PATH, headers=headers)
+    assert response.status_code == 201, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    invite = response.json()
+    url = urlsplit(invite["url"])
+    assert url.path == "/invite" and not url.query and url.fragment
+    return invite, url.fragment
+
+
+def test_admin_invitation_is_single_use_and_verification_is_still_required(pilot_client):
+    admin, engine, sent, headers = pilot_client
+    assert admin.post(INVITES_PATH, headers=ORIGIN).status_code == 403
+    invite, token = issue_pilot_invite(admin, headers)
+    rows = admin.get(INVITES_PATH).json()
+    assert [row["id"] for row in rows] == [invite["id"]]
+    assert "url" not in rows[0] and "token_hash" not in rows[0]
+    email = "guest@example.net"
+
+    with TestClient(app) as guest:
+        assert guest.post(INVITES_PATH, headers=ORIGIN).status_code == 401
+        payload = {**REGISTRATION, "email": email, "invitation_token": token}
+        assert guest.post(f"{AUTH_PATH}/register", json=payload, headers=ORIGIN).status_code == 202
+        replay = {**payload, "email": "replay@example.net"}
+        assert guest.post(f"{AUTH_PATH}/register", json=replay, headers=ORIGIN).status_code == 400
+        login = {"email": email, "password": REGISTRATION["password"]}
+        assert guest.post(f"{AUTH_PATH}/login", json=login, headers=ORIGIN).status_code == 401
+        assert [recipient for recipient, _ in sent] == [email]
+        verified = guest.post(f"{AUTH_PATH}/email-verification/verify", json={"token": sent[0][1]}, headers=ORIGIN)
+        assert verified.status_code == 200
+        response = guest.post(f"{AUTH_PATH}/login", json=login, headers=ORIGIN)
+        assert response.status_code == 200
+        assert guest.post(INVITES_PATH, headers={**ORIGIN, "X-CSRF-Token": response.json()["csrf_token"]}).status_code == 403
+
+    assert admin.get(INVITES_PATH).json() == []
+    with Session(engine) as db:
+        stored = db.scalar(select(RegistrationInvite))
+        assert stored.used_at is not None and stored.token_hash == token_digest(token)
+        assert set(db.scalars(select(Account.email_normalized))) == {ADMIN_EMAIL, email}
+
+
+def test_revoked_and_expired_invitations_cannot_be_used(pilot_client):
+    admin, engine, sent, headers = pilot_client
+    revoked, revoked_token = issue_pilot_invite(admin, headers)
+    _, expired_token = issue_pilot_invite(admin, headers)
+    assert admin.delete(f"{INVITES_PATH}/{revoked['id']}", headers=headers).status_code == 204
+    with Session(engine) as db:
+        expired = db.scalar(select(RegistrationInvite).where(RegistrationInvite.token_hash == token_digest(expired_token)))
+        expired.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+    assert admin.get(INVITES_PATH).json() == []
+    for i, token in enumerate((revoked_token, expired_token, "a" * 43)):
+        payload = {**REGISTRATION, "email": f"rejected-{i}@example.net", "invitation_token": token}
+        assert admin.post(f"{AUTH_PATH}/register", json=payload, headers=ORIGIN).status_code == 400
+    assert sent == []
+
+
+def test_invitation_survives_existing_account_and_smtp_failure(pilot_client, monkeypatch):
+    from app.identity.email import EmailDeliveryError
+
+    admin, engine, sent, headers = pilot_client
+    invite, token = issue_pilot_invite(admin, headers)
+    payload = {**REGISTRATION, "invitation_token": token}
+    path = f"{AUTH_PATH}/register"
+    assert admin.post(path, json={**payload, "email": ADMIN_EMAIL}, headers=ORIGIN).status_code == 202
+
+    def fail_delivery(recipient, verification_code):
+        raise EmailDeliveryError("SMTP unavailable")
+
+    guest = {**payload, "email": "retry@example.net"}
+    with monkeypatch.context() as scoped:
+        scoped.setattr("app.api.auth.send_verification_email", fail_delivery)
+        assert admin.post(path, json=guest, headers=ORIGIN).status_code == 503
+
+    assert [row["id"] for row in admin.get(INVITES_PATH).json()] == [invite["id"]]
+    assert admin.post(path, json=guest, headers=ORIGIN).status_code == 202
+    assert [recipient for recipient, _ in sent] == [guest["email"]]
+
+
+def test_only_one_concurrent_registration_can_redeem_an_invitation(pilot_client):
+    admin, engine, sent, headers = pilot_client
+    if engine.dialect.name != "postgresql":
+        pytest.skip("Requires PostgreSQL to exercise concurrent transactions")
+
+    _, token = issue_pilot_invite(admin, headers)
+    start = Barrier(2)
+
+    def register(email):
+        with TestClient(app) as guest:
+            start.wait(timeout=10)
+            payload = {**REGISTRATION, "email": email, "invitation_token": token}
+            return guest.post(f"{AUTH_PATH}/register", json=payload, headers=ORIGIN).status_code
+
+    emails = ("first-guest@example.net", "second-guest@example.net")
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        assert sorted(workers.map(register, emails)) == [202, 400]
+    assert len(sent) == 1 and sent[0][0] in emails
+    with Session(engine) as db:
+        assert set(db.scalars(select(Account.email_normalized))) == {ADMIN_EMAIL, sent[0][0]}
 
 
 def test_registration_rolls_back_pending_account_when_email_delivery_fails(monkeypatch):

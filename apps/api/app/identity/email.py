@@ -40,11 +40,11 @@ def send_verification_email(recipient: str, raw_token: str) -> None:
     verification_url = f"{settings.frontend_base_url.rstrip('/')}/verify-email?{query}"
 
     message = EmailMessage()
-    message["Subject"] = "Verificá tu correo electrónico para FaceSud"
+    message["Subject"] = "Verificá tu correo electrónico para nexud"
     message["From"] = settings.email_from
     message["To"] = recipient
     message.set_content(
-        "Para verificar tu dirección de correo electrónico en FaceSud, abrí este enlace:\n\n"
+        "Para verificar tu dirección de correo electrónico en nexud, abrí este enlace:\n\n"
         f"{verification_url}\n\n"
         "El enlace vence en 24 horas. Si no solicitaste esta cuenta, podés ignorar este mensaje."
     )
@@ -56,11 +56,11 @@ def send_password_reset_email(recipient: str, raw_token: str) -> None:
     reset_url = f"{settings.frontend_base_url.rstrip('/')}/reset-password?{query}"
 
     message = EmailMessage()
-    message["Subject"] = "Restablecé tu contraseña de FaceSud"
+    message["Subject"] = "Restablecé tu contraseña de nexud"
     message["From"] = settings.email_from
     message["To"] = recipient
     message.set_content(
-        "Recibimos una solicitud para restablecer la contraseña de tu cuenta de FaceSud. "
+        "Recibimos una solicitud para restablecer la contraseña de tu cuenta de nexud. "
         "Si la realizaste, abrí este enlace:\n\n"
         f"{reset_url}\n\n"
         "El enlace vence en 30 minutos y solo puede utilizarse una vez. "

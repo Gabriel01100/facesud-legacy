@@ -354,7 +354,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 ### Administración de cuentas
 
 - `DELETE /api/v1/auth/me` recibe `current_password`, confirma la credencial con el límite de intentos de cambio de contraseña, elimina la cuenta y sus datos vinculados, y cierra las sesiones. Devuelve 204 y limpia la cookie de sesión.
-- `GET /api/v1/auth/admin/access` informa `can_manage_accounts` según `ACCOUNT_ADMIN_EMAILS`.
+- `GET /api/v1/auth/admin/access` informa `can_manage_accounts` según `ACCOUNT_ADMIN_EMAILS` y `can_manage_invites` para administradores cuando el registro por invitación está habilitado.
 - `GET /api/v1/auth/admin/accounts` requiere administración global. Acepta `q`, `offset` y `limit`. Devuelve correo, UUID, estado y capacidad de administrar cada cuenta.
 - `POST /api/v1/auth/admin/accounts/{id}/actions` requiere administración global, origen permitido y CSRF. Recibe `action` como `suspend`, `reactivate` o `delete`. Suspender revoca sesiones y tokens de recuperación existentes. Reactivar una cuenta suspendida exige iniciar sesión de nuevo. Las cuentas de administración global están protegidas frente a acciones de este panel.
 
@@ -401,3 +401,13 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `GET /api/v1/profile/people/history` devuelve las cinco búsquedas más recientes de la sesión. Una búsqueda válida de primera página actualiza el historial, sin duplicados por mayúsculas o prefijo @. `DELETE` en la misma ruta permite borrarlo y requiere CSRF.
 - `GET /api/v1/profile/contact` recibe el origen autorizado del perfil (`kind`, `source_id`) y devuelve los estados de amistad y conversación. `POST` acepta el mismo origen y una acción (`friendship`, `accept_friendship`, `message`). Reutiliza los permisos de amistad, aceptación, edad y comunidad compartida.
 - `GET /api/v1/messaging/requests/{id}` permite abrir una conversación aceptada cuando el lector conserva acceso.
+
+## Invitaciones de registro del piloto
+
+Con `REGISTRATION_INVITE_ONLY=true`, `POST /api/v1/auth/register` requiere un `invitation_token` para abrir una cuenta. Los correos de `ACCOUNT_ADMIN_EMAILS` pueden registrarse sin enlace para iniciar la administración. El alta crea una cuenta pendiente de verificación y consume el enlace en la misma transacción. Si falla el envío o el correo ya tiene cuenta, la invitación permanece disponible. Un enlace inválido, revocado, vencido o usado devuelve HTTP 400.
+
+- `POST /api/v1/auth/admin/invitations` devuelve HTTP 201 con ID, fecha de creación, fecha de vencimiento y el enlace. Requiere administración global, origen permitido y CSRF.
+- `GET /api/v1/auth/admin/invitations` lista las invitaciones pendientes para administradores globales. La lista contiene ID y fechas.
+- `DELETE /api/v1/auth/admin/invitations/{id}` revoca una invitación pendiente. Requiere administración global, origen permitido y CSRF. Devuelve HTTP 204 al revocar y 404 cuando ya no está disponible.
+
+Los enlaces vencen a los 7 días. La URL lleva el token en el fragmento y PostgreSQL almacena su hash. El comando de limpieza de identidad elimina las invitaciones una semana después de su vencimiento.
