@@ -55,6 +55,7 @@ function currentWorkspaceView() {
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
+  if (id === "comunidad/vinculaciones") return { id: "comunidad" as const, name: "Comunidad", showMemberships: true };
   const activity = /^comunidad\/(eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
   if (activity) return {
     id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
@@ -374,10 +375,12 @@ export default function App() {
               : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
-              key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}` : "community"}
+              key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}`
+                : "showMemberships" in view ? "community-memberships" : "community"}
               initialUnit={"activityUnit" in view ? view.activityUnit : undefined}
               initialSector={"activitySector" in view ? view.activitySector : undefined}
-              showEvents={"showEvents" in view && view.showEvents}
+              showEvents={"showEvents" in view && view.showEvents === true}
+              showMemberships={"showMemberships" in view && view.showMemberships === true}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && ("conversationId" in view && view.conversationId
               ? <ConversationRoute key={view.conversationId} id={view.conversationId} />
