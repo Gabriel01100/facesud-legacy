@@ -16,6 +16,7 @@ from app.identity.security import token_digest
 from app.main import app
 from app.models.base import Base
 from app.models.identity import Account, AccountStatus, EmailVerificationToken, PasswordCredential, RegistrationInvite
+from app.models.profile import UserProfile
 
 
 def build_client(monkeypatch, *, admin_email=None):
@@ -71,7 +72,7 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "Person@Example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "Person@Example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": " @Person_01 "},
             headers={"Origin": "http://localhost:5173"},
         )
         assert response.status_code == 202
@@ -82,6 +83,7 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
             token = db.scalar(select(EmailVerificationToken))
             assert account.status == AccountStatus.PENDING_EMAIL
             assert account.birth_date.isoformat() == "1990-06-15"
+            assert db.scalar(select(UserProfile.username)) == "person_01"
             assert credential.password_hash != "a-long-test-password"
             assert token.token_hash == token_digest(sent[0][1])
             assert token.expires_at - token.created_at == timedelta(hours=24)
@@ -100,7 +102,7 @@ ORIGIN = {"Origin": "http://localhost:5173"}
 AUTH_PATH = "/api/v1/auth"
 INVITES_PATH = f"{AUTH_PATH}/admin/invitations"
 ADMIN_EMAIL = "admin@example.com"
-REGISTRATION = {"birth_date": "1990-06-15", "password": "a-long-test-password"}
+REGISTRATION = {"birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"}
 
 
 @pytest.fixture
@@ -108,7 +110,7 @@ def pilot_client(monkeypatch):
     client, engine, sent = build_client(monkeypatch, admin_email=" , Admin@Example.com ,")
     try:
         uninvited = client.post(f"{AUTH_PATH}/register", json={**REGISTRATION, "email": "outside@example.com"}, headers=ORIGIN)
-        owner = client.post(f"{AUTH_PATH}/register", json={**REGISTRATION, "email": ADMIN_EMAIL}, headers=ORIGIN)
+        owner = client.post(f"{AUTH_PATH}/register", json={**REGISTRATION, "email": ADMIN_EMAIL, "username": "pilot_admin"}, headers=ORIGIN)
         assert uninvited.status_code == owner.status_code == 202
         assert uninvited.json() == owner.json()
         assert [email for email, _ in sent] == [ADMIN_EMAIL]
@@ -157,6 +159,8 @@ def test_admin_invitation_is_single_use_and_verification_is_still_required(pilot
         assert verified.status_code == 200
         response = guest.post(f"{AUTH_PATH}/login", json=login, headers=ORIGIN)
         assert response.status_code == 200
+        assert response.json()["username"] == "person_01"
+        assert guest.get(f"{AUTH_PATH}/me").json()["username"] == "person_01"
         assert guest.post(INVITES_PATH, headers={**ORIGIN, "X-CSRF-Token": response.json()["csrf_token"]}).status_code == 403
 
     assert admin.get(INVITES_PATH).json() == []
@@ -164,6 +168,30 @@ def test_admin_invitation_is_single_use_and_verification_is_still_required(pilot
         stored = db.scalar(select(RegistrationInvite))
         assert stored.used_at is not None and stored.token_hash == token_digest(token)
         assert set(db.scalars(select(Account.email_normalized))) == {ADMIN_EMAIL, email}
+
+
+def test_username_is_required_and_a_collision_does_not_consume_the_invitation(pilot_client):
+    admin, engine, sent, headers = pilot_client
+    invite, token = issue_pilot_invite(admin, headers)
+    payload = {**REGISTRATION, "email": "new-guest@example.net", "invitation_token": token}
+    path = f"{AUTH_PATH}/register"
+    missing = {key: value for key, value in payload.items() if key != "username"}
+    assert admin.post(path, json=missing, headers=ORIGIN).status_code == 422
+    assert admin.post(path, json={**payload, "username": "nombre inválido"}, headers=ORIGIN).status_code == 422
+
+    duplicate = admin.post(path, json={**payload, "username": "@Pilot_Admin"}, headers=ORIGIN)
+    assert duplicate.status_code == 409
+    assert sent == []
+    assert [row["id"] for row in admin.get(INVITES_PATH).json()] == [invite["id"]]
+    with Session(engine) as db:
+        assert list(db.scalars(select(Account.email_normalized))) == [ADMIN_EMAIL]
+
+    created = admin.post(path, json={**payload, "username": "new_guest"}, headers=ORIGIN)
+    assert created.status_code == 202
+    assert [email for email, _ in sent] == [payload["email"]]
+    pending = admin.post("/api/v1/profile/people/search", json={"term": "@new_guest"}, headers=headers)
+    assert pending.status_code == 200
+    assert pending.json()["items"] == []
 
 
 def test_revoked_and_expired_invitations_cannot_be_used(pilot_client):
@@ -238,13 +266,14 @@ def test_registration_rolls_back_pending_account_when_email_delivery_fails(monke
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers={"Origin": "http://localhost:5173"},
         )
         assert response.status_code == 503
         with Session(engine) as db:
             assert db.scalar(select(Account)) is None
             assert db.scalar(select(EmailVerificationToken)) is None
+        assert db.scalar(select(UserProfile)) is None
     finally:
         teardown(client, engine)
 
@@ -255,7 +284,7 @@ def test_failed_resend_keeps_the_previous_verification_token_valid(monkeypatch):
         headers = {"Origin": "http://localhost:5173"}
         registered = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers=headers,
         )
         assert registered.status_code == 202
@@ -288,7 +317,7 @@ def test_email_verification_activates_account_and_token_cannot_be_reused(monkeyp
     try:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers={"Origin": "http://localhost:5173"},
         )
         token = sent[0][1]
@@ -315,7 +344,7 @@ def test_expired_verification_token_is_rejected(monkeypatch):
     try:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers={"Origin": "http://localhost:5173"},
         )
         with Session(engine) as db:
@@ -337,7 +366,7 @@ def test_resend_invalidates_previous_token(monkeypatch):
     try:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers={"Origin": "http://localhost:5173"},
         )
         client.post(
@@ -367,7 +396,7 @@ def test_registration_rejects_untrusted_origin(monkeypatch):
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers={"Origin": "https://attacker.example"},
         )
         assert response.status_code == 403
@@ -379,7 +408,7 @@ def test_registration_is_rate_limited_without_disclosing_account_state(monkeypat
     client, engine, _ = build_client(monkeypatch)
     try:
         headers = {"Origin": "http://localhost:5173"}
-        payload = {"email": "person@example.com", "password": "a-long-test-password", "birth_date": "1990-06-15"}
+        payload = {"email": "person@example.com", "password": "a-long-test-password", "birth_date": "1990-06-15", "username": "person_01"}
         first = client.post("/api/v1/auth/register", json=payload, headers=headers)
         second = client.post("/api/v1/auth/register", json=payload, headers=headers)
         limited = client.post("/api/v1/auth/register", json=payload, headers=headers)
@@ -419,7 +448,7 @@ def test_password_reset_is_generic_single_use_and_revokes_existing_sessions(monk
         headers = {"Origin": "http://localhost:5173"}
         registered = client.post(
             "/api/v1/auth/register",
-            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password"},
+            json={"email": "person@example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": "person_01"},
             headers=headers,
         )
         assert registered.status_code == 202
@@ -505,7 +534,7 @@ def test_registration_requires_declared_age_of_at_least_twelve(monkeypatch):
     client, engine, sent = build_client(monkeypatch)
     try:
         headers = {"Origin": "http://localhost:5173"}
-        data = {"email": "person@example.com", "password": "a-long-test-password"}
+        data = {"email": "person@example.com", "password": "a-long-test-password", "username": "person_01"}
         path = "/api/v1/auth/register"
         assert client.post(path, json=data, headers=headers).status_code == 422
         assert client.post(path, json={**data, "birth_date": "2014-12-04"}, headers=headers).status_code == 422

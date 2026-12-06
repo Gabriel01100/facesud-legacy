@@ -15,7 +15,7 @@ from app.api.schemas.profile import (
     CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
 )
 from app.api.schemas.scripture import CollectionItem
-from app.community.access import has_active_membership, share_community
+from app.community.access import share_community
 from app.core.config import settings
 from app.core.database import get_db
 from app.friends.policy import are_friends
@@ -339,8 +339,6 @@ def people_search(
     criteria: PeopleSearch, offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(20, ge=1, le=30),
     session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
 ):
-    if not db.scalar(select(has_active_membership(session.account_id))):
-        raise HTTPException(403, "Necesitás una vinculación comunitaria aprobada para buscar personas.")
     if offset == 0:
         update_people_search_history(db, session.account_id, criteria.term)
     matches = search_people(db, session.account_id, criteria.term.removeprefix("@").strip(), offset, limit + 1)

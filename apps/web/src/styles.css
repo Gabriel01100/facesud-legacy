@@ -1593,3 +1593,12 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .people-history li { min-width: 0; max-width: 100%; }
 .people-history li button { white-space: normal; overflow-wrap: anywhere; }
 .profile-composer { max-width: 740px; margin-block: 1rem; }
+
+.username-setup {
+  max-width: 440px;
+  margin: clamp(28px, 8vh, 84px) auto;
+}
+
+.auth-card .profile-username-field input {
+  margin: 0;
+}

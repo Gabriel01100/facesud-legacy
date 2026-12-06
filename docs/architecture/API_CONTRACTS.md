@@ -18,7 +18,7 @@ Comprueba PostgreSQL mediante SELECT 1 y Redis mediante PING. Respuesta HTTP 200
 ## Identity
 
 ### POST /api/v1/auth/register
-Requiere Origin permitido. Recibe email válido y password de al menos 12 caracteres. Crea cuenta PENDING_EMAIL y envía enlace. HTTP 202 genérico. SMTP no configurado: HTTP 503 sin crear cuenta.
+Requiere Origin permitido. Recibe `email`, `username`, `birth_date` y `password` de al menos 12 caracteres. Crea una cuenta pendiente y reserva su usuario único en la misma transacción en la que se envía la verificación. Devuelve HTTP 202 genérico, HTTP 409 para un usuario ocupado y HTTP 503 si falla el envío. En caso de error se conserva la invitación.
 
 ### POST /api/v1/auth/email-verification/verify
 Requiere Origin permitido. Token válido, no vencido y no usado activa la cuenta. HTTP 200; no inicia sesión. Token inválido/vencido/usado: HTTP 400 genérico.
@@ -31,7 +31,7 @@ Requiere Origin permitido. Autentica cuenta activa por correo/contraseña.
 
 Request: {"email":"persona@example.com","password":"contraseña"}
 
-Respuesta HTTP 200: {"id":"uuid","email":"persona@example.com","csrf_token":"token-aleatorio"}.
+Respuesta HTTP 200: {"id":"uuid","email":"persona@example.com","username":"persona","csrf_token":"token-aleatorio"}.
 
 Límite inicial:
 - Máximo 5 intentos en 15 minutos por combinación IP + correo.
@@ -62,7 +62,7 @@ Requiere Origin permitido. Recibe token y new_password (mínimo 12 caracteres). 
 Requiere sesión válida, Origin permitido, CSRF y contraseña actual. Recibe current_password y new_password (mínimo 12 caracteres). Límite: 5 intentos/15 minutos por IP+correo y 20/15 minutos por IP. Actualiza la credencial, invalida tokens de recuperación pendientes y revoca todas las sesiones; devuelve HTTP 204 y elimina la cookie actual.
 
 ### GET /api/v1/auth/me
-Requiere sesión válida; devuelve UUID y correo normalizado. last_seen_at se persiste como máximo una vez por minuto.
+Requiere sesión válida. Devuelve UUID, correo normalizado y `username`, que puede ser `null` para cuentas anteriores al cambio.
 
 ### POST /api/v1/auth/csrf
 Requiere sesión y Origin permitido. Rota el token CSRF y devuelve el valor nuevo. Cache-Control: no-store.
@@ -79,7 +79,7 @@ Requiere sesión válida. Devuelve el perfil propio o valores vacíos si todaví
 
 Campos de respuesta permitidos:
 - display_name: nombre visible o null.
-- username: identificador normalizado sin @ o null.
+- username: identificador normalizado sin @. Puede ser `null` en cuentas creadas antes de que fuera obligatorio.
 - bio: biografía o null.
 - account_created_at: fecha de creación derivada de Identity.Account; solo lectura.
 - avatar_url: ruta relativa autenticada `/api/v1/profile/me/avatar` cuando existe fotografía; null cuando no existe. No es una URL pública.
@@ -92,7 +92,7 @@ Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Admite `displ
 
 Validaciones:
 - display_name: 2 a 60 caracteres después de normalizar espacios; null permite dejarlo sin configurar.
-- username: 3 a 24 caracteres ASCII entre letras, números y guion bajo; se normaliza a minúsculas y se acepta un @ inicial opcional. Debe ser único; conflicto: HTTP 409 genérico.
+- username: 3 a 24 caracteres ASCII entre letras, números y guion bajo; se normaliza a minúsculas y se acepta un @ inicial opcional. Debe ser único. Si se envía el campo, debe contener un valor válido. Un conflicto devuelve HTTP 409.
 - bio: máximo 280 caracteres; null permite limpiarla.
 - Debe enviarse al menos un campo.
 - No se aceptan avatar_url, account_created_at, community_unit, account_id ni campos internos.
@@ -393,7 +393,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 ### Edición de publicaciones y búsqueda de personas
 
 - `PATCH /api/v1/social/posts/{post_id}` usa `multipart/form-data`. Recibe `body`, `version` con el valor de `updated_at`, los identificadores repetidos `keep_image_ids` de las fotos que se conservan y las nuevas partes `images`. Requiere autoría, acceso vigente y CSRF. Devuelve 409 si la versión cambió y 422 si se intenta dejar sin contenido la publicación. Se conservan la audiencia, la referencia de escritura y las interacciones.
-- `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre o @usuario y pagina con `offset` y `next_offset`. Requiere vinculación aprobada y CSRF. Devuelve identidad de perfil visible de cuentas activas con vinculación vigente, con exclusión de bloqueos bilaterales.
+- `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre o @usuario y pagina con `offset` y `next_offset`. Requiere sesión activa y CSRF. Devuelve nombre visible, usuario y foto de cuentas activas con nombre de usuario, con exclusión de bloqueos bilaterales. Los detalles del perfil se conceden según las reglas de amistad y comunidad compartida.
 - `GET /api/v1/profile/from-directory/{profile_id}` y su ruta `/avatar` aplican los mismos permisos de búsqueda. Los detalles adicionales requieren una amistad o comunidad compartida. La actividad de perfil admite `kind=person` y el identificador de perfil.
 
 ### Búsquedas recientes y contacto desde perfiles

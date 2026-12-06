@@ -57,6 +57,7 @@ from app.identity.sessions import (
     verify_csrf_token,
 )
 from app.models.identity import Account, AccountStatus, UserSession
+from app.profiles.service import get_username, update_profile_for_owner
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["identity"])
@@ -145,6 +146,11 @@ def register(
             db.rollback()
             return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
         account, raw_token = created
+        try:
+            update_profile_for_owner(db, account.id, changes={"username": data.username})
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Ese nombre de usuario ya está en uso.") from None
         send_verification_email(account.email_normalized, raw_token)
         db.commit()
     except IntegrityError:
@@ -264,17 +270,20 @@ def login(
     db.commit()
     _set_session_cookie(response, raw_session_token)
     response.headers["Cache-Control"] = "no-store"
-    return LoginResponse(id=account.id, email=account.email_normalized, csrf_token=raw_csrf_token)
+    return LoginResponse(
+        id=account.id, email=account.email_normalized, username=get_username(db, account.id), csrf_token=raw_csrf_token,
+    )
 
 
 @router.get("/me", response_model=AuthenticatedAccount)
 def me(
     response: Response,
     session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
 ) -> AuthenticatedAccount:
     response.headers["Cache-Control"] = "no-store"
     account = session.account
-    return AuthenticatedAccount(id=account.id, email=account.email_normalized)
+    return AuthenticatedAccount(id=account.id, email=account.email_normalized, username=get_username(db, account.id))
 
 
 @router.post("/csrf", response_model=CsrfTokenResponse)
