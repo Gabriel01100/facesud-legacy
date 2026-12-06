@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_allowed_origin, require_csrf
+from app.api.dependencies.identity import get_current_session, identity_client_address, require_allowed_origin, require_csrf
 from app.api.schemas.identity import (
     AuthenticatedAccount,
     BirthDateRequest,
@@ -120,7 +120,7 @@ def register(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_registration_attempt(db, ip_address=ip_address, email=str(data.email))
     db.commit()
     if retry_after is not None:
@@ -167,7 +167,7 @@ def resend_verification(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_resend_attempt(db, ip_address=ip_address, email=str(data.email))
     db.commit()
     if retry_after is not None:
@@ -219,7 +219,7 @@ def login(
     db: Session = Depends(get_db),
 ) -> LoginResponse:
     require_allowed_origin(request)
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_login_attempt(db, ip_address=ip_address, email=str(data.email))
     # Persist attempts before doing the expensive Argon2 verification.
     db.commit()
@@ -321,7 +321,7 @@ def request_password_reset(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_reset_attempt(
         db, ip_address=ip_address, email=str(data.email)
     )
@@ -362,7 +362,7 @@ def confirm_password_reset(
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_reset_attempt(
         db, ip_address=ip_address, email="reset-confirmation"
     )
@@ -389,7 +389,7 @@ def change_password(
     db: Session = Depends(get_db),
 ) -> Response:
     response.headers["Cache-Control"] = "no-store"
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_change_attempt(
         db, ip_address=ip_address, email=session.account.email_normalized
     )

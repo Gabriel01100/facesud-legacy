@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: int = 10
     registration_invite_only: bool = False
     pilot_invited_emails: str = ""
+    trust_render_edge_client_ip: bool = False
     web_dist_path: str | None = None
     community_reviewer_emails: str = ""
     account_admin_emails: str = ""

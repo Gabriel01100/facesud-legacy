@@ -30,7 +30,7 @@ Creá un Blueprint en Render con este repositorio y la rama que contiene `render
 | `PILOT_INVITED_EMAILS` | Correos autorizados a registrarse, separados por comas. Incluí el correo del anfitrión y luego el del invitado. |
 | `COMMUNITY_REVIEWER_EMAILS`, `ACCOUNT_ADMIN_EMAILS` | Listas de correos autorizados a gestionar unidades y administrar cuentas, respectivamente. Para la primera demostración pueden apuntar al anfitrión. |
 
-El contenedor toma `FRONTEND_BASE_URL` de `RENDER_EXTERNAL_URL` y usa esa URL como origen permitido. Para un dominio propio, actualizá `FRONTEND_BASE_URL` y `CORS_ORIGINS` con la nueva URL HTTPS. Si administrás el contenedor en otro proveedor, configurá `FRONTEND_BASE_URL` directamente.
+El contenedor toma `FRONTEND_BASE_URL` de `RENDER_EXTERNAL_URL` y usa esa URL como origen permitido. Para un dominio propio, actualizá `FRONTEND_BASE_URL` y `CORS_ORIGINS` con la nueva URL HTTPS. Si administrás el contenedor en otro proveedor, configurá `FRONTEND_BASE_URL` directamente y conservá `TRUST_RENDER_EDGE_CLIENT_IP` desactivado. El Blueprint usa el [encabezado de IP que reemplaza el proxy público de Render](https://render.com/articles/host-pocketbase-on-render) para limitar los intentos de autenticación por cliente.
 
 ## Prueba antes de compartir el enlace
 

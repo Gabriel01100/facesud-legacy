@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
+from app.api.dependencies.identity import identity_client_address
+from app.core.config import settings
 from app.core.web import mount_web
 
 
@@ -34,3 +36,19 @@ def test_production_web_serves_entrypoints_and_preserves_api_routing(tmp_path):
         assert client.get("/api/v1/hello").json() == {"status": "ok"}
         assert client.get("/api/v1/unknown").json() == {"detail": "Not Found"}
         assert client.get("/assets/unknown").status_code == 404
+
+
+def test_identity_uses_render_edge_ip_only_when_configured(monkeypatch):
+    def request(edge_ip):
+        return Request({
+            "type": "http",
+            "client": ("192.0.2.1", 80),
+            "headers": [(b"cf-connecting-ip", edge_ip), (b"x-forwarded-for", b"198.51.100.25")],
+        })
+
+    monkeypatch.setattr(settings, "trust_render_edge_client_ip", False)
+    assert identity_client_address(request(b"203.0.113.100")) == "192.0.2.1"
+
+    monkeypatch.setattr(settings, "trust_render_edge_client_ip", True)
+    assert identity_client_address(request(b"203.0.113.100")) == "203.0.113.100"
+    assert identity_client_address(request(b"invalid")) == "192.0.2.1"

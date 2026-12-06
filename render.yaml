@@ -8,6 +8,8 @@ services:
     dockerfilePath: ./Dockerfile.production
     healthCheckPath: /api/v1/health/ready
     envVars:
+      - key: TRUST_RENDER_EDGE_CLIENT_IP
+        value: "true"
       - key: REGISTRATION_INVITE_ONLY
         value: "true"
       - key: PILOT_INVITED_EMAILS

@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.auth import _clear_session_cookie
-from app.api.dependencies.identity import get_current_session, require_csrf_without_touch
+from app.api.dependencies.identity import get_current_session, identity_client_address, require_csrf_without_touch
 from app.core.config import settings
 from app.core.database import get_db
 from app.identity.account_management import erase_account, lock_account, suspend_account, validate_current_password
@@ -63,7 +63,7 @@ def delete_my_account(data: DeleteOwnAccount, request: Request, response: Respon
                       session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db),
                       storage: MediaStorage = Depends(get_media_storage)):
     retry = consume_password_change_attempt(
-        db, ip_address=request.client.host if request.client else "unknown", email=session.account.email_normalized,
+        db, ip_address=identity_client_address(request), email=session.account.email_normalized,
     )
     db.commit()
     if retry is not None:
