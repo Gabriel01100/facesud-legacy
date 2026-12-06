@@ -147,7 +147,9 @@ def register(
             return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
         account, raw_token = created
         try:
-            update_profile_for_owner(db, account.id, changes={"username": data.username})
+            update_profile_for_owner(
+                db, account.id, changes={"username": data.username, "display_name": data.display_name},
+            )
         except IntegrityError:
             db.rollback()
             raise HTTPException(409, "Ese nombre de usuario ya está en uso.") from None

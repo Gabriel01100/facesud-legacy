@@ -19,6 +19,7 @@ import type { FormEvent } from "react";
 import { authenticatedFetch, getApiHealth, setCsrfToken, setUnauthorizedHandler } from "./api/client";
 import ProfileEditor from "./features/profile/ProfileEditor";
 import AccountIdentity from "./features/profile/AccountIdentity";
+import DisplayNameField from "./features/profile/DisplayNameField";
 import UsernameField from "./features/profile/UsernameField";
 import UsernameSetup from "./features/profile/UsernameSetup";
 import CommunityWorkspace from "./features/community/CommunityWorkspace";
@@ -97,6 +98,7 @@ export default function App() {
   accountRef.current = account;
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const authEmail = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -185,7 +187,7 @@ export default function App() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, username, password, birth_date: birthDate, invitation_token: invitation || undefined }),
+          body: JSON.stringify({ email, username, display_name: displayName.trim() || undefined, password, birth_date: birthDate, invitation_token: invitation || undefined }),
         });
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { detail?: unknown } | null;
@@ -202,6 +204,7 @@ export default function App() {
         setMode("verify");
         setBirthDate("");
         setUsername("");
+        setDisplayName("");
         setPassword("");
       } else if (mode === "verify") {
         const response = await fetch(`${AUTH_URL}/email-verification/verify`, {
@@ -432,7 +435,10 @@ export default function App() {
                       <input ref={authEmail} id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
-                  {mode === "register" && <UsernameField value={username} onChange={setUsername} disabled={loading} />}
+                  {mode === "register" && <>
+                    <UsernameField value={username} onChange={setUsername} disabled={loading} />
+                    <DisplayNameField value={displayName} onChange={setDisplayName} disabled={loading} />
+                  </>}
                   {mode === "register" && (
                     <div className="field-group">
                       <label htmlFor="registration-birth-date">Fecha de nacimiento</label>

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.api.schemas.profile import DisplayName
 from app.api.schemas.username import Username
 
 
@@ -18,6 +19,7 @@ class BirthDateRequest(BaseModel):
 class RegisterRequest(BirthDateRequest):
     email: EmailStr
     username: Username
+    display_name: DisplayName = None
     password: str = Field(min_length=12, max_length=1024)
     invitation_token: str | None = Field(default=None, min_length=32, max_length=128)
 

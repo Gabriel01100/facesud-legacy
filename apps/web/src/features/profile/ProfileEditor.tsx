@@ -1,3 +1,4 @@
+import DisplayNameField from "./DisplayNameField";
 import UsernameField from "./UsernameField";
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -193,16 +194,7 @@ export default function ProfileEditor() {
           </div>
 
           <form className="profile-form" onSubmit={save}>
-            <label htmlFor="profile-display-name">Nombre visible</label>
-            <input
-              id="profile-display-name"
-              type="text"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              minLength={2}
-              maxLength={60}
-              placeholder="Cómo querés que te vean"
-            />
+            <DisplayNameField value={displayName} onChange={setDisplayName} />
 
             <UsernameField value={username} onChange={setUsername} />
 

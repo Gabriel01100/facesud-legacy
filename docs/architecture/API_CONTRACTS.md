@@ -18,7 +18,7 @@ Comprueba PostgreSQL mediante SELECT 1 y Redis mediante PING. Respuesta HTTP 200
 ## Identity
 
 ### POST /api/v1/auth/register
-Requiere Origin permitido. Recibe `email`, `username`, `birth_date` y `password` de al menos 12 caracteres. Crea una cuenta pendiente y reserva su usuario único en la misma transacción en la que se envía la verificación. Devuelve HTTP 202 genérico, HTTP 409 para un usuario ocupado y HTTP 503 si falla el envío. En caso de error se conserva la invitación.
+Requiere Origin permitido. Recibe `email`, `username`, `birth_date` y `password` de al menos 12 caracteres. Admite `display_name` opcional como nombre visible y buscable. Crea una cuenta pendiente y reserva su usuario único en la misma transacción en la que se envía la verificación. Devuelve HTTP 202 genérico, HTTP 409 para un usuario ocupado y HTTP 503 si falla el envío. En caso de error se conserva la invitación.
 
 ### POST /api/v1/auth/email-verification/verify
 Requiere Origin permitido. Token válido, no vencido y no usado activa la cuenta. HTTP 200; no inicia sesión. Token inválido/vencido/usado: HTTP 400 genérico.
@@ -393,7 +393,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 ### Edición de publicaciones y búsqueda de personas
 
 - `PATCH /api/v1/social/posts/{post_id}` usa `multipart/form-data`. Recibe `body`, `version` con el valor de `updated_at`, los identificadores repetidos `keep_image_ids` de las fotos que se conservan y las nuevas partes `images`. Requiere autoría, acceso vigente y CSRF. Devuelve 409 si la versión cambió y 422 si se intenta dejar sin contenido la publicación. Se conservan la audiencia, la referencia de escritura y las interacciones.
-- `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre o @usuario y pagina con `offset` y `next_offset`. Requiere sesión activa y CSRF. Devuelve nombre visible, usuario y foto de cuentas activas con nombre de usuario, con exclusión de bloqueos bilaterales. Los detalles del perfil se conceden según las reglas de amistad y comunidad compartida.
+- `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre, apellido o @usuario. La búsqueda por nombre ignora mayúsculas y diacríticos del español. Pagina con `offset` y `next_offset`. Requiere sesión activa y CSRF. Devuelve nombre visible, usuario y foto de cuentas activas con nombre de usuario, con exclusión de bloqueos bilaterales. Los detalles del perfil se conceden según las reglas de amistad y comunidad compartida.
 - `GET /api/v1/profile/from-directory/{profile_id}` y su ruta `/avatar` aplican los mismos permisos de búsqueda. Los detalles adicionales requieren una amistad o comunidad compartida. La actividad de perfil admite `kind=person` y el identificador de perfil.
 
 ### Búsquedas recientes y contacto desde perfiles

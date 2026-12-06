@@ -285,6 +285,12 @@ function RunView({ id, fromStep, library, onRemindersChange }: {
 }
 
 const pages = { resumen: "Resumen", "mis-planes": "Mis planes", explorar: "Explorar", crear: "Crear plan" } as const;
+const pageHelp: Record<keyof typeof pages, string> = {
+  resumen: "Retomá tus planes activos y consultá cuáles completaste. Cada hito es un paso de lectura con una o más escrituras.",
+  "mis-planes": "Abrí un intento para ver tu progreso. Cada vez que empezás de nuevo un plan, se crea un intento con su propio calendario.",
+  explorar: "Buscá un recorrido en el catálogo, revisá sus lecturas y elegí cuándo empezar.",
+  crear: "Armá un plan privado. Organizá las escrituras en hitos y elegí el ritmo de lectura.",
+};
 
 export default function ReadingWorkspace({ path, onRemindersChange }: { path: string; onRemindersChange: () => void }) {
   const [segment, id] = path.split("/");
@@ -297,8 +303,13 @@ export default function ReadingWorkspace({ path, onRemindersChange }: { path: st
       {Object.entries(pages).map(([key, label]) => <a className="feed-action" key={key}
         aria-current={!detail && page === key ? "page" : undefined} href={`${root}/${key}`}>{label}</a>)}
     </nav>
-    <section className="workspace-panel spiritual-panel reading-panel" aria-labelledby="reading-title">
+    <section className="workspace-panel spiritual-panel reading-panel" aria-labelledby="reading-title" aria-describedby="reading-page-help">
       <h2 id="reading-title">{detail ? "Detalle del plan" : pages[page]}</h2>
+      <p id="reading-page-help" className="workspace-panel-copy">{detail
+        ? segment === "plan"
+          ? "Revisá los hitos del plan y elegí la fecha para iniciar tu recorrido personal."
+          : "Cada hito reúne las escrituras de un paso. Abrilo para marcar qué estudiaste, guardar una nota y registrar el avance."
+        : pageHelp[page]}</p>
       <QueryState result={library}>{(data) => detail ? (segment === "plan" ? <DefinitionView id={id} library={data} />
         : <RunView id={id} fromStep={segment === "hito"} library={data} onRemindersChange={onRemindersChange} />) :
         <>

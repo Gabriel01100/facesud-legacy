@@ -1,4 +1,5 @@
 from datetime import date
+from unicodedata import normalize
 from uuid import UUID
 
 from sqlalchemy import and_, case, func, or_, select
@@ -95,18 +96,32 @@ def directory_profiles(viewer_id: UUID):
     )
 
 
+_NAME_DIACRITICS = "ÁÉÍÓÚÜÑáéíóúüñ"
+_NAME_PLAIN = "AEIOUUNaeiouun"
+_NAME_TRANSLATION = str.maketrans(_NAME_DIACRITICS, _NAME_PLAIN)
+
+
 def search_people(db: Session, viewer_id: UUID, term: str, offset: int, limit: int) -> list[UserProfile]:
+    name = UserProfile.display_name
+    if db.get_bind().dialect.name == "sqlite":
+        for accented, plain in zip(_NAME_DIACRITICS, _NAME_PLAIN, strict=True):
+            name = func.replace(name, accented, plain)
+    else:
+        name = func.translate(name, _NAME_DIACRITICS, _NAME_PLAIN)
+    name = func.lower(name)
+    name_term = normalize("NFC", term).translate(_NAME_TRANSLATION).lower()
     priority = case(
         (func.lower(UserProfile.username) == term.lower(), 0),
         (UserProfile.username.istartswith(term, autoescape=True), 1),
-        (UserProfile.display_name.istartswith(term, autoescape=True), 2),
+        (name.startswith(name_term, autoescape=True), 2),
         else_=3,
     )
     return list(db.scalars(directory_profiles(viewer_id)
-        .where(or_(UserProfile.display_name.icontains(term, autoescape=True),
+        .where(or_(name.contains(name_term, autoescape=True),
                    UserProfile.username.icontains(term, autoescape=True)))
-        .order_by(priority, func.lower(UserProfile.display_name), UserProfile.username, UserProfile.id)
+        .order_by(priority, name, UserProfile.username, UserProfile.id)
         .offset(offset).limit(limit)))
+
 
 def people_search_history(db: Session, account_id: UUID) -> list[str]:
     return db.scalar(select(PeopleSearchHistory.terms).where(PeopleSearchHistory.account_id == account_id)) or []
