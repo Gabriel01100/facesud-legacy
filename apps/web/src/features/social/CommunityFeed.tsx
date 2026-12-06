@@ -1,10 +1,11 @@
 import HomeScripture from "../spiritual/HomeScripture";
 import ScriptureCitation from "../spiritual/ScriptureCitation";
+import PostComposer from "./PostComposer";
 import PostEditor from "./PostEditor";
 import type { Author, Post } from "./types";
 import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import BlockControl from "../blocks/BlockControl";
 import NotificationInbox from "../notifications/NotificationInbox";
@@ -105,15 +106,10 @@ function Feed({
   onBlocked: () => void;
 }) {
   const [items, setItems] = useState<Post[]>([]);
-  const [body, setBody] = useState("");
-  const [selectedImages, setSelectedImages] = useState<File[]>([]);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const [nextCursor, setNextCursor] = useState<FeedCursor | null>(null);
   const [loading, setLoading] = useState(true);
-  const [posting, setPosting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [eligible, setEligible] = useState<boolean | null>(null);
   const [canPublish, setCanPublish] = useState(!isHome);
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
@@ -203,53 +199,6 @@ function Feed({
       });
     return () => { active = false; };
   }, [loadFeed]);
-
-  async function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPosting(true);
-    setError("");
-    setNotice("");
-    const finishUpdate = beginLocalUpdate();
-    try {
-      const draft = { body, unit_id: unitId, sector_id: sectorId, audience: isHome ? "members" : "community" };
-      const hasImages = selectedImages.length > 0;
-      const form = new FormData();
-      if (hasImages) {
-        form.set("body", body);
-        form.set("audience", draft.audience);
-        if (unitId) form.set("unit_id", unitId);
-        if (sectorId) form.set("sector_id", sectorId);
-        for (const image of selectedImages) form.append("images", image);
-      }
-      const response = await authenticatedFetch(apiUrl(hasImages ? "/api/v1/social/posts/with-images" : "/api/v1/social/posts"), {
-        method: "POST",
-        headers: hasImages ? undefined : { "Content-Type": "application/json", Accept: "application/json" },
-        body: hasImages ? form : JSON.stringify(draft),
-      });
-      if (response.status === 403) {
-        if (isHome) setCanPublish(false);
-        else setEligible(false);
-        throw new Error("Necesitás una vinculación comunitaria aprobada para publicar.");
-      }
-      if (!response.ok) {
-        const failure = await response.json().catch(() => null) as { detail?: unknown } | null;
-        throw new Error(hasImages && typeof failure?.detail === "string"
-          ? failure.detail : "No se pudo publicar. Revisá el contenido e intentá nuevamente.");
-      }
-      const post = (await response.json()) as Post;
-      setItems((current) => [post, ...current.filter((item) => item.id !== post.id)]);
-      setBody("");
-      setSelectedImages([]);
-      if (imageInputRef.current) imageInputRef.current.value = "";
-      setNotice(isHome ? "Tu publicación se compartió en Inicio."
-        : sectorName ? "Tu publicación se compartió en este sector." : "Tu publicación se compartió con tu unidad.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo publicar.");
-    } finally {
-      finishUpdate();
-      setPosting(false);
-    }
-  }
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
@@ -394,63 +343,12 @@ function Feed({
       </header>
 
       {eligible && canPublish && !focusedPost && (
-        <form className="post-composer" onSubmit={publish}>
-          <label htmlFor="post-body">¿Qué querés compartir?</label>
-          <textarea
-            id="post-body"
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            maxLength={2000}
-            rows={4}
-            placeholder={isHome ? "Escribí una publicación para los miembros de nexud…" : "Escribí una publicación para tu comunidad…"}
-            disabled={posting}
-          />
-          <label className="post-image-picker">
-            <span className="post-image-picker-action">Elegir fotos</span>
-            <small>Hasta 4 imágenes de 5 MB cada una</small>
-            <input
-              ref={imageInputRef}
-              className="sr-only"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              disabled={posting}
-              onChange={(event) => {
-                const files = Array.from(event.currentTarget.files || []);
-                if (files.length > 4) {
-                  setError("Podés adjuntar hasta 4 imágenes por publicación.");
-                  event.currentTarget.value = "";
-                  setSelectedImages([]);
-                  return;
-                }
-                const oversized = files.some((file) => file.size > 5 * 1024 * 1024);
-                if (oversized) {
-                  setError("Cada imagen debe pesar como máximo 5 MB.");
-                  event.currentTarget.value = "";
-                  setSelectedImages([]);
-                  return;
-                }
-                setError("");
-                setSelectedImages(files);
-              }}
-            />
-          </label>
-          {selectedImages.length > 0 && (
-            <div className="post-image-choices">
-              <p className="post-image-selection">{selectedImages.map((file) => file.name).join(" · ")}</p>
-              <button className="feed-action" type="button" disabled={posting} onClick={() => {
-                setSelectedImages([]);
-                if (imageInputRef.current) imageInputRef.current.value = "";
-              }}>Quitar fotos</button>
-            </div>
-          )}
-          <div className="post-composer-footer">
-            <span>{body.length}/2000</span>
-            <button className="primary-button" type="submit" disabled={posting || (!body.trim() && selectedImages.length === 0)}>
-              {posting ? "Publicando…" : "Publicar"}
-            </button>
-          </div>
-        </form>
+        <PostComposer unitId={unitId} sectorId={sectorId} sectorName={sectorName} onPublished={(post) => {
+          setItems((current) => [post, ...current.filter((item) => item.id !== post.id)]);
+        }} onDenied={() => {
+          if (isHome) setCanPublish(false);
+          else setEligible(false);
+        }} />
       )}
 
       {eligible && isHome && !focusedPost && !canPublish && (
@@ -462,7 +360,6 @@ function Feed({
       )}
       {error && <div className="feedback error" role="alert">{error}</div>}
       {blockNotice && <p className="feedback success" role="status">{blockNotice}</p>}
-      {notice && <div className="feedback success" role="status">{notice}</div>}
 
       {loading ? (
         <p className="feed-state">Cargando publicaciones…</p>

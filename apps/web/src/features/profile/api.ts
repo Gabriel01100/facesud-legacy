@@ -105,3 +105,34 @@ export async function findPeople(term: string, offset: number, signal: AbortSign
   if (!response.ok) throw new Error("No se pudo completar la búsqueda.");
   return response.json() as Promise<{ items: PersonResult[]; next_offset: number | null }>;
 }
+
+export async function getPeopleHistory(signal: AbortSignal) {
+  const response = await authenticatedFetch(apiUrl("/api/v1/profile/people/history"), { signal });
+  if (!response.ok) throw new Error("No se pudo cargar el historial.");
+  return response.json() as Promise<string[]>;
+}
+
+export async function clearPeopleHistory() {
+  const response = await authenticatedFetch(apiUrl("/api/v1/profile/people/history"), { method: "DELETE" });
+  if (!response.ok) throw new Error("No se pudo borrar el historial.");
+}
+
+type ContactState = "unavailable" | "none" | "incoming" | "outgoing" | "accepted";
+export type ProfileContact = { friendship: ContactState; messaging: ContactState; conversation_id: string | null };
+export type ProfileContactAction = "friendship" | "accept_friendship" | "message";
+
+export async function getProfileContact(target: ProfileTarget, signal: AbortSignal) {
+  const query = new URLSearchParams({ kind: target.kind, source_id: target.id });
+  const response = await authenticatedFetch(apiUrl(`/api/v1/profile/contact?${query}`), { signal });
+  if (!response.ok) throw new Error("No se pudieron cargar las opciones de contacto.");
+  return response.json() as Promise<ProfileContact>;
+}
+
+export async function changeProfileContact(target: ProfileTarget, action: ProfileContactAction) {
+  const response = await authenticatedFetch(apiUrl("/api/v1/profile/contact"), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: target.kind, source_id: target.id, action }),
+  });
+  if (!response.ok) throw new Error("La solicitud ya no está disponible.");
+  return response.json() as Promise<ProfileContact>;
+}

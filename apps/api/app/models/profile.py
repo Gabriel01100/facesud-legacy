@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Boolean, ForeignKey, Integer, String, UniqueConstraint, Uuid, func
+from sqlalchemy import CheckConstraint, Date, DateTime, Boolean, ForeignKey, Integer, JSON, String, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -44,3 +44,9 @@ class UserProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+class PeopleSearchHistory(Base):
+    __tablename__ = "profiles_people_search_history"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), primary_key=True)
+    terms: Mapped[list[str]] = mapped_column(JSON)

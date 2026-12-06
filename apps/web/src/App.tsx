@@ -11,6 +11,7 @@ import PeopleSearch from "./features/profile/PeopleSearch";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
 import { birthDateLimit } from "./features/accountAge";
+import ConversationRoute from "./features/messaging/ConversationRoute";
 import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +60,9 @@ function currentWorkspaceView() {
     id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
     activitySector: activity[3], showEvents: activity[1] === "eventos",
   };
+  const conversation = /^mensajes\/conversacion\/([0-9a-f-]{36})$/i.exec(id);
+  if (conversation) return { id: "mensajes" as const, name: "Mensajes", conversationId: conversation[1] };
+  if (id === "mensajes/solicitudes") return { id: "mensajes" as const, name: "Mensajes", incomingRequests: true };
   const details = /^perfil\/(post|comment|friend|person)\/([0-9a-f-]{36})$/i.exec(id);
   if (details) {
     return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
@@ -368,7 +372,10 @@ export default function App() {
               initialSector={"activitySector" in view ? view.activitySector : undefined}
               showEvents={"showEvents" in view && view.showEvents}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
-            {view.id === "mensajes" && <MessageRequests />}
+            {view.id === "mensajes" && ("conversationId" in view && view.conversationId
+              ? <ConversationRoute key={view.conversationId} id={view.conversationId} />
+              : <MessageRequests key={"incomingRequests" in view ? "requests" : "messages"}
+                  initialSection={"incomingRequests" in view ? "requests" : "conversations"} />)}
             {view.id === "configuracion" && <ProfileEditor />}
             {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} onDeleted={accountDeleted} />}
           </div>

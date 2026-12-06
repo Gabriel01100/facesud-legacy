@@ -7,6 +7,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.community.access import share_community
+from app.friends.policy import friendship_pair
 from app.friends.presence import active_presence
 from app.identity.sessions import SESSION_IDLE_TTL
 from app.models.friendship import Friendship
@@ -22,8 +23,15 @@ class FriendshipRuleError(Exception):
 
 def request_friendship(db: Session, *, requester: UUID, kind: TargetKind, content_id: UUID) -> None:
     other, _ = visible_content_author(db, viewer_id=requester, kind=kind, target_id=content_id)
-    if other == requester:
-        raise FriendshipRuleError("You cannot send a friendship request to yourself.")
+    request_friendship_with(db, requester=requester, other=other)
+
+
+def request_friendship_with(db: Session, *, requester: UUID, other: UUID) -> None:
+    available = db.scalar(select(Account.id).where(
+        Account.id == other, Account.status == AccountStatus.ACTIVE, accounts_can_interact(requester, Account.id),
+    ))
+    if other == requester or available is None:
+        raise FriendshipRuleError("Esta solicitud de amistad no está disponible.")
     low, high = sorted((requester, other))
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
     db.execute(
@@ -44,6 +52,10 @@ def _visible_connections(account_id: UUID):
             accounts_can_interact(account_id, Account.id),
         )
     )
+
+
+def friendship_between(db: Session, viewer_id: UUID, other_id: UUID) -> Friendship | None:
+    return db.scalar(_visible_connections(viewer_id).where(friendship_pair(viewer_id, other_id)))
 
 
 def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: int):

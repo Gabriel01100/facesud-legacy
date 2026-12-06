@@ -395,3 +395,9 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `PATCH /api/v1/social/posts/{post_id}` usa `multipart/form-data`. Recibe `body`, `version` con el valor de `updated_at`, los identificadores repetidos `keep_image_ids` de las fotos que se conservan y las nuevas partes `images`. Requiere autoría, acceso vigente y CSRF. Devuelve 409 si la versión cambió y 422 si se intenta dejar sin contenido la publicación. Se conservan la audiencia, la referencia de escritura y las interacciones.
 - `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre o @usuario y pagina con `offset` y `next_offset`. Requiere vinculación aprobada y CSRF. Devuelve identidad de perfil visible de cuentas activas con vinculación vigente, con exclusión de bloqueos bilaterales.
 - `GET /api/v1/profile/from-directory/{profile_id}` y su ruta `/avatar` aplican los mismos permisos de búsqueda. Los detalles adicionales requieren una amistad o comunidad compartida. La actividad de perfil admite `kind=person` y el identificador de perfil.
+
+### Búsquedas recientes y contacto desde perfiles
+
+- `GET /api/v1/profile/people/history` devuelve las cinco búsquedas más recientes de la sesión. Una búsqueda válida de primera página actualiza el historial, sin duplicados por mayúsculas o prefijo @. `DELETE` en la misma ruta permite borrarlo y requiere CSRF.
+- `GET /api/v1/profile/contact` recibe el origen autorizado del perfil (`kind`, `source_id`) y devuelve los estados de amistad y conversación. `POST` acepta el mismo origen y una acción (`friendship`, `accept_friendship`, `message`). Reutiliza los permisos de amistad, aceptación, edad y comunidad compartida.
+- `GET /api/v1/messaging/requests/{id}` permite abrir una conversación aceptada cuando el lector conserva acceso.

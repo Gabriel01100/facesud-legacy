@@ -1587,3 +1587,9 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .people-search-fields .primary-button { width: auto; min-width: 5rem; padding-inline: 1rem; }
 .people-result { display: flex; align-items: center; gap: .7rem; width: 100%; padding-block: .35rem; overflow-wrap: anywhere; }
 .people-result small { display: block; color: var(--fs-color-text-secondary); }
+
+.people-history h2 { font-size: 1rem; margin-block: 0 .6rem; }
+.people-history ul { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 .6rem; padding: 0; list-style: none; }
+.people-history li { min-width: 0; max-width: 100%; }
+.people-history li button { white-space: normal; overflow-wrap: anywhere; }
+.profile-composer { max-width: 740px; margin-block: 1rem; }

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.core.database import get_db
 from app.messaging.service import (
-    accept_request, latest_seen_message, list_messages, list_requests, mark_messages_read, needs_birth_date,
+    accept_request, conversation_details, latest_seen_message, list_messages, list_requests, mark_messages_read, needs_birth_date,
     remove_request, request_contact, send_message,
 )
 from app.models.identity import UserSession
@@ -59,6 +59,17 @@ def get_requests(
         items=items, next_after=items[-1].id if len(rows) > limit else None,
         needs_birth_date=needs_birth_date(db, session.account_id),
     )
+
+
+@router.get("/{request_id}", response_model=RequestItem)
+def get_conversation(
+    request_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+) -> RequestItem:
+    row = conversation_details(db, session.account_id, request_id)
+    if row is None:
+        raise HTTPException(404, "Conversation not found.")
+    record, name, username = row
+    return RequestItem(id=record.id, display_name=name, username=username, state="accepted")
 
 
 @router.post("", status_code=204)

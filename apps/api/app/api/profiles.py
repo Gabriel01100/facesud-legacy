@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.post_responses import feed_items
 from app.api.schemas.posts import FeedResponse
 from app.api.schemas.profile import (
@@ -19,7 +19,11 @@ from app.community.access import has_active_membership, share_community
 from app.core.config import settings
 from app.core.database import get_db
 from app.friends.policy import are_friends
-from app.friends.service import accepted_friend_account
+from app.friends.service import (
+    FriendshipRuleError, accept_request as accept_friendship, accepted_friend_account, friendship_between,
+    request_friendship_with,
+)
+from app.messaging.service import message_request_between, recipient_available, request_contact_with
 from app.media.images import InvalidImageError
 from app.media.storage import MediaStorageError, get_media_storage
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
@@ -34,7 +38,10 @@ from app.profiles.avatar_service import (
     read_profile_avatar,
     replace_profile_avatar,
 )
-from app.profiles.service import directory_profiles, get_community_profile, get_profile_for_owner, search_people, update_profile_for_owner
+from app.profiles.service import (
+    directory_profiles, get_community_profile, get_profile_for_owner, people_search_history, search_people,
+    update_people_search_history, update_profile_for_owner,
+)
 from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError, list_profile_posts
 from app.spiritual.service import public_collections
@@ -309,8 +316,8 @@ class PeopleSearch(BaseModel):
     @field_validator("term")
     @classmethod
     def normalize_term(cls, value: str) -> str:
-        term = " ".join(value.strip().removeprefix("@").split())
-        if len(term) < 2:
+        term = " ".join(value.split())
+        if len(term.removeprefix("@").strip()) < 2:
             raise ValueError("Escribí al menos dos caracteres.")
         return term
 
@@ -334,7 +341,9 @@ def people_search(
 ):
     if not db.scalar(select(has_active_membership(session.account_id))):
         raise HTTPException(403, "Necesitás una vinculación comunitaria aprobada para buscar personas.")
-    matches = search_people(db, session.account_id, criteria.term, offset, limit + 1)
+    if offset == 0:
+        update_people_search_history(db, session.account_id, criteria.term)
+    matches = search_people(db, session.account_id, criteria.term.removeprefix("@").strip(), offset, limit + 1)
     page = matches[:limit]
     avatars = accounts_with_avatar(db, {profile.account_id for profile in page})
     return PeoplePage(
@@ -375,3 +384,68 @@ def get_directory_avatar(
 ):
     profile = _require_directory_profile(db, session.account_id, profile_id)
     return _avatar_response(db, storage, profile.account_id)
+
+@router.get("/people/history", response_model=list[str])
+def get_people_history(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    return people_search_history(db, session.account_id)
+
+
+@router.delete("/people/history", status_code=204)
+def clear_people_history(session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    update_people_search_history(db, session.account_id, None)
+
+
+class ProfileContact(BaseModel):
+    friendship: Literal["unavailable", "none", "incoming", "outgoing", "accepted"]
+    messaging: Literal["unavailable", "none", "incoming", "outgoing", "accepted"]
+    conversation_id: UUID | None = None
+
+
+def _profile_contact(db: Session, viewer_id: UUID, other_id: UUID) -> ProfileContact:
+    if viewer_id == other_id:
+        return ProfileContact(friendship="unavailable", messaging="unavailable")
+    friendship = friendship_between(db, viewer_id, other_id)
+    message = message_request_between(db, viewer_id, other_id)
+    return ProfileContact(
+        friendship="none" if friendship is None else "accepted" if friendship.accepted_at
+        else "outgoing" if friendship.requester_id == viewer_id else "incoming",
+        messaging=("none" if recipient_available(db, viewer_id, other_id) else "unavailable") if message is None
+        else "accepted" if message.accepted_at else "outgoing" if message.sender_id == viewer_id else "incoming",
+        conversation_id=message.id if message is not None and message.accepted_at else None,
+    )
+
+
+class ContactAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: ProfileSource
+    source_id: UUID
+    action: Literal["friendship", "accept_friendship", "message"]
+
+
+@router.get("/contact", response_model=ProfileContact)
+def get_profile_contact(
+    kind: ProfileSource, source_id: UUID,
+    session: UserSession = Depends(get_passive_session), db: Session = Depends(get_db),
+):
+    viewer = session.account_id
+    return _profile_contact(db, viewer, _activity_target(kind, source_id, viewer, db))
+
+
+@router.post("/contact", response_model=ProfileContact)
+def send_profile_contact(
+    data: ContactAction, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+):
+    viewer = session.account_id
+    other = _activity_target(data.kind, data.source_id, viewer, db)
+    try:
+        if data.action == "message":
+            request_contact_with(db, sender_id=viewer, other_id=other)
+        elif data.action == "accept_friendship":
+            friendship = friendship_between(db, viewer, other)
+            if friendship is None or not accept_friendship(db, account_id=viewer, friendship_id=friendship.id):
+                raise FriendshipRuleError("Esta solicitud no está disponible.")
+        else:
+            request_friendship_with(db, requester=viewer, other=other)
+    except (FriendshipRuleError, SocialRuleError):
+        raise HTTPException(404, "Esta solicitud no está disponible.") from None
+    return _profile_contact(db, viewer, other)

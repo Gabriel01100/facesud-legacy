@@ -9,7 +9,7 @@ from app.friends.policy import are_friends
 from app.models.comment import Comment
 from app.models.identity import Account, AccountStatus
 from app.models.post import Post
-from app.models.profile import UserProfile
+from app.models.profile import PeopleSearchHistory, UserProfile
 from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
 from app.social.visibility import original_personal_audience
@@ -104,3 +104,21 @@ def search_people(db: Session, viewer_id: UUID, term: str, offset: int, limit: i
                    UserProfile.username.icontains(term, autoescape=True)))
         .order_by(priority, func.lower(UserProfile.display_name), UserProfile.username, UserProfile.id)
         .offset(offset).limit(limit)))
+
+def people_search_history(db: Session, account_id: UUID) -> list[str]:
+    return db.scalar(select(PeopleSearchHistory.terms).where(PeopleSearchHistory.account_id == account_id)) or []
+
+
+def update_people_search_history(db: Session, account_id: UUID, term: str | None) -> None:
+    # Serialize both first-time creation and clearing against searches by the same account.
+    db.scalar(select(Account.id).where(Account.id == account_id).with_for_update())
+    history = db.get(PeopleSearchHistory, account_id)
+    if term is None:
+        if history is not None:
+            db.delete(history)
+        return
+    if history is None:
+        db.add(PeopleSearchHistory(account_id=account_id, terms=[term]))
+        return
+    key = term.removeprefix("@").strip().casefold()
+    history.terms = [term, *(old for old in history.terms if old.removeprefix("@").strip().casefold() != key)][:5]

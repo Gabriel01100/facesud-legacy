@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import PrivateImage from "../../components/PrivateImage";
-import { findPeople } from "./api";
+import { clearPeopleHistory, findPeople, getPeopleHistory } from "./api";
 import type { PersonResult } from "./api";
 
 export default function PeopleSearch() {
@@ -11,9 +11,29 @@ export default function PeopleSearch() {
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<string[]>([]);
+  const [historyRevision, setHistoryRevision] = useState(0);
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    const request = new AbortController();
+    void getPeopleHistory(request.signal).then((items) => {
+      if (!request.signal.aborted) setHistory(items);
+    }).catch(() => undefined);
+    return () => request.abort();
+  }, [historyRevision]);
+
+  async function clearHistory() {
+    setError("");
+    try {
+      await clearPeopleHistory();
+      setHistory([]);
+      setHistoryRevision((current) => current + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo borrar el historial.");
+    }
+  }
 
   async function load(query: string, offset: number) {
     controller.current?.abort();
@@ -33,6 +53,7 @@ export default function PeopleSearch() {
         ...current, ...page.items.filter((person) => !current.some((previous) => previous.id === person.id)),
       ]);
       setNext(page.next_offset);
+      if (offset === 0) setHistoryRevision((current) => current + 1);
     } catch (cause) {
       if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda.");
     } finally {
@@ -59,6 +80,16 @@ export default function PeopleSearch() {
         <button type="submit" className="primary-button" disabled={loading}>Buscar</button>
       </div>
     </form>
+    {history.length > 0 && <section aria-labelledby="people-history-title" className="people-history">
+      <h2 id="people-history-title">Búsquedas recientes</h2>
+      <ul>{history.map((item) => <li key={item}>
+        <button className="feed-action" type="button" disabled={loading} onClick={() => {
+          setDraft(item);
+          void load(item, 0);
+        }}>{item}</button>
+      </li>)}</ul>
+      <button className="text-button" type="button" disabled={loading} onClick={() => void clearHistory()}>Borrar historial</button>
+    </section>}
     {loading && <p role="status">Buscando…</p>}
     {error && <p className="feedback error" role="alert">{error}</p>}
     {term && !loading && !error && !people.length && <p role="status">No encontramos personas con ese nombre o usuario.</p>}
