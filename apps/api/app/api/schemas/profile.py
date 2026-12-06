@@ -1,8 +1,10 @@
-import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+
+from app.api.schemas.username import Username
 
 
 MemberLabel = Literal["member", "young_man", "jas", "mas"]
@@ -35,7 +37,7 @@ class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = Field(default=None, min_length=2, max_length=60)
-    username: str | None = Field(default=None, min_length=3, max_length=24)
+    username: Username | None = None
     bio: str | None = Field(default=None, max_length=280)
 
     calling: str | None = Field(default=None, max_length=100)
@@ -53,13 +55,10 @@ class ProfileUpdateRequest(BaseModel):
 
     @field_validator("username")
     @classmethod
-    def normalize_username(cls, value: str | None) -> str | None:
+    def prevent_removing_username(cls, value: str | None) -> str:
         if value is None:
-            return None
-        normalized = value.strip().removeprefix("@").lower()
-        if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
-            raise ValueError("Username must contain 3-24 lowercase letters, numbers or underscores.")
-        return normalized
+            raise ValueError("El nombre de usuario es obligatorio.")
+        return value
 
     @model_validator(mode="after")
     def require_at_least_one_field(self):

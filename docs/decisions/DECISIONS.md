@@ -200,6 +200,10 @@ La sección Inicio originalmente contenía publicaciones personales propias y de
 
 El propietario definió que publicar en Inicio es independiente de pertenecer a una comunidad. Tras verificar el correo, cualquier cuenta activa puede publicar en Inicio o desde Mi perfil y acceder al contenido de Inicio destinado a miembros. El alcance incluye las publicaciones anteriores con esa audiencia. Comunidad conserva el acceso por unidad. Los permisos de detalle de perfil, los bloqueos, la moderación y el alcance de las interacciones anteriores a la apertura del feed siguen sus reglas específicas.
 
+### Nombre de usuario y buscador
+
+El registro exige un nombre de usuario único. Las cuentas existentes sin nombre de usuario deben elegir uno al entrar a la aplicación. El buscador permite que las cuentas con correo verificado encuentren a otras cuentas activas que ya tengan un usuario. El resultado muestra identidad básica y respeta los bloqueos bilaterales. El detalle del perfil se rige por los permisos de amistad o comunidad compartida (D-023).
+
 ### Edad y mensajes privados
 
 La fecha de nacimiento declarada es privada. El registro admite cuentas desde los 12 años. Las cuentas existentes deben completar la fecha antes de usar Mensajes. La edad se vuelve a calcular cuando se usan estos permisos.

@@ -120,7 +120,7 @@ def test_new_accounts_can_publish_and_interact_in_home_after_email_verification(
         with TestClient(app) as reader:
             credentials = {"birth_date": "1990-06-15", "password": "a-long-test-password"}
             for client, email in ((author, "new-author@example.net"), (reader, "new-reader@example.net")):
-                registered = client.post("/api/v1/auth/register", json={**credentials, "email": email}, headers=origin)
+                registered = client.post("/api/v1/auth/register", json={**credentials, "email": email, "username": email.split("@")[0].replace("-", "_")}, headers=origin)
                 assert registered.status_code == 202
                 assert client.get(HOME).status_code == 401
                 verified = client.post("/api/v1/auth/email-verification/verify",
@@ -132,6 +132,11 @@ def test_new_accounts_can_publish_and_interact_in_home_after_email_verification(
             assert reader.get("/api/v1/community/units/me").json() == []
             assert home_page(author)["can_publish"] and home_page(reader)["can_publish"]
             assert reader.get(f"{SOCIAL}/feed").status_code == 403
+            search = reader.post("/api/v1/profile/people/search", json={"term": "@NEW_AUTHOR"}, headers=reader_headers)
+            assert search.status_code == 200
+            result, = search.json()["items"]
+            assert result["username"] == "new_author"
+            assert "email" not in result
 
             text_post = personal(author, author_headers, "Mi primera publicación")
             photo_post = author.post(f"{SOCIAL}/posts/with-images", data={"audience": "members"},
@@ -154,6 +159,8 @@ def test_new_accounts_can_publish_and_interact_in_home_after_email_verification(
             assert create_block(reader, reader_headers, text_post).status_code == 204
             assert ids_of(home_page(reader)) == []
             assert reader.get(image_url).status_code == 404
+            assert reader.post("/api/v1/profile/people/search", json={"term": "new_author"},
+                               headers=reader_headers).json()["items"] == []
     finally:
         teardown_registration(author, engine)
 

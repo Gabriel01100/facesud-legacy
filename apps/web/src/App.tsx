@@ -19,12 +19,14 @@ import type { FormEvent } from "react";
 import { authenticatedFetch, getApiHealth, setCsrfToken, setUnauthorizedHandler } from "./api/client";
 import ProfileEditor from "./features/profile/ProfileEditor";
 import AccountIdentity from "./features/profile/AccountIdentity";
+import UsernameField from "./features/profile/UsernameField";
+import UsernameSetup from "./features/profile/UsernameSetup";
 import CommunityWorkspace from "./features/community/CommunityWorkspace";
 import CommunityFeed from "./features/social/CommunityFeed";
 
 type ApiState = "loading" | "connected" | "error";
 type AuthMode = "login" | "register" | "verify" | "reset-request" | "reset-confirm";
-type Account = { id: string; email: string };
+type Account = { id: string; email: string; username: string | null };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
@@ -94,6 +96,7 @@ export default function App() {
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const authEmail = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -170,7 +173,7 @@ export default function App() {
         }
         const result = (await response.json()) as Account & { csrf_token: string };
         setCsrfToken(result.csrf_token);
-        setAccount({ id: result.id, email: result.email });
+        setAccount({ id: result.id, email: result.email, username: result.username });
         setPassword("");
         setNotice("");
       } else if (mode === "register") {
@@ -182,11 +185,11 @@ export default function App() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, password, birth_date: birthDate, invitation_token: invitation || undefined }),
+          body: JSON.stringify({ email, username, password, birth_date: birthDate, invitation_token: invitation || undefined }),
         });
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { detail?: unknown } | null;
-          if ([400, 422, 503].includes(response.status) && typeof body?.detail === "string") throw new Error(body.detail);
+          if ([400, 409, 422, 503].includes(response.status) && typeof body?.detail === "string") throw new Error(body.detail);
           throw new Error(response.status === 429
             ? "Se alcanzó el límite de registros desde esta conexión. Probá más tarde."
             : response.status === 503
@@ -198,6 +201,7 @@ export default function App() {
         window.history.replaceState({}, "", "/verify-email");
         setMode("verify");
         setBirthDate("");
+        setUsername("");
         setPassword("");
       } else if (mode === "verify") {
         const response = await fetch(`${AUTH_URL}/email-verification/verify`, {
@@ -310,7 +314,7 @@ export default function App() {
     window.history.replaceState({}, "", next === "reset-confirm" ? "/reset-password" : next === "verify" ? "/verify-email" : "/");
   }
 
-  useVisibleRefresh(reportPresence, 30_000, Boolean(account));
+  useVisibleRefresh(reportPresence, 30_000, Boolean(account?.username));
 
   const viaInvitation = mode === "register" && window.location.pathname === "/invite";
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
@@ -333,7 +337,11 @@ export default function App() {
         <span className={`service-status ${apiState}`} role="status" aria-live="polite"><i aria-hidden="true" />{statusText}</span>
       </header>
 
-      {account ? (
+      {account && !account.username && view.id !== "seguridad" ? (
+        <UsernameSetup key={account.id}
+          onSaved={(saved) => setAccount((current) => current?.id === account.id ? { ...current, username: saved } : current)}
+          onLogout={logout} signingOut={loading} sessionError={error} />
+      ) : account ? (
         <section className="workspace-shell" aria-label="Espacio de nexud">
           <aside className="workspace-sidebar">
             <nav className="workspace-navigation" aria-label="Navegación principal">
@@ -424,6 +432,7 @@ export default function App() {
                       <input ref={authEmail} id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
+                  {mode === "register" && <UsernameField value={username} onChange={setUsername} disabled={loading} />}
                   {mode === "register" && (
                     <div className="field-group">
                       <label htmlFor="registration-birth-date">Fecha de nacimiento</label>

@@ -1,3 +1,4 @@
+import UsernameField from "./UsernameField";
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
@@ -203,24 +204,7 @@ export default function ProfileEditor() {
               placeholder="Cómo querés que te vean"
             />
 
-            <label htmlFor="profile-username">Nombre de usuario</label>
-            <div className="profile-username-field">
-              <span aria-hidden="true">@</span>
-              <input
-                id="profile-username"
-                type="text"
-                value={username}
-                onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))}
-                minLength={3}
-                maxLength={24}
-                pattern="[A-Za-z0-9_]{3,24}"
-                autoCapitalize="none"
-                autoCorrect="off"
-                placeholder="tu_usuario"
-                aria-describedby="profile-username-hint"
-              />
-            </div>
-            <p id="profile-username-hint" className="profile-field-hint">Entre 3 y 24 caracteres: letras, números o guion bajo. Es único.</p>
+            <UsernameField value={username} onChange={setUsername} />
 
             <label htmlFor="profile-bio">Biografía</label>
             <textarea

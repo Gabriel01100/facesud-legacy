@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.community.access import has_active_membership, share_community
+from app.community.access import share_community
 from app.friends.policy import are_friends
 from app.models.comment import Comment
 from app.models.identity import Account, AccountStatus
@@ -21,6 +21,10 @@ def get_profile_for_owner(db: Session, account_id: UUID) -> tuple[UserProfile | 
         raise LookupError("Account not found")
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == account_id))
     return profile, account
+
+
+def get_username(db: Session, account_id: UUID) -> str | None:
+    return db.scalar(select(UserProfile.username).where(UserProfile.account_id == account_id))
 
 
 def update_profile_for_owner(
@@ -84,8 +88,7 @@ def get_community_profile(
 
 def directory_profiles(viewer_id: UUID):
     return select(UserProfile).join(Account, Account.id == UserProfile.account_id).where(
-        has_active_membership(viewer_id),
-        has_active_membership(Account.id),
+        UserProfile.username.is_not(None),
         Account.status == AccountStatus.ACTIVE,
         Account.id != viewer_id,
         accounts_can_interact(viewer_id, Account.id),
