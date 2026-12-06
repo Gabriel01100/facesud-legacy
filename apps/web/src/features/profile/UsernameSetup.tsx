@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { updateMyProfile } from "./api";
+import DisplayNameField from "./DisplayNameField";
 import UsernameField from "./UsernameField";
 
 export default function UsernameSetup({ onSaved, onLogout, signingOut, sessionError }: {
@@ -10,6 +11,7 @@ export default function UsernameSetup({ onSaved, onLogout, signingOut, sessionEr
   sessionError: string;
 }) {
   const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,7 +20,7 @@ export default function UsernameSetup({ onSaved, onLogout, signingOut, sessionEr
     setSaving(true);
     setError("");
     try {
-      const profile = await updateMyProfile({ username });
+      const profile = await updateMyProfile({ username, display_name: displayName.trim() || undefined });
       if (!profile.username) throw new Error("No se pudo guardar el nombre de usuario.");
       onSaved(profile.username);
     } catch (cause) {
@@ -36,6 +38,7 @@ export default function UsernameSetup({ onSaved, onLogout, signingOut, sessionEr
       </div>
       <form onSubmit={save}>
         <UsernameField value={username} onChange={setUsername} disabled={saving || signingOut} />
+        <DisplayNameField value={displayName} onChange={setDisplayName} disabled={saving || signingOut} />
         {(error || sessionError) && <p className="feedback error" role="alert">{error || sessionError}</p>}
         <button className="primary-button" type="submit" disabled={saving || signingOut}>
           {saving ? "Guardando…" : "Guardar y continuar"}

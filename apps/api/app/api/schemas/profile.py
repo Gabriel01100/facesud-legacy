@@ -1,13 +1,24 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
-
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.api.schemas.username import Username
 
 
 MemberLabel = Literal["member", "young_man", "jas", "mas"]
+
+
+def normalize_optional_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return " ".join(value.split()) or None
+
+
+DisplayName = Annotated[
+    Annotated[str, StringConstraints(min_length=2, max_length=60)] | None,
+    AfterValidator(normalize_optional_text),
+]
 
 
 class MissionDetails(BaseModel):
@@ -36,7 +47,7 @@ class PresentationFields(BaseModel):
 class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    display_name: str | None = Field(default=None, min_length=2, max_length=60)
+    display_name: DisplayName = None
     username: Username | None = None
     bio: str | None = Field(default=None, max_length=280)
 
@@ -45,13 +56,10 @@ class ProfileUpdateRequest(BaseModel):
     mission: MissionDetails | None = None
     presentation: PresentationFields | None = None
 
-    @field_validator("display_name", "bio", "calling")
+    @field_validator("bio", "calling")
     @classmethod
-    def normalize_optional_text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        normalized = " ".join(value.split())
-        return normalized or None
+    def normalize_profile_text(cls, value: str | None) -> str | None:
+        return normalize_optional_text(value)
 
     @field_validator("username")
     @classmethod

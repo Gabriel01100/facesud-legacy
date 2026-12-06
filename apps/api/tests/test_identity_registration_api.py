@@ -72,7 +72,10 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
     try:
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "Person@Example.com", "birth_date": "1990-06-15", "password": "a-long-test-password", "username": " @Person_01 "},
+            json={
+                "email": "Person@Example.com", "birth_date": "1990-06-15", "password": "a-long-test-password",
+                "username": " @Person_01 ", "display_name": "  Ana   Pérez  ",
+            },
             headers={"Origin": "http://localhost:5173"},
         )
         assert response.status_code == 202
@@ -83,7 +86,9 @@ def test_registration_creates_pending_account_and_sends_single_use_token(monkeyp
             token = db.scalar(select(EmailVerificationToken))
             assert account.status == AccountStatus.PENDING_EMAIL
             assert account.birth_date.isoformat() == "1990-06-15"
-            assert db.scalar(select(UserProfile.username)) == "person_01"
+            profile = db.scalar(select(UserProfile))
+            assert profile.username == "person_01"
+            assert profile.display_name == "Ana Pérez"
             assert credential.password_hash != "a-long-test-password"
             assert token.token_hash == token_digest(sent[0][1])
             assert token.expires_at - token.created_at == timedelta(hours=24)

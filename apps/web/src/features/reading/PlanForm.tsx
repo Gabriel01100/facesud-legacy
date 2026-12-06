@@ -62,9 +62,9 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
   return <form className="profile-form study-form reading-form" onSubmit={submit}>
     <fieldset className="reading-fields" disabled={busy}>
       <legend>Datos del plan</legend>
-      <label>Título <input name="title" defaultValue={plan?.title} maxLength={120} required /></label>
+      <label>Título <input name="title" placeholder="Ej. Una semana de estudio sobre la fe" defaultValue={plan?.title} maxLength={120} required /></label>
       <label>Descripción <textarea name="description" maxLength={2000} defaultValue={plan?.description} /></label>
-      <label>Objetivo <input name="objective" maxLength={300} defaultValue={plan?.objective} /></label>
+      <label>Objetivo <input name="objective" placeholder="Ej. Entender cómo practicar la fe cada día" maxLength={300} defaultValue={plan?.objective} /></label>
       <label>Duración estimada en días <input name="estimated_days" type="number" min={1} max={3650} defaultValue={plan?.estimated_days ?? 7} required /></label>
       <label>Fecha de inicio sugerida (opcional) <input name="preferred_start" type="date" defaultValue={plan?.preferred_start ?? ""} /></label>
       <label>Frecuencia <select value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>
@@ -77,9 +77,10 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
       </fieldset>}
     </fieldset>
     <div className="spiritual-list">
+      <p className="workspace-panel-copy">Un hito es un paso de lectura. Dale un título y elegí una o más escrituras que quieras estudiar juntas.</p>
       {items.map((item, index) => <fieldset className="reading-fields" key={item.key} disabled={busy}>
         <legend>Hito {index + 1}</legend>
-        <label>Título del hito <input value={item.title} onChange={(event) => edit(item.key, { title: event.target.value })} maxLength={120} required /></label>
+        <label>Título del hito <input placeholder="Ej. La fe al tomar decisiones" value={item.title} onChange={(event) => edit(item.key, { title: event.target.value })} maxLength={120} required /></label>
         <label>Descripción del hito <textarea value={item.description} maxLength={1000}
           onChange={(event) => edit(item.key, { description: event.target.value })} /></label>
         {frequency === "custom" && <label>Día del plan (el inicio es el día 1)

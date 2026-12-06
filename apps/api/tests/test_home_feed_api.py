@@ -119,8 +119,12 @@ def test_new_accounts_can_publish_and_interact_in_home_after_email_verification(
     try:
         with TestClient(app) as reader:
             credentials = {"birth_date": "1990-06-15", "password": "a-long-test-password"}
-            for client, email in ((author, "new-author@example.net"), (reader, "new-reader@example.net")):
-                registered = client.post("/api/v1/auth/register", json={**credentials, "email": email, "username": email.split("@")[0].replace("-", "_")}, headers=origin)
+            accounts = ((author, "new-author@example.net", "Ana Pérez"), (reader, "new-reader@example.net", None))
+            for client, email, display_name in accounts:
+                registered = client.post("/api/v1/auth/register", json={
+                    **credentials, "email": email, "username": email.split("@")[0].replace("-", "_"),
+                    "display_name": display_name,
+                }, headers=origin)
                 assert registered.status_code == 202
                 assert client.get(HOME).status_code == 401
                 verified = client.post("/api/v1/auth/email-verification/verify",
@@ -136,7 +140,11 @@ def test_new_accounts_can_publish_and_interact_in_home_after_email_verification(
             assert search.status_code == 200
             result, = search.json()["items"]
             assert result["username"] == "new_author"
+            assert result["display_name"] == "Ana Pérez"
             assert "email" not in result
+            for term in ("ana", "PEREZ", "ANA PÉREZ"):
+                by_name = reader.post("/api/v1/profile/people/search", json={"term": term}, headers=reader_headers)
+                assert by_name.json()["items"] == [result]
 
             text_post = personal(author, author_headers, "Mi primera publicación")
             photo_post = author.post(f"{SOCIAL}/posts/with-images", data={"audience": "members"},

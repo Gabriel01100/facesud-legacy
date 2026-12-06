@@ -14,6 +14,15 @@ const sections = {
   resumen: "Resumen", diario: "Diario espiritual", notas: "Mis notas", preguntas: "Mis preguntas",
   historial: "Historial", objetivos: "Mis objetivos", recordatorios: "Recordatorios",
 } as const;
+const sectionHelp: Record<keyof typeof sections, string> = {
+  resumen: "Retomá tus entradas, notas y preguntas pendientes, y revisá el avance de tus objetivos.",
+  diario: "Anotá en privado lo que aprendiste, sentiste o querés recordar de tu estudio. Podés vincular escrituras o colecciones.",
+  notas: "Guardá una reflexión breve sobre una escritura específica. Elegí el pasaje para encontrar la nota más adelante.",
+  preguntas: "Guardá en privado las dudas que querés investigar. Cuando llegues a una conclusión, anotala y marcá la pregunta como investigada o respondida.",
+  historial: "Volvé a las lecturas y registros de tu actividad. Podés filtrar por fechas o tipo de actividad.",
+  objetivos: "Definí una meta de estudio y registrá tus avances. Por ejemplo, completar cinco sesiones de lectura.",
+  recordatorios: "Programá avisos dentro de nexud para retomar tu estudio. Elegí la fecha, la hora y si querés repetirlos.",
+};
 const entryKinds = { diario: "journal", notas: "note", preguntas: "question" } as const;
 const entrySections = { journal: "diario", note: "notas", question: "preguntas" } as const;
 
@@ -134,8 +143,9 @@ export default function StudyWorkspace({ path, onRemindersChange }: { path: stri
       {Object.entries(sections).map(([key, label]) => <a className="feed-action" key={key}
         aria-current={key === section ? "page" : undefined} href={`#mi-estudio/${key}`}>{label}</a>)}
     </nav>
-    <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title">
+    <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title" aria-describedby="study-section-help">
       <h2 id="personal-study-title">{sections[section]}</h2>
+      <p id="study-section-help" className="workspace-panel-copy">{sectionHelp[section]}</p>
       {section === "objetivos" && <StudyGoals initialGoalId={recordId} />}
       {section === "recordatorios" && <StudyReminders onChange={onRemindersChange} />}
       {(kind || section === "resumen" || section === "historial") && <QueryState result={library}>{(data) =>
