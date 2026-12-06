@@ -321,6 +321,8 @@ function Feed({
     }
   }
 
+  const showHomeMembershipNotice = eligible === true && isHome && !focusedPost && !canPublish;
+
   return (
     <section className="feed-section" aria-labelledby="feed-title">
       {isHome && !focusedPost && <HomeScripture onShared={() => {
@@ -351,11 +353,11 @@ function Feed({
         }} />
       )}
 
-      {eligible && isHome && !focusedPost && !canPublish && (
+      {showHomeMembershipNotice && (
         <div className="feed-state feed-gated">
           <h3>Completá tu vinculación comunitaria</h3>
-          <p>Con una vinculación aprobada podés descubrir publicaciones de otros miembros y publicar en Inicio.</p>
-          <a href="#comunidad">Ver mi vinculación comunitaria</a>
+          <p>Para publicar, elegí tu unidad en Comunidad y solicitá la vinculación. Cuando un responsable la apruebe, vas a poder publicar en Inicio.</p>
+          <a className="feed-action" href="#comunidad/vinculaciones">Ir a Mis vinculaciones</a>
         </div>
       )}
       {error && <div className="feedback error" role="alert">{error}</div>}
@@ -367,9 +369,9 @@ function Feed({
         <div className="feed-state feed-gated">
           <h3>Tu comunidad todavía no está habilitada</h3>
           <p>Para ver y compartir publicaciones necesitás una vinculación comunitaria aprobada.</p>
-          <a href="#comunidad">Ver mi vinculación comunitaria</a>
+          <a className="feed-action" href="#comunidad/vinculaciones">Ir a Mis vinculaciones</a>
         </div>
-      ) : focusedPost && items.length === 0 ? null : items.length === 0 ? (
+      ) : items.length === 0 && (focusedPost || showHomeMembershipNotice || !eligible) ? null : items.length === 0 ? (
         <div className="feed-state">
           <h3>Tu feed está listo</h3>
           {isHome ? (

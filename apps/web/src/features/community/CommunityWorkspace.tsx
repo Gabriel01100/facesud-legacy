@@ -19,10 +19,10 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, onEventPreferencesChange }: {
-  initialUnit?: string; initialSector?: string; showEvents: boolean; onEventPreferencesChange: () => void;
+export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, onEventPreferencesChange }: {
+  initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; onEventPreferencesChange: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showEvents ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showMemberships ? "memberships" : showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
   const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
