@@ -4,6 +4,22 @@ from sqlalchemy.orm import Session
 from app.identity.security import DUMMY_PASSWORD_HASH, verify_password
 from app.identity.sessions import normalize_email
 from app.models.identity import Account, AccountStatus, PasswordCredential
+from app.models.profile import UserProfile
+from app.profiles.usernames import normalize_username
+
+
+def resolve_login_email(db: Session, identifier: str) -> str:
+    identifier = identifier.strip()
+    if not identifier.startswith("@") and "@" in identifier:
+        return identifier
+    username = normalize_username(identifier)
+    email = db.scalar(
+        select(Account.email_normalized)
+        .join(UserProfile, UserProfile.account_id == Account.id)
+        .where(UserProfile.username == username)
+    )
+    # Unknown handles share a bucket across case variants and optional @.
+    return email or f"@{username}"
 
 
 def authenticate_local_account(db: Session, email: str, password: str) -> Account | None:

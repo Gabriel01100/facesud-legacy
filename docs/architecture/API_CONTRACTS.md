@@ -27,14 +27,14 @@ Requiere Origin permitido. Token válido, no vencido y no usado activa la cuenta
 Requiere Origin permitido. Recibe email; invalida tokens anteriores y envía uno nuevo solo para cuentas pendientes. HTTP 202 genérico.
 
 ### POST /api/v1/auth/login
-Requiere Origin permitido. Autentica cuenta activa por correo/contraseña.
+Requiere Origin permitido. Autentica una cuenta activa mediante el correo o el usuario, y la contraseña. El usuario admite un @ inicial y se normaliza a minúsculas.
 
-Request: {"email":"persona@example.com","password":"contraseña"}
+El cuerpo usa `identifier` y `password`. El campo anterior `email` se acepta por compatibilidad.
 
 Respuesta HTTP 200: {"id":"uuid","email":"persona@example.com","username":"persona","csrf_token":"token-aleatorio"}.
 
 Límite inicial:
-- Máximo 5 intentos en 15 minutos por combinación IP + correo.
+- Máximo 5 intentos en 15 minutos por combinación de IP y cuenta. El correo y el usuario de la misma cuenta comparten el límite. Los identificadores sin cuenta tienen su propio límite.
 - Máximo 30 intentos en 15 minutos por IP.
 - Exceso: HTTP 429 y encabezado Retry-After.
 - Un login exitoso limpia los buckets IP+correo e IP.
