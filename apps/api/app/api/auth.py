@@ -24,7 +24,7 @@ from app.api.schemas.identity import (
 from app.core.config import settings
 from app.core.database import get_db
 from app.identity.age import meets_minimum_age
-from app.identity.authentication import authenticate_local_account
+from app.identity.authentication import authenticate_local_account, resolve_login_email
 from app.identity.email import EmailDeliveryError, send_password_reset_email, send_verification_email
 from app.identity.invitations import redeem_invite
 from app.identity.rate_limit import (
@@ -233,7 +233,8 @@ def login(
 ) -> LoginResponse:
     require_allowed_origin(request)
     ip_address = identity_client_address(request)
-    retry_after = consume_login_attempt(db, ip_address=ip_address, email=str(data.email))
+    login_email = resolve_login_email(db, data.identifier)
+    retry_after = consume_login_attempt(db, ip_address=ip_address, email=login_email)
     # Persist attempts before doing the expensive Argon2 verification.
     db.commit()
     if retry_after is not None:
@@ -243,14 +244,14 @@ def login(
             headers={"Retry-After": str(retry_after)},
         )
 
-    account = authenticate_local_account(db, str(data.email), data.password)
+    account = authenticate_local_account(db, login_email, data.password)
     if account is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email or password is incorrect, or the account is not active.",
         )
 
-    clear_login_attempts(db, ip_address=ip_address, email=str(data.email))
+    clear_login_attempts(db, ip_address=ip_address, email=login_email)
     incoming_token = request.cookies.get(settings.session_cookie_name)
     if incoming_token:
         revoke_session(db, incoming_token)

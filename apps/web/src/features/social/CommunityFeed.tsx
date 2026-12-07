@@ -3,12 +3,10 @@ import ScriptureCitation from "../spiritual/ScriptureCitation";
 import PostComposer from "./PostComposer";
 import PostEditor from "./PostEditor";
 import type { Author, Post } from "./types";
-import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import BlockControl from "../blocks/BlockControl";
-import NotificationInbox from "../notifications/NotificationInbox";
 import { getModerationAccess } from "../moderation/api";
 import ModerationQueue from "../moderation/ModerationQueue";
 import ReportControl from "../moderation/ReportControl";
@@ -43,8 +41,7 @@ function AuthorAvatar({ author }: { author: Author }) {
 export default function CommunityFeed({ unitId, sectorId, sectorName, initialPostId }: { unitId?: string; sectorId?: string; sectorName?: string; initialPostId?: string }) {
   const isHome = !unitId;
   const [canReview, setCanReview] = useState(false);
-  const [view, setView] = useState<"feed" | "moderation" | "notifications" | "friends">("feed");
-  const [focusedPost, setFocusedPost] = useState(initialPostId);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [feedVersion, setFeedVersion] = useState(0);
   const [blockNotice, setBlockNotice] = useState("");
 
@@ -58,29 +55,17 @@ export default function CommunityFeed({ unitId, sectorId, sectorName, initialPos
     return () => { active = false; };
   }, []);
 
-  if (view === "friends") return <Friendships onClose={() => setView("feed")} />;
-  if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
-  if (view === "notifications") {
-    return (
-      <NotificationInbox
-        onClose={() => setView("feed")}
-        onOpenPost={(postId) => { setFocusedPost(postId); setView("feed"); }}
-      />
-    );
-  }
+  if (isReviewing) return <ModerationQueue onClose={() => setIsReviewing(false)} />;
   return (
     <Feed
-      key={`${feedVersion}-${focusedPost ?? "feed"}`}
-      focusedPost={focusedPost}
-      directPost={initialPostId !== undefined}
+      key={feedVersion}
+      focusedPost={initialPostId}
       unitId={unitId}
       sectorId={sectorId}
       sectorName={sectorName}
       isHome={isHome}
-      onFriends={() => setView("friends")}
-      onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
       blockNotice={blockNotice}
-      onReview={canReview ? () => setView("moderation") : undefined}
+      onReview={canReview ? () => setIsReviewing(true) : undefined}
       onBlocked={() => {
         setBlockNotice("Cuenta bloqueada.");
         setFeedVersion((version) => version + 1);
@@ -90,17 +75,14 @@ export default function CommunityFeed({ unitId, sectorId, sectorName, initialPos
 }
 
 function Feed({
-  blockNotice, focusedPost, directPost, unitId, sectorId, sectorName, isHome, onFriends, onNotifications, onReview, onBlocked,
+  blockNotice, focusedPost, unitId, sectorId, sectorName, isHome, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
-  directPost: boolean;
   unitId?: string;
   sectorId?: string;
   sectorName?: string;
   isHome: boolean;
-  onFriends: () => void;
-  onNotifications: () => void;
   onReview?: () => void;
   onBlocked: () => void;
 }) {
@@ -330,11 +312,7 @@ function Feed({
           {!focusedPost && <p>{isHome ? "Publicaciones de miembros de nexud, con prioridad para tus amistades." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
-          {isHome && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
-          {directPost ? <a className="feed-action" href="#inicio">Volver a Inicio</a> :
-            isHome && <button className="feed-action" type="button" onClick={onNotifications}>
-              {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
-            </button>}
+          {focusedPost && <a className="feed-action" href="#inicio">Volver a Inicio</a>}
           {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>

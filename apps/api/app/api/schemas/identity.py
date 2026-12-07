@@ -1,15 +1,22 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.api.schemas.profile import DisplayName
 from app.api.schemas.username import Username
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    identifier: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_legacy_email_field(cls, data):
+        if isinstance(data, dict) and "identifier" not in data and "email" in data:
+            return {**data, "identifier": data["email"]}
+        return data
 
 
 class BirthDateRequest(BaseModel):
