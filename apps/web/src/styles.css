@@ -189,7 +189,11 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   border-right: 1px solid var(--fs-color-border);
   background: var(--fs-color-surface-subtle);
 }
-.workspace-navigation { display: grid; gap: 5px; }
+.workspace-navigation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
 .workspace-nav-item {
   position: relative;
   display: flex;
@@ -234,7 +238,6 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   transition-delay: 0s;
 }
 @media (hover: none) {
-  .navigation-compact .workspace-nav-item:hover { background: transparent; }
   .navigation-compact .workspace-nav-item:hover:not(:focus-visible) .workspace-nav-tooltip {
     opacity: 0;
     visibility: hidden;
@@ -474,7 +477,7 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .workspace-nav-item {
   text-decoration: none;
 }
-.workspace-nav-item:hover {
+.workspace-shell:not(.navigation-compact) .workspace-nav-item:hover {
   background: var(--fs-color-primary-soft);
 }
 .workspace-nav-item:focus-visible {
