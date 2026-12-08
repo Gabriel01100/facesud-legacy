@@ -33,6 +33,7 @@ type Account = { id: string; email: string; username: string | null };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
+const NAVIGATION_COMPACT_SCROLL = 48;
 
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
@@ -80,16 +81,27 @@ function currentWorkspaceView() {
 
 export default function App() {
   const [view, setView] = useState(currentWorkspaceView);
+  const [navigationCompact, setNavigationCompact] = useState(() => window.scrollY >= NAVIGATION_COMPACT_SCROLL);
   const [reminderRevision, setReminderRevision] = useState(0);
   const [studyReminderRevision, setStudyReminderRevision] = useState(0);
 
   useEffect(() => {
-    const update = () => {
+    const updateView = () => {
       setView(currentWorkspaceView());
       window.scrollTo({ top: 0 });
+      setNavigationCompact(false);
     };
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    const updateNavigation = () => {
+      if (window.scrollY >= NAVIGATION_COMPACT_SCROLL) setNavigationCompact(true);
+      else if (window.scrollY <= 0) setNavigationCompact(false);
+    };
+    window.addEventListener("hashchange", updateView);
+    window.addEventListener("scroll", updateNavigation, { passive: true });
+    updateNavigation();
+    return () => {
+      window.removeEventListener("hashchange", updateView);
+      window.removeEventListener("scroll", updateNavigation);
+    };
   }, []);
 
   const [apiState, setApiState] = useState<ApiState>("loading");
@@ -182,6 +194,7 @@ export default function App() {
         }
         const result = (await response.json()) as Account & { csrf_token: string };
         setCsrfToken(result.csrf_token);
+        window.scrollTo({ top: 0 });
         setAccount({ id: result.id, email: result.email, username: result.username });
         setPassword("");
         setNotice("");
@@ -368,13 +381,15 @@ export default function App() {
           onSaved={(saved) => setAccount((current) => current?.id === account.id ? { ...current, username: saved } : current)}
           onLogout={logout} signingOut={loading} sessionError={error} />
       ) : account ? (
-        <section className="workspace-shell" aria-label="Espacio de nexud">
+        <section className={`workspace-shell${navigationCompact ? " navigation-compact" : ""}`} aria-label="Espacio de nexud">
           <aside className="workspace-sidebar">
             <nav className="workspace-navigation" aria-label="Navegación principal">
               {workspaceViews.map((item) => (
                 <a className="workspace-nav-item" key={item.id} href={`#${item.id}`}
                   aria-label={item.name} aria-current={item.id === view.id ? "page" : undefined}>
-                  <NavIcon name={item.id} /><span className="workspace-nav-tooltip" aria-hidden="true">{item.name}</span>
+                  <NavIcon name={item.id} />
+                  <span className="workspace-nav-caption" aria-hidden="true">{item.name}</span>
+                  <span className="workspace-nav-tooltip" aria-hidden="true">{item.name}</span>
                 </a>
               ))}
             </nav>
