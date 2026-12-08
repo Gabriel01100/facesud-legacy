@@ -12,6 +12,7 @@ from app.models.identity import Account, AccountStatus
 from app.models.message_request import MessageRequest
 from app.models.private_message import PrivateMessage
 from app.models.profile import UserProfile
+from app.models.request_notification import RequestNoticeKind, RequestNotification
 from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError
@@ -44,7 +45,7 @@ def recipient_available(db: Session, account_id: UUID, other_id: UUID) -> bool:
     ) is not None
 
 
-def _visible_requests(account_id: UUID):
+def visible_requests(account_id: UUID):
     other = case(
         (MessageRequest.account_low == account_id, MessageRequest.account_high),
         else_=MessageRequest.account_low,
@@ -69,20 +70,27 @@ def request_contact_with(db: Session, *, sender_id: UUID, other_id: UUID) -> Non
         raise SocialRuleError("Message request unavailable.")
     low, high = sorted((sender_id, other_id))
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
-    db.execute(insert(MessageRequest).values(
-        account_low=low, account_high=high, sender_id=sender_id,
-    ).on_conflict_do_nothing(index_elements=["account_low", "account_high"]))
+    request_id = db.scalar(
+        insert(MessageRequest)
+        .values(account_low=low, account_high=high, sender_id=sender_id)
+        .on_conflict_do_nothing(index_elements=["account_low", "account_high"])
+        .returning(MessageRequest.id)
+    )
+    if request_id is not None:
+        db.add(RequestNotification(
+            recipient_id=other_id, kind=RequestNoticeKind.MESSAGE_REQUEST, message_request_id=request_id,
+        ))
 
 
 def message_request_between(db: Session, viewer_id: UUID, other_id: UUID) -> MessageRequest | None:
     low, high = sorted((viewer_id, other_id))
-    return db.scalar(_visible_requests(viewer_id).where(
+    return db.scalar(visible_requests(viewer_id).where(
         MessageRequest.account_low == low, MessageRequest.account_high == high,
     ))
 
 
 def conversation_details(db: Session, account_id: UUID, request_id: UUID):
-    return db.execute(_visible_requests(account_id)
+    return db.execute(visible_requests(account_id)
         .add_columns(UserProfile.display_name, UserProfile.username)
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .where(MessageRequest.id == request_id, MessageRequest.accepted_at.is_not(None))).one_or_none()
@@ -90,7 +98,7 @@ def conversation_details(db: Session, account_id: UUID, request_id: UUID):
 
 def list_requests(db: Session, *, account_id: UUID, after: UUID | None, limit: int, accepted: bool | None = None):
     query = (
-        _visible_requests(account_id)
+        visible_requests(account_id)
         .add_columns(UserProfile.display_name, UserProfile.username)
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .order_by(MessageRequest.id)
@@ -104,7 +112,7 @@ def list_requests(db: Session, *, account_id: UUID, after: UUID | None, limit: i
 
 def accept_request(db: Session, *, account_id: UUID, request_id: UUID) -> bool:
     record = db.scalar(
-        _visible_requests(account_id)
+        visible_requests(account_id)
         .where(MessageRequest.id == request_id, MessageRequest.sender_id != account_id)
         .with_for_update(of=MessageRequest)
     )
@@ -112,6 +120,9 @@ def accept_request(db: Session, *, account_id: UUID, request_id: UUID) -> bool:
         return False
     if record.accepted_at is None:
         record.accepted_at = datetime.now(UTC)
+        db.add(RequestNotification(
+            recipient_id=record.sender_id, kind=RequestNoticeKind.MESSAGE_ACCEPTED, message_request_id=record.id,
+        ))
         db.flush()
     return True
 
@@ -121,7 +132,7 @@ def remove_request(db: Session, *, account_id: UUID, request_id: UUID) -> None:
 
 
 def require_conversation(db: Session, *, account_id: UUID, request_id: UUID, lock: bool = False) -> None:
-    query = _visible_requests(account_id).where(
+    query = visible_requests(account_id).where(
         MessageRequest.id == request_id, MessageRequest.accepted_at.is_not(None)
     )
     if lock:

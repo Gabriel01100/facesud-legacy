@@ -67,7 +67,7 @@ Trust & Safety también administra los bloqueos voluntarios entre cuentas. Socia
 
 ## Notificaciones internas
 
-El endpoint de comentarios registra el comentario y su aviso en una sola transacción PostgreSQL. Notifications administra la bandeja y el estado de lectura. Social proporciona la consulta que aplica las reglas actuales de visibilidad del comentario y de su publicación. La bandeja guarda referencias al contenido, sin duplicar texto ni datos de perfil. El alcance inicial cubre comentarios nuevos hechos por otra cuenta sobre una publicación propia.
+Cada módulo registra el aviso en la misma transacción que el comentario, la creación de la solicitud o su aprobación. Notifications combina ambos tipos de registros en una bandeja con orden por fecha e identificador. Conserva referencias a los registros de origen y aplica las reglas actuales de visibilidad de Social, Comunidad, Mensajes y Amistades al listar o marcar como leído. Los avisos de solicitudes se generan desde la migración `0034_request_notifications`, sin crear avisos retroactivos.
 
 ### Eventos de comunidad
 

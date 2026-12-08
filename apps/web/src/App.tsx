@@ -15,7 +15,7 @@ import ConversationRoute from "./features/messaging/ConversationRoute";
 import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
 import { authenticatedFetch, getApiHealth, setCsrfToken, setUnauthorizedHandler } from "./api/client";
 import ProfileEditor from "./features/profile/ProfileEditor";
 import AccountIdentity from "./features/profile/AccountIdentity";
@@ -64,6 +64,7 @@ function currentWorkspaceView() {
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
   if (id === "comunidad/vinculaciones") return { id: "comunidad" as const, name: "Comunidad", showMemberships: true };
+  if (id === "comunidad/administracion") return { id: "comunidad" as const, name: "Comunidad", showAdministration: true };
   const activity = /^comunidad\/(eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
   if (activity) return {
     id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
@@ -77,6 +78,15 @@ function currentWorkspaceView() {
     return { id: "perfil" as const, name: "Perfil", target: { kind: details[1] as ProfileTarget["kind"], id: details[2] } };
   }
   return workspaceViews.find((view) => view.id === id) ?? workspaceViews[0];
+}
+
+function reloadHome(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const href = event.currentTarget.href;
+  if (window.location.href !== href) window.history.pushState(null, "", href);
+  window.scrollTo({ top: 0, behavior: "instant" });
+  window.location.reload();
 }
 
 export default function App() {
@@ -355,7 +365,7 @@ export default function App() {
     <main className={`page-shell${account ? " signed-in-shell" : ""}`}>
       <header className="topbar">
         <div className="topbar-content">
-          <a className="brand" href={account ? "#inicio" : "/"} aria-label="nexud, inicio">
+          <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? reloadHome : undefined} aria-label="nexud, inicio">
             <img src="/nexud-n.svg" alt="" width={38} height={38} />
             <span>nexud</span>
           </a>
@@ -385,7 +395,8 @@ export default function App() {
           <aside className="workspace-sidebar">
             <nav className="workspace-navigation" aria-label="Navegación principal">
               {workspaceViews.map((item) => (
-                <a className="workspace-nav-item" key={item.id} href={`#${item.id}`}
+                <a className="workspace-nav-item" key={item.id} href={item.id === "inicio" ? "/#inicio" : `#${item.id}`}
+                  onClick={item.id === "inicio" ? reloadHome : undefined}
                   aria-label={item.name} aria-current={item.id === view.id ? "page" : undefined}>
                   <NavIcon name={item.id} />
                   <span className="workspace-nav-caption" aria-hidden="true">{item.name}</span>
@@ -408,8 +419,7 @@ export default function App() {
             <EventReminders key={account.id} revision={reminderRevision} />
             {view.id === "amistades" && <Friendships onClose={() => { window.location.hash = "#inicio"; }} />}
             {view.id === "notificaciones" && <NotificationInbox
-              onClose={() => { window.location.hash = "#inicio"; }}
-              onOpenPost={(postId) => { window.location.hash = `#inicio/publicacion/${postId}`; }} />}
+              onClose={() => { window.location.hash = "#inicio"; }} />}
             {view.id === "personas" && <PeopleSearch />}
             {view.id === "mi-perfil" && <ProfileView key="me" />}
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
@@ -428,11 +438,13 @@ export default function App() {
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
               key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}`
-                : "showMemberships" in view ? "community-memberships" : "community"}
+                : "showMemberships" in view ? "community-memberships"
+                : "showAdministration" in view ? "community-administration" : "community"}
               initialUnit={"activityUnit" in view ? view.activityUnit : undefined}
               initialSector={"activitySector" in view ? view.activitySector : undefined}
               showEvents={"showEvents" in view && view.showEvents === true}
               showMemberships={"showMemberships" in view && view.showMemberships === true}
+              showAdministration={"showAdministration" in view && view.showAdministration === true}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && ("conversationId" in view && view.conversationId
               ? <ConversationRoute key={view.conversationId} id={view.conversationId} />
