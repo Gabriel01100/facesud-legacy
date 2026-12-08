@@ -33,7 +33,7 @@ type Account = { id: string; email: string; username: string | null };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
-const NAVIGATION_COMPACT_SCROLL = 64;
+const NAVIGATION_COMPACT_SCROLL = 160;
 
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
