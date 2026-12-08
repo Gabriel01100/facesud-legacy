@@ -50,7 +50,7 @@ Cada flujo visual debe cubrir estados de carga, error y éxito. Los formularios 
 
 ## Navegación del espacio autenticado
 
-Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece Amistades y Notificaciones desde cualquier sección. La barra de navegación lateral mantiene los íconos disponibles durante el desplazamiento y muestra sus nombres al pasar el puntero o enfocar con el teclado. En pantallas angostas, los íconos se ubican en una barra fija inferior. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
+Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece Amistades y Notificaciones desde cualquier sección. La barra de navegación muestra íconos y nombres al inicio de la página. Al desplazarse se compacta y muestra el nombre de cada ícono al pasar el puntero o enfocar con el teclado. En pantallas angostas, la barra se ubica fija al pie. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
 
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 

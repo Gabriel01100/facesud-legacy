@@ -167,7 +167,8 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 /* Authenticated application shell — FaceSud v1.0 */
 .workspace-shell {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 184px minmax(0, 1fr);
+  transition: grid-template-columns .5s ease;
   flex: 1;
   min-height: calc(100vh - 210px);
   margin: 30px 0 42px;
@@ -177,6 +178,7 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   background: var(--fs-color-surface);
   box-shadow: var(--fs-shadow-card);
 }
+.workspace-shell:where(.navigation-compact) { grid-template-columns: 64px minmax(0, 1fr); }
 .workspace-sidebar {
   position: sticky;
   top: calc(var(--topbar-height) + 12px);
@@ -192,12 +194,22 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
   min-height: 44px;
+  padding-inline: 12px;
   border-radius: var(--fs-radius-md);
   color: var(--fs-color-text-secondary);
   font-weight: 700;
 }
+.workspace-nav-caption {
+  min-width: 0;
+  overflow: hidden;
+  font-size: .86rem;
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity .5s ease;
+}
+.navigation-compact .workspace-nav-caption { opacity: 0; }
 .workspace-nav-tooltip {
   position: absolute;
   z-index: 1;
@@ -214,8 +226,8 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   transform: translateX(-5px);
   transition: opacity .5s ease, transform .5s ease, visibility 0s .5s;
 }
-.workspace-nav-item:hover .workspace-nav-tooltip,
-.workspace-nav-item:focus-visible .workspace-nav-tooltip {
+.navigation-compact .workspace-nav-item:hover .workspace-nav-tooltip,
+.navigation-compact .workspace-nav-item:focus-visible .workspace-nav-tooltip {
   opacity: 1;
   visibility: visible;
   transform: translateX(0);
@@ -1261,7 +1273,7 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   .topbar-action > span,
   .topbar-account .account-email { display: none; }
   .topbar-actions .topbar-action { min-width: 42px; min-height: 42px; padding: 0; }
-  .workspace-shell { grid-template-columns: minmax(0, 1fr); margin-top: 15px; }
+  .workspace-shell { grid-template-columns: minmax(0, 1fr); margin-top: 15px; transition: none; }
   .workspace-sidebar {
     position: fixed;
     inset: auto 0 0;
@@ -1270,22 +1282,36 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
     border: 0;
     border-top: 1px solid var(--fs-color-border);
   }
-  .workspace-navigation { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; }
+  .workspace-navigation { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  .workspace-nav-item {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 48px;
+    gap: 3px;
+    padding-inline: 2px;
+  }
+  .workspace-nav-caption { font-size: .73rem; }
+  .navigation-compact .workspace-navigation { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .navigation-compact .workspace-nav-item { min-height: 44px; }
+  .navigation-compact .workspace-nav-caption { display: none; }
   .workspace-nav-tooltip {
     inset: auto auto calc(100% + 4px) 50%;
     transform: translate(-50%, 5px);
   }
-  .workspace-nav-item:hover .workspace-nav-tooltip,
-  .workspace-nav-item:focus-visible .workspace-nav-tooltip { transform: translate(-50%, 0); }
+  .navigation-compact .workspace-nav-item:hover .workspace-nav-tooltip,
+  .navigation-compact .workspace-nav-item:focus-visible .workspace-nav-tooltip { transform: translate(-50%, 0); }
   .workspace-nav-item:first-child .workspace-nav-tooltip { left: 0; transform: none; }
   .workspace-nav-item:last-child .workspace-nav-tooltip { right: 0; left: auto; transform: none; }
-  .signed-in-shell footer { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .workspace-shell ~ footer { padding-bottom: calc(114px + env(safe-area-inset-bottom)); }
+  .navigation-compact ~ footer { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 460px) {
-  .workspace-navigation { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .workspace-navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .navigation-compact .workspace-navigation { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .workspace-nav-item:nth-child(6) .workspace-nav-tooltip { left: 0; transform: none; }
   .workspace-nav-item:nth-child(5) .workspace-nav-tooltip { right: 0; left: auto; transform: none; }
-  .signed-in-shell footer { padding-bottom: calc(106px + env(safe-area-inset-bottom)); }
+  .workspace-shell ~ footer { padding-bottom: calc(164px + env(safe-area-inset-bottom)); }
+  .navigation-compact ~ footer { padding-bottom: calc(106px + env(safe-area-inset-bottom)); }
 }
 
 /* Spirituality */
