@@ -233,6 +233,13 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   transform: translateX(0);
   transition-delay: 0s;
 }
+@media (hover: none) {
+  .navigation-compact .workspace-nav-item:hover { background: transparent; }
+  .navigation-compact .workspace-nav-item:hover:not(:focus-visible) .workspace-nav-tooltip {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 .topbar-account {
   display: flex;
   align-items: center;
