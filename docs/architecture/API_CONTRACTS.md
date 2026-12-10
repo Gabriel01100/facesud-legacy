@@ -245,15 +245,19 @@ Las rutas bajo `/api/v1/safety/blocks` requieren sesión activa y responden con 
 
 Mientras exista un bloqueo, ambas cuentas dejan de ver las publicaciones y los comentarios de la otra. Los conteos de interacciones reflejan lo visible para cada cuenta, y los endpoints de imágenes, comentarios y reacciones aplican la misma regla. La cola de moderación conserva su autorización específica y puede tramitar reportes previos.
 
-## Notificaciones de comentarios
+## Notificaciones internas
 
-La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Cookie`. El autor de una publicación recibe un aviso por cada comentario de otra cuenta. La respuesta contiene identificadores de aviso y publicación, fecha y estado de lectura.
+La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Cookie`. Cada aviso devuelve `id`, `kind`, `created_at`, `read` y los campos opcionales de destino `post_id`, `conversation_id` y `unit_name`.
+
+- `comment` avisa al autor de una publicación cuando comenta otra cuenta e incluye `post_id`.
+- `community_request` avisa a los revisores autorizados al crear la solicitud, salvo a su autor. `community_accepted` avisa al solicitante al aprobar la vinculación. Ambos incluyen `unit_name`.
+- `message_request` y `friend_request` avisan al destinatario. `message_accepted` y `friend_accepted` avisan a quien envió la solicitud. `message_accepted` incluye `conversation_id`.
 
 - `GET /api/v1/notifications` lista avisos del titular, del más reciente al más antiguo. Acepta `limit` de 1 a 50 y el par `before` (fecha con zona horaria) y `before_id`. Devuelve el siguiente par en `next_before` y `next_before_id` si hay más resultados.
 - `PUT /api/v1/notifications/{id}/read` valida origen y CSRF. Devuelve 204 al marcar el aviso como leído o repetir la operación. Devuelve 404 para avisos ajenos o cuyo contenido ya no es visible.
 - `GET /api/v1/social/posts/{post_id}` devuelve una publicación con el mismo formato y reglas de visibilidad que el feed. Devuelve 404 si queda fuera de alcance.
 
-La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y vinculaciones inactivas o revocadas. Abrir un aviso en la web lo marca como leído y lleva a la publicación.
+La bandeja omite avisos de solicitudes que dejaron de estar pendientes o cuyo destino pierde visibilidad. Para mensajes aplica los requisitos vigentes de edad, comunidad compartida y bloqueos. Para revisar vinculaciones vuelve a comprobar el permiso de revisión. Abrir un aviso en la web lo marca como leído y lleva a la publicación, la sección de solicitudes, la conversación o la vinculación correspondiente.
 
 ## Selección de comunidad y amistades
 

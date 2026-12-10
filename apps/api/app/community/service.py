@@ -6,8 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
+from app.models.request_notification import RequestNoticeKind, RequestNotification
 
 
 class CommunityRuleError(Exception):
@@ -94,6 +96,15 @@ def request_membership(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -
     request = UnitMembership(account_id=account_id, unit_id=unit_id, status=MembershipStatus.PENDING)
     db.add(request)
     db.flush()
+    reviewers = db.scalars(select(Account.id).where(
+        Account.email_normalized.in_(settings.community_reviewers),
+        Account.status == AccountStatus.ACTIVE,
+        Account.id != account_id,
+    ))
+    db.add_all([
+        RequestNotification(recipient_id=reviewer_id, kind=RequestNoticeKind.COMMUNITY_REQUEST, membership_id=request.id)
+        for reviewer_id in reviewers
+    ])
     return request
 
 
@@ -146,6 +157,10 @@ def review_membership(
     request.reviewed_at = datetime.now(timezone.utc)
     request.reviewer_account_id = reviewer_id
     request.review_note = note.strip() if note and note.strip() else None
+    if decision == MembershipStatus.APPROVED:
+        db.add(RequestNotification(
+            recipient_id=request.account_id, kind=RequestNoticeKind.COMMUNITY_ACCEPTED, membership_id=request.id,
+        ))
     db.flush()
     return request
 
