@@ -74,6 +74,25 @@ def test_catalog_drafts_permissions_and_reordering(reading_accounts):
     assert owner.delete(path, headers=auth).status_code == 204
 
 
+def test_plan_drafts_can_omit_or_remove_milestones(reading_accounts):
+    (owner, _, _), emails, _, _ = reading_accounts
+    auth = headers(owner, emails[0])
+    payload = draft(frequency="custom")
+    del payload["milestones"]
+    created = owner.post(f"{READING}/plans", json=payload, headers=auth)
+    assert created.status_code == 201 and created.json()["milestones"] == []
+    path = f"{READING}/plans/{created.json()['id']}"
+    blocked = owner.post(f"{path}/start", json={}, headers=auth)
+    assert blocked.status_code == 409 and "hito" in blocked.json()["detail"]
+    assert owner.get(f"{READING}/runs").json() == []
+
+    steps = [draft()["milestones"][0]]
+    assert owner.put(path, json={**payload, "milestones": steps}, headers=auth).status_code == 200
+    assert owner.put(path, json={**payload, "milestones": []}, headers=auth).json()["milestones"] == []
+    assert owner.put(path, json={**payload, "milestones": steps}, headers=auth).status_code == 200
+    assert begin(owner, auth, created.json()["id"])["total"] == 1
+
+
 def test_attempt_calendar_progress_and_restart(reading_accounts):
     (owner, other, _), emails, _, _ = reading_accounts
     auth, other_auth = headers(owner, emails[0]), headers(other, emails[1])

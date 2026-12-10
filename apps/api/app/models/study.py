@@ -12,7 +12,7 @@ class StudyEntry(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('journal', 'note', 'question')", name="ck_study_entry_kind"),
         CheckConstraint(
-            "(kind = 'note') = (note_reference_id IS NOT NULL) AND "
+            "(kind = 'note' OR note_reference_id IS NULL) AND "
             "((kind = 'question' AND question_status IN ('pending', 'answered') AND question_status IS NOT NULL) OR "
             "(kind <> 'question' AND question_status IS NULL AND conclusion = ''))",
             name="ck_study_entry_fields",

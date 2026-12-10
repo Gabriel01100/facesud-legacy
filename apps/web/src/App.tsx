@@ -1,4 +1,5 @@
 import ReadingWorkspace from "./features/reading/ReadingWorkspace";
+import QuickNote from "./features/study/QuickNote";
 import StudyWorkspace from "./features/study/StudyWorkspace";
 import { StudyReminderBanner } from "./features/study/StudyReminders";
 import SpiritualWorkspace from "./features/spiritual/SpiritualWorkspace";
@@ -93,6 +94,7 @@ export default function App() {
   const [view, setView] = useState(currentWorkspaceView);
   const [navigationCompact, setNavigationCompact] = useState(() => window.scrollY >= NAVIGATION_COMPACT_SCROLL);
   const [reminderRevision, setReminderRevision] = useState(0);
+  const [notesRevision, setNotesRevision] = useState(0);
   const [studyReminderRevision, setStudyReminderRevision] = useState(0);
 
   useEffect(() => {
@@ -381,6 +383,7 @@ export default function App() {
               aria-current={view.id === "notificaciones" ? "page" : undefined}>
               <NavIcon name="notificaciones" /><span>Notificaciones</span>
             </a>
+            <QuickNote key={account.id} onSaved={() => setNotesRevision((value) => value + 1)} />
             <AccountIdentity key={account.id} email={account.email} />
           </nav>}
         </div>
@@ -434,7 +437,7 @@ export default function App() {
             {view.id === "mi-estudio" && (readingPath !== undefined
               ? <ReadingWorkspace key={readingPath} path={readingPath}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />
-              : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
+              : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""} notesRevision={notesRevision}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
               key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}`

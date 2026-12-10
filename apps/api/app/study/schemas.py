@@ -37,8 +37,8 @@ class EntryDraft(StudySchema):
     def validate_kind(self):
         if len(set(self.reference_ids)) != len(self.reference_ids) or len(set(self.collection_ids)) != len(self.collection_ids):
             raise ValueError("Las referencias y colecciones deben ser únicas.")
-        if self.kind == "note" and len(self.reference_ids) != 1:
-            raise ValueError("Elegí una escritura para la nota.")
+        if self.kind == "note" and len(self.reference_ids) > 1:
+            raise ValueError("Podés elegir hasta una escritura para la nota.")
         if self.kind == "question":
             if self.question_status is None:
                 self.question_status = "pending"

@@ -50,7 +50,8 @@ function EntryForm({ kind, entry, referenceId, library, onSaved, onCancel }: {
   return <form className="profile-form spiritual-form study-form" onSubmit={submit}>
     <h3>{entry ? "Editar registro" : entryNames[kind]}</h3>
     <label htmlFor="study-title">Título (opcional)</label>
-    <input id="study-title" name="title" defaultValue={entry?.title} maxLength={120} disabled={busy} />
+    <input id="study-title" name="title" defaultValue={entry?.title} maxLength={120} disabled={busy}
+      placeholder={kind === "journal" ? "Si lo dejás en blanco, se usa la fecha de creación" : undefined} />
     <label htmlFor="study-body">{kind === "question" ? "Tu pregunta" : "Contenido"}</label>
     <textarea id="study-body" name="body" defaultValue={entry?.body} placeholder={entryExamples[kind]} rows={7} maxLength={12000} required disabled={busy} />
     {kind === "question" && <>
@@ -62,9 +63,9 @@ function EntryForm({ kind, entry, referenceId, library, onSaved, onCancel }: {
       <textarea id="study-conclusion" name="conclusion" placeholder="Ej. Encontré una respuesta en este pasaje y quiero aplicarla así…" rows={4} maxLength={12000} defaultValue={entry?.conclusion} disabled={busy} />
     </>}
     {kind === "note" ? <>
-      <label htmlFor="study-note-reference">Escritura</label>
-      <select id="study-note-reference" name="refs" defaultValue={refs[0] ?? ""} required disabled={busy}>
-        <option value="">Seleccioná una escritura</option>
+      <label htmlFor="study-note-reference">Escritura (opcional)</label>
+      <select id="study-note-reference" name="refs" defaultValue={refs[0] ?? ""} disabled={busy}>
+        <option value="">Sin escritura</option>
         {library.references.map((ref) => <option key={ref.id} value={ref.id}>{passageLabel(ref)}</option>)}
       </select>
     </> : <fieldset className="study-options" disabled={busy}>
@@ -136,8 +137,8 @@ function EntryDetails({ id, library, onClose, onDelete }: {
   </>;
 }
 
-export default function StudyEntries({ kind, referenceId, initialEntryId, library }: {
-  kind: EntryKind; referenceId?: number; initialEntryId?: string; library: Library;
+export default function StudyEntries({ kind, referenceId, initialEntryId, library, notesRevision }: {
+  kind: EntryKind; referenceId?: number; initialEntryId?: string; library: Library; notesRevision: number;
 }) {
   const [open, setOpen] = useState(initialEntryId);
   const [create, setCreate] = useState(false);
@@ -145,7 +146,7 @@ export default function StudyEntries({ kind, referenceId, initialEntryId, librar
     kind, text: "", reference_id: referenceId ?? null, collection_id: null, order: "recent", offset: 0,
   });
   const load = useCallback((signal: AbortSignal) => searchEntries(criteria, signal), [criteria]);
-  const result = useStudyQuery(load);
+  const result = useStudyQuery(load, kind === "note" ? notesRevision : 0);
 
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

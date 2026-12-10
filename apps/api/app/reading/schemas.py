@@ -33,13 +33,13 @@ class PlanDraft(StudySchema):
     preferred_start: date | None = None
     frequency: Frequency = "daily"
     weekdays: list[Annotated[int, Field(ge=0, le=6, strict=True)]] = Field(default_factory=list, max_length=7)
-    milestones: list[MilestoneDraft] = Field(min_length=1, max_length=60)
+    milestones: list[MilestoneDraft] = Field(default_factory=list, max_length=60)
 
     @model_validator(mode="after")
     def validate_schedule(self):
         if (self.frequency == "weekdays") != bool(self.weekdays) or len(set(self.weekdays)) != len(self.weekdays):
             raise ValueError("Elegí días de la semana solo con la frecuencia correspondiente.")
-        if self.frequency == "custom":
+        if self.frequency == "custom" and self.milestones:
             offsets = [milestone.day_offset for milestone in self.milestones]
             if offsets != sorted(offsets) or offsets[-1] >= self.estimated_days:
                 raise ValueError("Ordená los días personalizados dentro de la duración del plan.")

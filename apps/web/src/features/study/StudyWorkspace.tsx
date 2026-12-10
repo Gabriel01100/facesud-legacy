@@ -17,7 +17,7 @@ const sections = {
 const sectionHelp: Record<keyof typeof sections, string> = {
   resumen: "Retomá tus entradas, notas y preguntas pendientes, y revisá el avance de tus objetivos.",
   diario: "Anotá en privado lo que aprendiste, sentiste o querés recordar de tu estudio. Podés vincular escrituras o colecciones.",
-  notas: "Guardá una reflexión breve sobre una escritura específica. Elegí el pasaje para encontrar la nota más adelante.",
+  notas: "Guardá ideas y reflexiones breves. Si la nota se relaciona con una escritura, podés vincularla a ese pasaje.",
   preguntas: "Guardá en privado las dudas que querés investigar. Cuando llegues a una conclusión, anotala y marcá la pregunta como investigada o respondida.",
   historial: "Volvé a las lecturas y registros de tu actividad. Podés filtrar por fechas o tipo de actividad.",
   objetivos: "Definí una meta de estudio y registrá tus avances. Por ejemplo, completar cinco sesiones de lectura.",
@@ -69,11 +69,11 @@ function ActivityList({ items, library }: { items: Activity[]; library: Library 
   </li>)}</ul>;
 }
 
-function History({ library }: { library: Library }) {
+function History({ library, notesRevision }: { library: Library; notesRevision: number }) {
   const [filters, setFilters] = useState({ kind: "", start: "", end: "", offset: 0 });
   const [error, setError] = useState("");
   const load = useCallback((signal: AbortSignal) => getHistory(filters, signal), [filters]);
-  const result = useStudyQuery(load);
+  const result = useStudyQuery(load, notesRevision);
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,8 +103,8 @@ function History({ library }: { library: Library }) {
   </>;
 }
 
-function Summary({ library }: { library: Library }) {
-  const result = useStudyQuery(getSummary);
+function Summary({ library, notesRevision }: { library: Library; notesRevision: number }) {
+  const result = useStudyQuery(getSummary, notesRevision);
   const groups: { key: "journal" | "notes" | "questions"; title: string }[] = [
     { key: "journal", title: "Últimas entradas del diario" },
     { key: "notes", title: "Notas recientes" },
@@ -129,7 +129,9 @@ function Summary({ library }: { library: Library }) {
   </>}</QueryState>;
 }
 
-export default function StudyWorkspace({ path, onRemindersChange }: { path: string; onRemindersChange: () => void }) {
+export default function StudyWorkspace({ path, notesRevision, onRemindersChange }: {
+  path: string; notesRevision: number; onRemindersChange: () => void;
+}) {
   const [page, id] = path.split("/");
   const section = Object.hasOwn(sections, page) ? page as keyof typeof sections : "resumen";
   const kind = Object.hasOwn(entryKinds, section) ? entryKinds[section as keyof typeof entryKinds] : undefined;
@@ -149,8 +151,8 @@ export default function StudyWorkspace({ path, onRemindersChange }: { path: stri
       {section === "objetivos" && <StudyGoals initialGoalId={recordId} />}
       {section === "recordatorios" && <StudyReminders onChange={onRemindersChange} />}
       {(kind || section === "resumen" || section === "historial") && <QueryState result={library}>{(data) =>
-        kind ? <StudyEntries kind={kind} library={data} initialEntryId={recordId} referenceId={referenceId} />
-          : section === "historial" ? <History library={data} /> : <Summary library={data} />
+        kind ? <StudyEntries kind={kind} library={data} initialEntryId={recordId} referenceId={referenceId} notesRevision={notesRevision} />
+          : section === "historial" ? <History library={data} notesRevision={notesRevision} /> : <Summary library={data} notesRevision={notesRevision} />
       }</QueryState>}
     </section>
   </>;
