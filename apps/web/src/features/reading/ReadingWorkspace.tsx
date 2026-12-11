@@ -119,10 +119,11 @@ function DefinitionView({ id, library }: { id: string; library: Library }) {
         <strong>{item.title}</strong>{item.description && <p>{item.description}</p>}
       </li>)}</ol>
       {error && <p role="alert" className="feedback error">{error}</p>}
-      <form className="spiritual-actions reading-date" onSubmit={submit}>
+      {plan.milestones.length === 0 ? <p className="workspace-panel-copy">Agregá un hito para iniciar este plan.</p>
+        : <form className="spiritual-actions reading-date" onSubmit={submit}>
         <label>Fecha de inicio <input name="date" type="date" defaultValue={plan.preferred_start ?? todayInStudyZone()} disabled={busy} /></label>
         <button className="primary-button" disabled={busy}>Iniciar o ver mi intento</button>
-      </form>
+      </form>}
       {plan.editable && <div className="spiritual-actions">
         <button className="feed-action" disabled={busy} onClick={() => setEditing(true)}>Editar plan e hitos</button>
         <button className="feed-action" disabled={busy} onClick={() => void remove()}>Eliminar borrador</button>
@@ -289,7 +290,7 @@ const pageHelp: Record<keyof typeof pages, string> = {
   resumen: "Retomá tus planes activos y consultá cuáles completaste. Cada hito es un paso de lectura con una o más escrituras.",
   "mis-planes": "Abrí un intento para ver tu progreso. Cada vez que empezás de nuevo un plan, se crea un intento con su propio calendario.",
   explorar: "Buscá un recorrido en el catálogo, revisá sus lecturas y elegí cuándo empezar.",
-  crear: "Armá un plan privado. Organizá las escrituras en hitos y elegí el ritmo de lectura.",
+  crear: "Armá un plan privado y elegí el ritmo de lectura. Podés agregar los hitos más adelante.",
 };
 
 export default function ReadingWorkspace({ path, onRemindersChange }: { path: string; onRemindersChange: () => void }) {

@@ -1671,3 +1671,26 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .auth-card .profile-username-field input {
   margin: 0;
 }
+
+.topbar-actions .quick-note-trigger { width: 42px; height: 42px; padding: 0; }
+.quick-note-dialog {
+  width: min(31rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: var(--fs-radius-xl);
+  background: var(--fs-color-surface);
+  color: var(--fs-color-navy);
+  box-shadow: var(--fs-shadow-card);
+}
+.quick-note-dialog::backdrop { background: rgb(23 47 67 / .32); }
+.quick-note-dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.quick-note-dialog textarea { margin-bottom: 0; }
+.quick-note-status:empty { margin: 0; }
+.quick-note-dialog .spiritual-actions { margin-top: .75rem; }
+
+@media (max-width: 380px) {
+  .signed-in-shell .topbar-content { padding-inline: 12px; }
+  .signed-in-shell .brand { gap: 6px; }
+  .signed-in-shell .brand img { width: 28px; height: 28px; }
+}

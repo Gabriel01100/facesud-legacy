@@ -335,7 +335,7 @@ Las rutas bajo `/api/v1/spiritual/study` requieren una sesión válida. Usan `Ca
 | `GET /reminders`, `POST /reminders`, `PUT /reminders/{id}`, `DELETE /reminders/{id}` | Gestionan título, fecha de inicio (`start_date`), hora local (`at_time`), frecuencia (`once`, `daily`, `weekly`) y activación (`enabled`). |
 | `GET /reminders/due` | Avisos propios activos dentro de su ventana de una hora. La consulta es pasiva y no renueva la inactividad. |
 
-El contenido y la conclusión de cada entrada admiten hasta 12.000 caracteres cada uno. Una entrada acepta hasta 20 escrituras y 10 colecciones. Las notas admiten exactamente una escritura. La actividad guarda el tipo, fecha, hora y un identificador de destino, sin títulos ni textos privados.
+El contenido y la conclusión de cada entrada admiten hasta 12.000 caracteres cada uno. Una entrada acepta hasta 20 escrituras y 10 colecciones. Las notas admiten hasta una escritura. Si una entrada de diario no tiene título, usa su fecha de creación en Buenos Aires. La actividad guarda el tipo, fecha, hora y un identificador de destino, sin títulos ni textos privados.
 
 ### Planes de lectura
 
@@ -344,7 +344,7 @@ Las rutas de `/api/v1/spiritual/reading` requieren sesión y responden con `Cach
 | Método y ruta relativa | Operación |
 | --- | --- |
 | `GET /plans`, `GET /plans/{id}` | Explorar catálogo o consultar un plan visible. El listado acepta `mine`, `limit` y `offset`. Incluye categoría, fuentes si corresponde e hitos ordenados. |
-| `POST /plans`, `PUT /plans/{id}`, `DELETE /plans/{id}` | Crear y gestionar borradores personales con `title`, `description`, `objective`, `estimated_days`, `preferred_start`, `frequency`, `weekdays` y `milestones`. Cada hito tiene `title`, `description`, `day_offset` desde cero y `reference_ids`. El orden del arreglo es el orden del recorrido. |
+| `POST /plans`, `PUT /plans/{id}`, `DELETE /plans/{id}` | Crear y gestionar borradores personales con `title`, `description`, `objective`, `estimated_days`, `preferred_start`, `frequency`, `weekdays` y `milestones`. Cada hito tiene `title`, `description`, `day_offset` desde cero y `reference_ids`. El arreglo de hitos puede estar vacío al guardar un borrador. Para iniciar un intento se requiere al menos un hito. El orden del arreglo es el orden del recorrido. |
 | `POST /plans/{id}/start` | Crea o abre el intento existente. Acepta `start_date` opcional. |
 | `GET /runs`, `GET /runs/{id}`, `GET /steps/{id}/run` | Consultar intentos propios, sus hitos, progreso derivado, fechas, objetivo y recordatorio. El listado acepta `status`, `limit` y `offset`. |
 | `POST /runs/{id}/actions` | Solicita `pause`, `resume`, `cancel` o confirma `complete` sobre un intento finalizado por sus hitos. |

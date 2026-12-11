@@ -12,9 +12,7 @@ const weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado
 export default function PlanForm({ plan, references, onSave, onCancel }: {
   plan?: Plan; references: Scripture[]; onSave: (plan: Plan) => void; onCancel: () => void;
 }) {
-  const [items, setItems] = useState<DraftMilestone[]>(() => (plan?.milestones ?? [
-    { title: "", description: "", reference_ids: [], day_offset: 0 },
-  ]).map((item, index) => ({ ...item, key: index })));
+  const [items, setItems] = useState<DraftMilestone[]>(() => (plan?.milestones ?? []).map((item, index) => ({ ...item, key: index })));
   const nextKey = useRef(items.length);
   const [frequency, setFrequency] = useState<Frequency>(plan?.frequency ?? "daily");
   const [busy, setBusy] = useState(false);
@@ -77,7 +75,7 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
       </fieldset>}
     </fieldset>
     <div className="spiritual-list">
-      <p className="workspace-panel-copy">Un hito es un paso de lectura. Dale un título y elegí una o más escrituras que quieras estudiar juntas.</p>
+      <p className="workspace-panel-copy">Los hitos son opcionales al guardar. Para iniciar el plan, agregá al menos un paso de lectura con título y escrituras.</p>
       {items.map((item, index) => <fieldset className="reading-fields" key={item.key} disabled={busy}>
         <legend>Hito {index + 1}</legend>
         <label>Título del hito <input placeholder="Ej. La fe al tomar decisiones" value={item.title} onChange={(event) => edit(item.key, { title: event.target.value })} maxLength={120} required /></label>
@@ -98,7 +96,7 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
         <div className="spiritual-actions">
           <button className="feed-action" type="button" disabled={index === 0} onClick={() => move(index, -1)}>Subir</button>
           <button className="feed-action" type="button" disabled={index === items.length - 1} onClick={() => move(index, 1)}>Bajar</button>
-          <button className="feed-action" type="button" disabled={items.length === 1}
+          <button className="feed-action" type="button"
             onClick={() => setItems((current) => current.filter((value) => value.key !== item.key))}>Quitar hito</button>
         </div>
       </fieldset>)}
@@ -107,9 +105,9 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
     <div className="spiritual-actions">
       <button type="button" className="feed-action" disabled={busy || items.length >= 60} onClick={() => {
         const key = nextKey.current++;
-        setItems((current) => [...current, { key, title: "", description: "", reference_ids: [], day_offset: current.at(-1)!.day_offset + 1 }]);
+        setItems((current) => [...current, { key, title: "", description: "", reference_ids: [], day_offset: (current.at(-1)?.day_offset ?? -1) + 1 }]);
       }}>Agregar hito</button>
-      <button className="primary-button" disabled={busy || !references.length}>{busy ? "Guardando…" : "Guardar plan"}</button>
+      <button className="primary-button" disabled={busy}>{busy ? "Guardando…" : "Guardar plan"}</button>
       {onCancel && <button type="button" className="feed-action" disabled={busy} onClick={onCancel}>Cancelar</button>}
     </div>
   </form>;
