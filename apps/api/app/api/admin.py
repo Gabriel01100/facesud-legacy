@@ -27,12 +27,13 @@ from app.media.service import MediaRuleError, read_image_for_review
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
 from app.models.comment import Comment
 from app.models.community import CommunitySector, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
-from app.models.identity import Account, AccountStatus, UserSession
+from app.models.identity import Account, UserSession
 from app.models.media import MediaAsset
 from app.models.moderation import ContentReport
 from app.models.post import Post
 from app.models.scripture import DailyScripture, ScriptureReference
 from app.moderation.service import ModerationError, pending_report_post, review_report_content
+from app.social.service import visible_posts
 from app.spiritual.service import set_daily_reference
 
 
@@ -316,9 +317,8 @@ def search(data: SearchDraft, session: UserSession = Depends(_limited_request),
         results["verifications"] = queries.verification_rows(db, q=q, limit=5)
     if info.allows("reports"):
         results["reports"] = [queries.report_item(row) for row in queries.report_rows(db, info, q=q, limit=5)]
-        posts = select(Post.id, Post.body).join(Account, Account.id == Post.author_account_id).where(
-            Post.unit_id.is_(None), Post.members_since.is_not(None), Post.hidden_at.is_(None),
-            Account.status == AccountStatus.ACTIVE, Post.body.icontains(q, autoescape=True),
+        posts = visible_posts(session.account_id).with_only_columns(Post.id, Post.body).where(
+            Post.unit_id.is_(None), Post.members_since.is_not(None), Post.body.icontains(q, autoescape=True),
         ).order_by(Post.created_at.desc(), Post.id.desc()).limit(5)
         results["posts"] = [{"id": id_, "snippet": body[:160]} for id_, body in db.execute(posts)]
     if info.allows("catalog"):

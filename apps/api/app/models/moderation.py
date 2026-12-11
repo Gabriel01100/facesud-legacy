@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -10,7 +10,11 @@ from app.models.base import Base
 class ContentReport(Base):
     __tablename__ = "moderation_content_reports"
     __table_args__ = (
-        UniqueConstraint("reporter_id", "target_kind", "target_id", name="uq_moderation_reporter_target"),
+        Index("ix_moderation_reporter_target", "reporter_id", "target_kind", "target_id"),
+        Index(
+            "uq_moderation_open_reporter_target", "reporter_id", "target_kind", "target_id", unique=True,
+            sqlite_where=text("resolved_at IS NULL"), postgresql_where=text("resolved_at IS NULL"),
+        ),
         CheckConstraint("target_kind IN ('post', 'comment', 'account', 'image', 'sector')", name="ck_moderation_target_kind"),
         CheckConstraint(
             "(decision IS NULL AND resolved_at IS NULL AND resolution_note IS NULL AND resolver_id IS NULL)"

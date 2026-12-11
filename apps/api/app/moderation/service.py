@@ -93,22 +93,30 @@ def report_visible_account(
 
 
 def _store_report(db, reporter_id, kind, target_id, reason, note, unit_id):
+    if reason != "minor_safety" and db.scalar(select(ContentReport.id).where(
+        ContentReport.reporter_id == reporter_id, ContentReport.target_kind == kind, ContentReport.target_id == target_id,
+    ).limit(1)) is not None:
+        return
+
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
     statement = insert(ContentReport).values(
         unit_id=unit_id, reporter_id=reporter_id, target_kind=kind, target_id=target_id, reason=reason, note=note,
         priority="sensitive" if reason == "minor_safety" else None,
     )
-    key = ["reporter_id", "target_kind", "target_id"]
+    open_case = {
+        "index_elements": ["reporter_id", "target_kind", "target_id"],
+        "index_where": ContentReport.resolved_at.is_(None),
+    }
     if reason == "minor_safety":
         statement = statement.on_conflict_do_update(
-            index_elements=key,
+            **open_case,
             set_={"priority": "sensitive", "reason": reason, "note": note, "assignee_id": None},
-            where=ContentReport.resolved_at.is_(None) & or_(
+            where=or_(
                 ContentReport.priority.is_(None), ContentReport.priority != "sensitive",
             ),
         )
     else:
-        statement = statement.on_conflict_do_nothing(index_elements=key)
+        statement = statement.on_conflict_do_nothing(**open_case)
     db.execute(statement)
 
 

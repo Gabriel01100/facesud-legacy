@@ -53,12 +53,13 @@ function Panel({ path, email, onLogout, signingOut, access, sessionError }: {
     } finally { setBusy(false); }
   }
 
-  async function leave() {
+  async function leave(destination: string) {
+    if (busy) return;
     setBusy(true);
     setActionError("");
     try {
       await adminRequest("session", send("DELETE"));
-      window.location.hash = "#inicio";
+      window.location.hash = destination;
     } catch (cause) {
       setActionError(errorMessage(cause));
       setBusy(false);
@@ -75,7 +76,7 @@ function Panel({ path, email, onLogout, signingOut, access, sessionError }: {
 
   function content() {
     if (page === "avisos") return <Alerts />;
-    if (page === "buscar" && searchAvailable) return <SearchResults q={query} />;
+    if (page === "buscar" && searchAvailable) return <SearchResults q={query} leaving={busy} onOpenPost={(id) => void leave(`#inicio/publicacion/${id}`)} />;
     if (!current) return <p className="admin-empty">Esta sección no está disponible para tu rol.</p>;
     switch (current.path) {
       case "resumen": return <AdminOverview />;
@@ -119,7 +120,7 @@ function Panel({ path, email, onLogout, signingOut, access, sessionError }: {
               <button type="button" className="feed-action" onClick={() => { setShowConfirm(true); setActionError(""); }}>
                 {writeReady ? "Renovar autorización" : "Confirmar contraseña"}
               </button>
-              <button type="button" className="feed-action" onClick={() => void leave()} disabled={busy}>Volver a nexud</button>
+              <button type="button" className="feed-action" onClick={() => void leave("#inicio")} disabled={busy}>Volver a nexud</button>
               <button type="button" className="feed-action" onClick={onLogout} disabled={signingOut}>Cerrar sesión</button>
             </div>
           </details>

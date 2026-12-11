@@ -127,6 +127,7 @@
 .admin-chart-period { display: flex; justify-content: space-between; gap: .5rem; }
 .admin-event-list { list-style: none; padding: 0; margin: .45rem 0 0; }
 .admin-event-list li { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; padding: .55rem 0; border-bottom: 1px solid var(--fs-color-border); overflow-wrap: anywhere; }
+.admin-open-post { text-align: start; text-decoration: underline; overflow-wrap: anywhere; }
 .admin-report-images { display: flex; flex-wrap: wrap; gap: .55rem; }
 .admin-report-images img { width: min(100%, 16rem); border-radius: var(--fs-radius-md); }
 

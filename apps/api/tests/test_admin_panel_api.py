@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 
+import pytest
 from PIL import Image
 
 from sqlalchemy.orm import Session
@@ -76,6 +77,8 @@ def test_permissions_step_up_revocation_and_private_accounts(accounts, monkeypat
     assert grant(owner, owner_auth, ids[1], None).status_code == 204
     assert support.get(f"{PREFIX}/overview").status_code == 403
     assert owner.delete(f"{PREFIX}/session", headers=owner_auth).status_code == 204
+    assert owner.get(f"{PREFIX}/access").json()["write_ready"] is False
+    assert grant(owner, owner_auth, ids[1], "support").status_code == 403
     assert set(row["action"] for row in owner.get(f"{PREFIX}/audit").json()["items"]) >= {
         "role_changed", "panel_enter", "panel_exit", "panel_reauthentication",
     }
@@ -258,3 +261,60 @@ def test_image_and_profile_reports_are_limited_to_the_reported_resource(accounts
     elevate(owner, owner_auth)
     assert action(owner, owner_auth, f"reports/{rows['image']['id']}", "hide").status_code == 204
     assert member.get(f"{posts}/{post['id']}").status_code == 404
+
+
+@pytest.mark.parametrize("previous_reason", ["spam", "minor_safety"])
+def test_new_minor_safety_report_opens_a_case_after_prior_resolution(accounts, monkeypatch, previous_reason):
+    (owner, moderator, member), emails, ids, _ = accounts
+    monkeypatch.setattr(settings, "account_admin_emails", emails[0])
+    owner_auth, member_auth = headers(owner, emails[0]), headers(member, emails[2])
+    elevate(owner, owner_auth)
+    assert grant(owner, owner_auth, ids[1], "moderator").status_code == 204
+    headers(moderator, emails[1])
+    response = owner.post("/api/v1/social/posts", json={"audience": "members", "body": "Publicación visible"}, headers=owner_auth)
+    assert response.status_code == 201
+    target = {"target_kind": "post", "target_id": response.json()["id"]}
+    url = "/api/v1/moderation/reports"
+    assert member.post(url, json={**target, "reason": previous_reason}, headers=member_auth).status_code == 204
+    previous, = owner.get(f"{PREFIX}/reports").json()["items"]
+    path = f"reports/{previous['id']}"
+    assert action(owner, owner_auth, path, "dismiss", "Se cerró el caso anterior.").status_code == 204
+
+    assert member.post(url, json={**target, "reason": "spam"}, headers=member_auth).status_code == 204
+    assert owner.get(f"{PREFIX}/reports?status=pending").json()["items"] == []
+    for _ in range(2):
+        assert member.post(url, json={**target, "reason": "minor_safety", "note": "Nuevo aviso"}, headers=member_auth).status_code == 204
+
+    new_case, = owner.get(f"{PREFIX}/reports?status=pending").json()["items"]
+    assert new_case["id"] != previous["id"]
+    assert new_case["reason"] == "minor_safety" and new_case["priority"] == "sensitive"
+    assert owner.get(f"{PREFIX}/reports/{new_case['id']}").json()["note"] == "Nuevo aviso"
+    assert owner.get(f"{PREFIX}/alerts").json() == [{"kind": "report_priority", "count": 1}]
+    assert moderator.get(f"{PREFIX}/reports/{new_case['id']}").status_code == 404
+    closed = owner.get(f"{PREFIX}/{path}").json()
+    assert closed["report"]["state"] == "dismissed"
+    assert closed["resolution"] == "Se cerró el caso anterior."
+
+
+@pytest.mark.parametrize("operator_blocks", [True, False])
+def test_admin_post_search_obeys_home_visibility_in_both_block_directions(accounts, monkeypatch, operator_blocks):
+    (owner, visible_author, blocked_author), emails, _, _ = accounts
+    monkeypatch.setattr(settings, "account_admin_emails", emails[0])
+    auth = {client: headers(client, email) for client, email in zip((owner, visible_author, blocked_author), emails)}
+
+    def publish(client):
+        response = client.post("/api/v1/social/posts", json={"audience": "members", "body": "Texto para buscar"}, headers=auth[client])
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    owner_post, visible_post, blocked_post = map(publish, (owner, visible_author, blocked_author))
+    initial = owner.post(f"{PREFIX}/search", json={"q": "Texto para buscar"}, headers=auth[owner])
+    assert {post["id"] for post in initial.json()["posts"]} == {owner_post, visible_post, blocked_post}
+    blocker, target_id = (owner, blocked_post) if operator_blocks else (blocked_author, owner_post)
+    assert blocker.post("/api/v1/safety/blocks", json={"target_kind": "post", "target_id": target_id},
+                        headers=auth[blocker]).status_code == 204
+
+    assert owner.get(f"/api/v1/social/posts/{blocked_post}").status_code == 404
+    visible = owner.post(f"{PREFIX}/search", json={"q": "Texto para buscar"}, headers=auth[owner])
+    assert visible.status_code == 200
+    assert {post["id"] for post in visible.json()["posts"]} == {owner_post, visible_post}

@@ -116,7 +116,9 @@ export function Operations() {
   </>}</Load>;
 }
 
-export function SearchResults({ q }: { q: string }) {
+export function SearchResults({ q, leaving, onOpenPost }: {
+  q: string; leaving: boolean; onOpenPost: (id: string) => void;
+}) {
   const load = useCallback((signal: AbortSignal) => adminRequest<Search>("search", { ...send("POST", { q }), signal }), [q]);
   const result = useAdminQuery(q, load);
   const categories = [
@@ -129,7 +131,8 @@ export function SearchResults({ q }: { q: string }) {
       <ul className="admin-event-list">{found[key]?.map((entry) => <li key={entry.id}>{("status" in entry)
         ? <AccountLink entry={entry} /> : ("requested_at" in entry) ? <VerificationLink entry={entry} />
         : ("target_kind" in entry) ? <ReportLink entry={entry} />
-        : ("snippet" in entry) ? <a href={`#inicio/publicacion/${entry.id}`}>{entry.snippet}</a>
+        : ("snippet" in entry) ? <button className="text-button admin-open-post" type="button" disabled={leaving}
+          onClick={() => onOpenPost(entry.id)}>{entry.snippet}</button>
         : <span>{entry.name} · {entry.unit_name}</span>}</li>)}</ul>
     </section> : null)}
     {!categories.some(([key]) => found[key]?.length) && <p className="admin-empty">No hay coincidencias para tus permisos.</p>}
