@@ -1,9 +1,13 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
-import { reportReasons, sendReport } from "./api";
-import type { ReportReason, TargetKind } from "./api";
+import { reportProfile, reportReasons, sendReport } from "./api";
+import type { ReportReason, ReportTarget } from "./api";
 
-export default function ReportControl({ kind, id }: { kind: TargetKind; id: string }) {
+type ReportProps = { kind: ReportTarget; id: string } | { kind: "account"; id: string; source: string };
+
+const labels = { post: "publicación", comment: "comentario", account: "perfil", image: "imagen", sector: "sector" };
+
+export default function ReportControl(props: ReportProps) {
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
@@ -16,7 +20,10 @@ export default function ReportControl({ kind, id }: { kind: TargetKind; id: stri
     setBusy(true);
     setError("");
     try {
-      await sendReport(kind, id, data.get("reason") as ReportReason, String(data.get("note") ?? ""));
+      const reason = data.get("reason") as ReportReason;
+      const note = String(data.get("note") ?? "");
+      if (props.kind === "account") await reportProfile(props.source, props.id, reason, note);
+      else await sendReport(props.kind, props.id, reason, note);
       setSent(true);
       setOpen(false);
     } catch (cause) {
@@ -38,7 +45,7 @@ export default function ReportControl({ kind, id }: { kind: TargetKind; id: stri
         onClick={() => { setOpen(!open); setError(""); }}
         disabled={busy}
       >
-        {open ? "Cancelar reporte" : kind === "post" ? "Reportar publicación" : "Reportar comentario"}
+        {open ? "Cancelar reporte" : `Reportar ${labels[props.kind]}`}
       </button>
       {open && (
         <form className="moderation-form" id={formId} onSubmit={(event) => void submit(event)}>

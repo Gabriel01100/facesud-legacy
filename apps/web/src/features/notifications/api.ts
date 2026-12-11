@@ -31,3 +31,11 @@ export async function markNoticeRead(id: string): Promise<boolean> {
   if (!response.ok) throw new Error("No se pudo abrir la notificación. Volvé a intentar.");
   return true;
 }
+
+
+export type Warning = { id: string; message: string; created_at: string };
+export async function listWarnings(): Promise<Warning[]> {
+  const response = await authenticatedFetch(apiUrl(`${path}/warnings`));
+  if (!response.ok) throw new Error("No se pudieron cargar las advertencias.");
+  return response.json() as Promise<Warning[]>;
+}

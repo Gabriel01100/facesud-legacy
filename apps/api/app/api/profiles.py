@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.post_responses import feed_items
+from app.api.schemas.moderation import ReportReasonDraft
 from app.api.schemas.posts import FeedResponse
 from app.api.schemas.profile import (
     CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
@@ -30,6 +31,7 @@ from app.models.community import MembershipStatus, OrganizationUnit, UnitMembers
 from app.models.identity import UserSession
 from app.models.profile import UserProfile
 from app.models.scripture import ScriptureCollection
+from app.moderation.service import ModerationError, report_visible_account
 from app.profiles.avatar_service import (
     AvatarRuleError,
     accounts_with_avatar,
@@ -270,6 +272,16 @@ def _activity_target(
     except SocialRuleError:
         raise HTTPException(404, "Profile not found.") from None
     return author
+
+
+@router.post("/report/{kind}/{source_id}", status_code=204)
+def report_profile(kind: ProfileSource, source_id: UUID, data: ReportReasonDraft,
+                   session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    target_id = _activity_target(kind, source_id, session.account_id, db)
+    try:
+        report_visible_account(db, reporter_id=session.account_id, target_id=target_id, reason=data.reason, note=data.note)
+    except ModerationError as error:
+        raise HTTPException(error.status_code, str(error)) from None
 
 
 @router.get("/activity/posts", response_model=FeedResponse)

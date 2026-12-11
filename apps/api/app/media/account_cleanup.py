@@ -1,6 +1,7 @@
 import logging
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
@@ -37,3 +38,14 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def purge_after_account_deletion(db: Session, storage: MediaStorage, keys: list[str]) -> None:
+    db.commit()
+    if keys:
+        try:
+            purge_account_media(db, storage, keys)
+            db.commit()
+        except SQLAlchemyError:
+            # The durable cleanup rows remain available for an operational retry.
+            db.rollback()

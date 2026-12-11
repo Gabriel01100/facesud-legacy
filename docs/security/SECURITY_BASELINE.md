@@ -28,3 +28,7 @@ Reportar, bloquear y moderar; auditar acciones administrativas; preparar respues
 
 ## Operación
 Dependencias actualizadas, escaneo de secretos, backups cifrados y pruebas de restauración, TLS, monitoreo y revisión de permisos. No lanzar con secretos de ejemplo, endpoints sin autorización o cargas inseguras.
+
+## Panel interno
+
+Aplicar capacidades por operación y denegar ámbitos externos. Las acciones del panel requieren confirmar la contraseña sobre la sesión de Identity, con una ventana corta y revocación al cerrar el panel. Tratar reportes de riesgos para menores como sensibles. La auditoría conserva identificadores internos, decisiones y motivos mínimos. El panel carece de acceso a estudio, mensajes y colecciones privadas. Ver [seguridad del panel](../product/ADMIN_PANEL.md#seguridad-y-auditoría).
