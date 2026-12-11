@@ -7,7 +7,7 @@ import { unitLabel } from "./api";
 import type { Unit } from "./api";
 import { authenticatedFetch, apiUrl } from "../../api/client";
 
-type Membership = { id: string; unit: Unit; status: "pending" | "approved" | "rejected" | "revoked"; requested_at: string; reviewed_at: string | null; provisional: boolean };
+type Membership = { id: string; unit: Unit; status: "pending" | "approved" | "rejected" | "revoked"; requested_at: string; reviewed_at: string | null; review_stage: string | null; follow_up: string | null; provisional: boolean };
 type ReviewItem = { id: string; unit: Unit; status: "pending"; requested_at: string; account_reference: string };
 
 const statusLabel: Record<Membership["status"], string> = {
@@ -94,6 +94,14 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
     } finally { setBusy(false); }
   }
 
+  function replyToRequest(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void perform(() => authenticatedFetch(apiUrl(`/api/v1/community/membership-requests/${id}/reply`), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: form.get("message") }),
+    }), "Respuesta enviada para revisión.");
+  }
+
   function requestLink() {
     if (!selectedUnit) return;
     void perform(() => authenticatedFetch(apiUrl("/api/v1/community/membership-requests"), {
@@ -164,7 +172,14 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
             <h3>Estado de tus solicitudes</h3>
             {memberships.length === 0 ? <p className="workspace-panel-copy">Todavía no tenés solicitudes de vinculación.</p> : memberships.map((item) => (
               <article className="community-membership-item" key={item.id}>
-                <div><strong>{unitLabel[item.unit.unit_type]} · {item.unit.name}</strong><span>{statusLabel[item.status]}</span></div>
+                <div><strong>{unitLabel[item.unit.unit_type]} · {item.unit.name}</strong><span>{item.review_stage === "needs_info" ? "Se necesita información adicional" : item.review_stage === "in_review" ? "En revisión" : statusLabel[item.status]}</span></div>
+                {item.follow_up && <p>{item.follow_up}</p>}
+                {item.review_stage === "needs_info" && <form className="profile-form" onSubmit={(event) => replyToRequest(event, item.id)}>
+                  <label htmlFor={`membership-reply-${item.id}`}>Respuesta para el equipo de vinculación</label>
+                  <textarea id={`membership-reply-${item.id}`} name="message" required rows={3} maxLength={500}
+                    placeholder="Evitá incluir documentos o números de miembro" />
+                  <button className="feed-action" disabled={busy}>Enviar respuesta</button>
+                </form>}
                 <small>{new Date(item.requested_at).toLocaleDateString("es-AR")}</small>
               </article>
             ))}

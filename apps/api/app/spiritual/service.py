@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import delete, select
@@ -19,6 +19,13 @@ def reference_of_day(db: Session, instant: datetime):
     scheduled = db.get(DailyScripture, day)
     key = scheduled.reference_id if scheduled else DAILY_ROTATION[day.toordinal() % len(DAILY_ROTATION)]
     return day, db.get(ScriptureReference, key)
+
+
+def set_daily_reference(db: Session, day: date, reference_id: int) -> None:
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    db.execute(insert(DailyScripture).values(day=day, reference_id=reference_id).on_conflict_do_update(
+        index_elements=[DailyScripture.day], set_={"reference_id": reference_id},
+    ))
 
 
 def list_references(db: Session, work):

@@ -415,3 +415,11 @@ Con `REGISTRATION_INVITE_ONLY=true`, `POST /api/v1/auth/register` requiere un `i
 - `DELETE /api/v1/auth/admin/invitations/{id}` revoca una invitación pendiente. Requiere administración global, origen permitido y CSRF. Devuelve HTTP 204 al revocar y 404 cuando ya no está disponible.
 
 Los enlaces vencen a los 7 días. La URL lleva el token en el fragmento y PostgreSQL almacena su hash. El comando de limpieza de identidad elimina las invitaciones una semana después de su vencimiento.
+
+## Panel interno
+
+Las operaciones bajo `/api/v1/admin` reutilizan la sesión y la protección CSRF de Identity. `GET /access` entrega capacidades sin datos de terceros. El resto declara un permiso específico en backend. Las mutaciones exigen confirmación de contraseña reciente mediante `POST /session`; ante una autorización vencida devuelven 403. La búsqueda global y la de cuentas aplican CSRF y toman los términos en el cuerpo. Las listas usan `offset`, `limit` y `next_offset`.
+
+`POST /api/v1/profile/report/{kind}/{source_id}` reporta un perfil ya visible desde su fuente autorizada. El endpoint de reportes admite además `image` (imagen de una publicación accesible) y `sector` (sector de una unidad del usuario). `minor_safety` genera prioridad sensible. `POST /api/v1/community/membership-requests/{id}/reply` acepta un mensaje breve exclusivamente del solicitante cuando el caso requiere información adicional. `GET /api/v1/notifications/warnings` devuelve advertencias del titular sin datos de operadores.
+
+El inventario de rutas, permisos y alcance figura en [Panel interno](../product/ADMIN_PANEL.md).

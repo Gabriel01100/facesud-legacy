@@ -104,3 +104,7 @@ Mi perfil y los perfiles abiertos desde contenido o amistades comparten las secc
 La edición de Social conserva la publicación original. Media autoriza al titular sobre una fila bloqueada y valida la versión antes de combinar texto y fotos. El ciclo transaccional de Media elimina las fotos descartadas después del commit y limpia cargas nuevas si hay rollback. Profiles permite a las cuentas activas buscar por nombre o usuario entre cuentas activas con @usuario. El alta crea el perfil inicial en la transacción de registro y las cuentas anteriores pueden elegir su usuario al iniciar sesión. Se vuelve a autorizar el perfil, su actividad y su foto en cada consulta.
 
 Profiles guarda un historial privado de hasta cinco términos por cuenta. Las escrituras del historial se serializan por titular. Las acciones de contacto resuelven al destinatario con los permisos de perfil y delegan las solicitudes a Friends y Messaging. Mi perfil usa el mismo formulario de publicación personal y los mismos endpoints que Inicio.
+
+### Panel interno de nexud
+
+Admin usa la sesión de Identity, aplica una matriz de capacidades en servidor y guarda asignaciones internas de plataforma. Las decisiones se registran en una auditoría sin operaciones de edición en la API. Las acciones de cuentas, vinculación, reportes, medios y catálogo público reutilizan los dominios respectivos. La migración `0036_admin_panel` incorpora asignaciones y auditoría y amplía registros existentes. Ver [Panel interno](../product/ADMIN_PANEL.md).

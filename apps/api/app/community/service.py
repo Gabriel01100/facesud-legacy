@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.admin.audit import record_event
 from app.core.config import settings
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
@@ -146,6 +147,9 @@ def review_membership(
     request = db.scalar(select(UnitMembership).where(UnitMembership.id == request_id).with_for_update())
     if request is None or request.status != MembershipStatus.PENDING:
         raise CommunityRuleError("Pending request not found.")
+    unit = db.get(OrganizationUnit, request.unit_id)
+    if unit is None or unit.status != UnitStatus.ACTIVE:
+        raise CommunityRuleError("La comunidad ya no está activa.")
     if decision == MembershipStatus.APPROVED:
         approved = db.scalar(select(UnitMembership).where(
             UnitMembership.account_id == request.account_id, UnitMembership.unit_id == request.unit_id,
@@ -154,9 +158,14 @@ def review_membership(
         if approved:
             raise CommunityRuleError("This account already has an approved community link.")
     request.status = decision
+    request.review_stage = None
+    request.follow_up = None
+    request.follow_up_reply = None
     request.reviewed_at = datetime.now(timezone.utc)
     request.reviewer_account_id = reviewer_id
     request.review_note = note.strip() if note and note.strip() else None
+    record_event(db, reviewer_id, f"verification_{decision.value}", "verification", request.id,
+                 reason=request.review_note)
     if decision == MembershipStatus.APPROVED:
         db.add(RequestNotification(
             recipient_id=request.account_id, kind=RequestNoticeKind.COMMUNITY_ACCEPTED, membership_id=request.id,

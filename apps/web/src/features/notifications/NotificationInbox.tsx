@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { listNotices, markNoticeRead } from "./api";
-import type { Notice } from "./api";
+import { listNotices, listWarnings, markNoticeRead } from "./api";
+import type { Notice, Warning } from "./api";
 
 type Cursor = { before: string; before_id: string };
 
@@ -30,6 +30,8 @@ function noticeAction(item: Notice): { label: string; action: string; hash: stri
 }
 
 export default function NotificationInbox({ onClose }: { onClose: () => void }) {
+  const [warnings, setWarnings] = useState<Warning[]>([]);
+  const [warningsError, setWarningsError] = useState(false);
   const [items, setItems] = useState<Notice[]>([]);
   const [cursor, setCursor] = useState<Cursor>();
   const [request, setRequest] = useState<{ cursor?: Cursor }>({});
@@ -39,6 +41,11 @@ export default function NotificationInbox({ onClose }: { onClose: () => void }) 
 
   useEffect(() => {
     let current = true;
+    if (!request.cursor) {
+      setWarningsError(false);
+      void listWarnings().then((rows) => { if (current) setWarnings(rows); })
+        .catch(() => { if (current) setWarningsError(true); });
+    }
     void listNotices(request.cursor).then((page) => {
       if (!current) return;
       setItems((previous) => request.cursor ? [...previous, ...page.items] : page.items);
@@ -90,8 +97,16 @@ export default function NotificationInbox({ onClose }: { onClose: () => void }) 
         Actualizar notificaciones
       </button>
       {error && <p className="feedback error" role="alert">{error}</p>}
+      {warningsError && <p className="feedback error" role="alert">No se pudieron consultar las advertencias.</p>}
+      {warnings.length > 0 && <section className="feed-post" aria-label="Advertencias de moderación">
+        <h3>Advertencias de moderación</h3>
+        <ul className="notification-list">{warnings.map((warning) => <li key={warning.id}>
+          <p className="study-text">{warning.message}</p>
+          <time dateTime={warning.created_at}>{new Date(warning.created_at).toLocaleString("es-AR")}</time>
+        </li>)}</ul>
+      </section>}
       {loading && <p role="status">Cargando notificaciones…</p>}
-      {!loading && !error && items.length === 0 && <p className="feed-state">No tenés notificaciones.</p>}
+      {!loading && !error && items.length === 0 && warnings.length === 0 && <p className="feed-state">No tenés notificaciones.</p>}
       {items.length > 0 && (
         <ul className="notification-list">
           {items.map((item) => {
