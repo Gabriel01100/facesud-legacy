@@ -19,7 +19,7 @@ export const deleteOwnAccount = (password: FormDataEntryValue | null) => request
 });
 
 export const getAccountAdminAccess = (signal: AbortSignal) =>
-  request<{ can_manage_accounts: boolean }>("admin/access", { signal });
+  request<{ can_manage_accounts: boolean; can_manage_invites: boolean }>("admin/access", { signal });
 
 export function getManagedAccounts(query: string, offset: number, signal: AbortSignal) {
   const params = new URLSearchParams({ q: query, offset: String(offset), limit: "26" });
@@ -29,3 +29,14 @@ export function getManagedAccounts(query: string, offset: number, signal: AbortS
 export const performAccountAction = (id: string, action: AccountAction) => request<void>(`admin/accounts/${id}/actions`, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }),
 });
+
+export type RegistrationInvitation = { id: string; created_at: string; expires_at: string };
+export type IssuedInvitation = RegistrationInvitation & { url: string };
+
+export const getInvitations = (signal: AbortSignal) =>
+  request<RegistrationInvitation[]>("admin/invitations", { signal });
+
+export const createInvitation = () => request<IssuedInvitation>("admin/invitations", { method: "POST" });
+
+export const revokeInvitation = (id: string) =>
+  request<void>(`admin/invitations/${id}`, { method: "DELETE" });

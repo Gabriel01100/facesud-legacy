@@ -61,7 +61,7 @@ def test_edit_replaces_photos_atomically_and_keeps_audience(community):
     assert author.patch(path, data={**draft, "version": updated["updated_at"]}, headers=author_headers).status_code == 404
 
 
-def test_search_finds_approved_members_without_posts_and_respects_privacy(community):
+def test_search_finds_active_accounts_without_posts_and_respects_privacy(community):
     (reader, author, outsider), (reader_headers, author_headers, outsider_headers), engine, ids = community
     _, _, south = make_hierarchy(engine, ids)
     with Session(engine) as db:
@@ -100,4 +100,4 @@ def test_search_finds_approved_members_without_posts_and_respects_privacy(commun
     with Session(engine) as db:
         db.scalar(select(UnitMembership).where(UnitMembership.account_id == ids[0])).status = MembershipStatus.REVOKED
         db.commit()
-    assert reader.post(SEARCH, json={"term": "Nombre"}, headers=reader_headers).status_code == 403
+    assert reader.post(SEARCH, json={"term": "Nombre"}, headers=reader_headers).json()["items"] == []

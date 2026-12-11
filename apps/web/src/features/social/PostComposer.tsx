@@ -36,7 +36,7 @@ export default function PostComposer({ unitId, sectorId, sectorName, onPublished
         headers: hasImages ? undefined : { "Content-Type": "application/json", Accept: "application/json" },
         body: hasImages ? form : JSON.stringify(draft),
       });
-      if (response.status === 403) {
+      if (!isHome && response.status === 403) {
         onDenied?.();
         throw new Error("Necesitás una vinculación comunitaria aprobada para publicar.");
       }

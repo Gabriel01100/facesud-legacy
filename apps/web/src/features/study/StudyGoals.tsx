@@ -32,7 +32,7 @@ function GoalForm({ goal, onSave, onClose }: { goal?: Goal; onSave: (goal: Goal)
   return <form className="profile-form spiritual-form study-form" onSubmit={submit}>
     <h3>{goal ? "Editar objetivo" : "Nuevo objetivo"}</h3>
     <label htmlFor="goal-title">Título</label>
-    <input id="goal-title" name="title" maxLength={120} required defaultValue={goal?.title} disabled={busy} />
+    <input id="goal-title" name="title" placeholder="Ej. Leer cinco veces esta semana" maxLength={120} required defaultValue={goal?.title} disabled={busy} />
     <label htmlFor="goal-description">Descripción (opcional)</label>
     <textarea id="goal-description" name="description" maxLength={2000} defaultValue={goal?.description} disabled={busy} />
     <label htmlFor="goal-start">Fecha de inicio</label>
@@ -45,7 +45,9 @@ function GoalForm({ goal, onSave, onClose }: { goal?: Goal; onSave: (goal: Goal)
     </select>
     <label htmlFor="goal-target">Cantidad de avances para completar</label>
     <input id="goal-target" name="target" type="number" min={1} max={10000} required defaultValue={goal?.target ?? 1}
-      readOnly={goal?.status === "completed" || Boolean(goal?.reading_run_id)} disabled={busy} />
+      readOnly={goal?.status === "completed" || Boolean(goal?.reading_run_id)} disabled={busy}
+      aria-describedby="goal-target-hint" />
+    <p id="goal-target-hint" className="profile-field-hint">Si tu meta es estudiar cinco veces, ingresá 5. Podés registrar cada sesión como un avance.</p>
     {error && <p className="feedback error" role="alert">{error}</p>}
     <div className="spiritual-actions">
       <button className="primary-button" disabled={busy}>{busy ? "Guardando…" : "Guardar objetivo"}</button>

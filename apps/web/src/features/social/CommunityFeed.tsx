@@ -3,12 +3,10 @@ import ScriptureCitation from "../spiritual/ScriptureCitation";
 import PostComposer from "./PostComposer";
 import PostEditor from "./PostEditor";
 import type { Author, Post } from "./types";
-import Friendships from "../friends/Friendships";
 import CommunityProfileLink from "../profile/CommunityProfileLink";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import BlockControl from "../blocks/BlockControl";
-import NotificationInbox from "../notifications/NotificationInbox";
 import { getModerationAccess } from "../moderation/api";
 import ModerationQueue from "../moderation/ModerationQueue";
 import ReportControl from "../moderation/ReportControl";
@@ -23,7 +21,6 @@ type FeedPage = {
   next_before: string | null;
   next_before_id: string | null;
   next_cursor?: FeedCursor | null;
-  can_publish?: boolean;
 };
 function authorLabel(author: Author) {
   const username = author.username ? `@${author.username}` : null;
@@ -44,8 +41,7 @@ function AuthorAvatar({ author }: { author: Author }) {
 export default function CommunityFeed({ unitId, sectorId, sectorName, initialPostId }: { unitId?: string; sectorId?: string; sectorName?: string; initialPostId?: string }) {
   const isHome = !unitId;
   const [canReview, setCanReview] = useState(false);
-  const [view, setView] = useState<"feed" | "moderation" | "notifications" | "friends">("feed");
-  const [focusedPost, setFocusedPost] = useState(initialPostId);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [feedVersion, setFeedVersion] = useState(0);
   const [blockNotice, setBlockNotice] = useState("");
 
@@ -59,29 +55,17 @@ export default function CommunityFeed({ unitId, sectorId, sectorName, initialPos
     return () => { active = false; };
   }, []);
 
-  if (view === "friends") return <Friendships onClose={() => setView("feed")} />;
-  if (view === "moderation") return <ModerationQueue onClose={() => setView("feed")} />;
-  if (view === "notifications") {
-    return (
-      <NotificationInbox
-        onClose={() => setView("feed")}
-        onOpenPost={(postId) => { setFocusedPost(postId); setView("feed"); }}
-      />
-    );
-  }
+  if (isReviewing) return <ModerationQueue onClose={() => setIsReviewing(false)} />;
   return (
     <Feed
-      key={`${feedVersion}-${focusedPost ?? "feed"}`}
-      focusedPost={focusedPost}
-      directPost={initialPostId !== undefined}
+      key={feedVersion}
+      focusedPost={initialPostId}
       unitId={unitId}
       sectorId={sectorId}
       sectorName={sectorName}
       isHome={isHome}
-      onFriends={() => setView("friends")}
-      onNotifications={() => { setFocusedPost(undefined); setView("notifications"); }}
       blockNotice={blockNotice}
-      onReview={canReview ? () => setView("moderation") : undefined}
+      onReview={canReview ? () => setIsReviewing(true) : undefined}
       onBlocked={() => {
         setBlockNotice("Cuenta bloqueada.");
         setFeedVersion((version) => version + 1);
@@ -91,17 +75,14 @@ export default function CommunityFeed({ unitId, sectorId, sectorName, initialPos
 }
 
 function Feed({
-  blockNotice, focusedPost, directPost, unitId, sectorId, sectorName, isHome, onFriends, onNotifications, onReview, onBlocked,
+  blockNotice, focusedPost, unitId, sectorId, sectorName, isHome, onReview, onBlocked,
 }: {
   blockNotice: string;
   focusedPost?: string;
-  directPost: boolean;
   unitId?: string;
   sectorId?: string;
   sectorName?: string;
   isHome: boolean;
-  onFriends: () => void;
-  onNotifications: () => void;
   onReview?: () => void;
   onBlocked: () => void;
 }) {
@@ -111,7 +92,6 @@ function Feed({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [eligible, setEligible] = useState<boolean | null>(null);
-  const [canPublish, setCanPublish] = useState(!isHome);
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -178,7 +158,6 @@ function Feed({
     if (!response.ok) throw new Error("No se pudo cargar el feed.");
     const page = (await response.json()) as FeedPage;
     setEligible(true);
-    setCanPublish(page.can_publish ?? !isHome);
     setItems((current) => {
       if (!cursor) return page.items;
       const loadedIds = new Set(current.map((post) => post.id));
@@ -333,43 +312,31 @@ function Feed({
           {!focusedPost && <p>{isHome ? "Publicaciones de miembros de nexud, con prioridad para tus amistades." : sectorName ? "Contenido compartido en este sector." : "Contenido compartido en la comunidad seleccionada."}</p>}
         </div>
         <div>
-          {isHome && !focusedPost && <button className="feed-action" type="button" onClick={onFriends}>Amistades</button>}
-          {directPost ? <a className="feed-action" href="#inicio">Volver a Inicio</a> :
-            isHome && <button className="feed-action" type="button" onClick={onNotifications}>
-              {focusedPost ? "Volver a notificaciones" : "Notificaciones"}
-            </button>}
+          {focusedPost && <a className="feed-action" href="#inicio">Volver a Inicio</a>}
           {!focusedPost && onReview && <button className="feed-action" type="button" onClick={onReview}>Moderación</button>}
         </div>
       </header>
 
-      {eligible && canPublish && !focusedPost && (
+      {eligible && !focusedPost && (
         <PostComposer unitId={unitId} sectorId={sectorId} sectorName={sectorName} onPublished={(post) => {
           setItems((current) => [post, ...current.filter((item) => item.id !== post.id)]);
-        }} onDenied={() => {
-          if (isHome) setCanPublish(false);
-          else setEligible(false);
-        }} />
+        }} onDenied={() => setEligible(false)} />
       )}
 
-      {eligible && isHome && !focusedPost && !canPublish && (
-        <div className="feed-state feed-gated">
-          <h3>Completá tu vinculación comunitaria</h3>
-          <p>Con una vinculación aprobada podés descubrir publicaciones de otros miembros y publicar en Inicio.</p>
-          <a href="#comunidad">Ver mi vinculación comunitaria</a>
-        </div>
-      )}
       {error && <div className="feedback error" role="alert">{error}</div>}
       {blockNotice && <p className="feedback success" role="status">{blockNotice}</p>}
 
       {loading ? (
         <p className="feed-state">Cargando publicaciones…</p>
+      ) : eligible === false && isHome ? (
+        <p className="feed-state" role="alert">No se pudo cargar Inicio.</p>
       ) : eligible === false ? (
         <div className="feed-state feed-gated">
           <h3>Tu comunidad todavía no está habilitada</h3>
           <p>Para ver y compartir publicaciones necesitás una vinculación comunitaria aprobada.</p>
-          <a href="#comunidad">Ver mi vinculación comunitaria</a>
+          <a className="feed-action" href="#comunidad/vinculaciones">Ir a Mis vinculaciones</a>
         </div>
-      ) : focusedPost && items.length === 0 ? null : items.length === 0 ? (
+      ) : items.length === 0 && (focusedPost || !eligible) ? null : items.length === 0 ? (
         <div className="feed-state">
           <h3>Tu feed está listo</h3>
           {isHome ? (

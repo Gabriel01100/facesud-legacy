@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.main import app
+from app.media.storage import get_media_storage
 from app.models.comment import Comment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership
 from app.models.post import Post
@@ -15,8 +16,9 @@ from app.models.reaction import Reaction
 from tests import test_account_blocks_api
 from tests.test_account_blocks_api import SOCIAL, create_block, make_post
 from tests.test_friends_community_feeds import FRIENDS, make_hierarchy
+from tests.test_identity_registration_api import build_client as build_registration_client, teardown as teardown_registration
 from tests.test_moderation_api import resolve
-from tests.test_photo_posts_api import photo
+from tests.test_photo_posts_api import MemoryStorage, photo
 from tests.test_social_feed_api import login, seed_account
 
 community = test_account_blocks_api.community
@@ -102,9 +104,73 @@ def test_discovery_across_units_preserves_authorship_resources_and_blocks(commun
         membership.status = MembershipStatus.REVOKED
         db.commit()
     outside_page = home_page(author)
-    assert outside_page["can_publish"] is False
-    assert ids_of(outside_page) == [private_post]
-    assert author.post(f"{SOCIAL}/posts", headers=author_headers, json={"body": "Nuevo", "audience": "members"}).status_code == 403
+    assert outside_page["can_publish"] is True
+    assert set(ids_of(outside_page)) == {private_post, new_post}
+    assert author.get(f"{SOCIAL}/feed").status_code == 403
+    after_revocation = personal(author, author_headers, "Inicio sigue disponible")
+    assert after_revocation in ids_of(home_page(outsider))
+
+
+def test_new_accounts_can_publish_and_interact_in_home_after_email_verification(monkeypatch):
+    author, engine, sent = build_registration_client(monkeypatch)
+    storage = MemoryStorage()
+    app.dependency_overrides[get_media_storage] = lambda: storage
+    origin = {"Origin": "http://localhost:5173"}
+    try:
+        with TestClient(app) as reader:
+            credentials = {"birth_date": "1990-06-15", "password": "a-long-test-password"}
+            accounts = ((author, "new-author@example.net", "Ana Pérez"), (reader, "new-reader@example.net", None))
+            for client, email, display_name in accounts:
+                registered = client.post("/api/v1/auth/register", json={
+                    **credentials, "email": email, "username": email.split("@")[0].replace("-", "_"),
+                    "display_name": display_name,
+                }, headers=origin)
+                assert registered.status_code == 202
+                assert client.get(HOME).status_code == 401
+                verified = client.post("/api/v1/auth/email-verification/verify",
+                                       json={"token": sent[-1][1]}, headers=origin)
+                assert verified.status_code == 200
+            author_headers = {**origin, "X-CSRF-Token": login(author, "new-author@example.net")}
+            reader_headers = {**origin, "X-CSRF-Token": login(reader, "new-reader@example.net")}
+            assert author.get("/api/v1/community/units/me").json() == []
+            assert reader.get("/api/v1/community/units/me").json() == []
+            assert home_page(author)["can_publish"] and home_page(reader)["can_publish"]
+            assert reader.get(f"{SOCIAL}/feed").status_code == 403
+            search = reader.post("/api/v1/profile/people/search", json={"term": "@NEW_AUTHOR"}, headers=reader_headers)
+            assert search.status_code == 200
+            result, = search.json()["items"]
+            assert result["username"] == "new_author"
+            assert result["display_name"] == "Ana Pérez"
+            assert "email" not in result
+            for term in ("ana", "PEREZ", "ANA PÉREZ"):
+                by_name = reader.post("/api/v1/profile/people/search", json={"term": term}, headers=reader_headers)
+                assert by_name.json()["items"] == [result]
+
+            text_post = personal(author, author_headers, "Mi primera publicación")
+            photo_post = author.post(f"{SOCIAL}/posts/with-images", data={"audience": "members"},
+                                     files={"images": photo()}, headers=author_headers)
+            assert photo_post.status_code == 201, photo_post.text
+            data = photo_post.json()
+            assert data["body"] == ""
+            assert set(ids_of(home_page(reader))) == {text_post, data["id"]}
+            image_url = data["images"][0]["url"]
+            assert reader.get(image_url).headers["content-type"] == "image/webp"
+
+            path = f"{SOCIAL}/posts/{text_post}"
+            assert reader.post(f"{path}/comments", json={"body": "Bienvenido"}, headers=reader_headers).status_code == 201
+            assert reader.put(f"{path}/reaction", headers=reader_headers).status_code == 200
+            counts = author.get(path).json()
+            assert (counts["comment_count"], counts["reaction_count"]) == (1, 1)
+            assert author.get("/api/v1/notifications").json()["items"][0]["post_id"] == text_post
+            assert reader.post("/api/v1/moderation/reports", headers=reader_headers,
+                               json={"target_kind": "post", "target_id": text_post, "reason": "spam"}).status_code == 204
+            assert create_block(reader, reader_headers, text_post).status_code == 204
+            assert ids_of(home_page(reader)) == []
+            assert reader.get(image_url).status_code == 404
+            assert reader.post("/api/v1/profile/people/search", json={"term": "new_author"},
+                               headers=reader_headers).json()["items"] == []
+    finally:
+        teardown_registration(author, engine)
 
 
 def test_legacy_posts_open_without_widening_historical_discussions(community):

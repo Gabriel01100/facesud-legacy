@@ -35,7 +35,7 @@ export type Profile = CommunityProfile & {
 };
 
 export type ProfileUpdate = Partial<Pick<
-  Profile, "display_name" | "username" | "bio" | "calling" | "member_label" | "mission" | "presentation"
->>;
+  Profile, "display_name" | "bio" | "calling" | "member_label" | "mission" | "presentation"
+>> & { username?: string };
 
 export type ProfileTarget = { kind: "post" | "comment" | "friend" | "person"; id: string };

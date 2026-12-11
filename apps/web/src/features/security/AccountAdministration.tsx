@@ -1,3 +1,4 @@
+import PilotInvitations from "./PilotInvitations";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { getAccountAdminAccess, getManagedAccounts, performAccountAction } from "./accountManagement";
@@ -91,13 +92,16 @@ function AccountList() {
 }
 
 export default function AccountAdministration() {
-  const [allowed, setAllowed] = useState(false);
+  const [access, setAccess] = useState<{ can_manage_accounts: boolean; can_manage_invites: boolean }>();
   useEffect(() => {
     const controller = new AbortController();
     void getAccountAdminAccess(controller.signal).then((result) => {
-      if (!controller.signal.aborted) setAllowed(result.can_manage_accounts);
+      if (!controller.signal.aborted) setAccess(result);
     }).catch(() => undefined);
     return () => controller.abort();
   }, []);
-  return allowed ? <AccountList /> : null;
+  return access?.can_manage_accounts ? <>
+    {access.can_manage_invites && <PilotInvitations />}
+    <AccountList />
+  </> : null;
 }

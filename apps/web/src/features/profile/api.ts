@@ -101,7 +101,6 @@ export async function findPeople(term: string, offset: number, signal: AbortSign
   const response = await authenticatedFetch(apiUrl(`/api/v1/profile/people/search?offset=${offset}`), {
     method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ term }),
   });
-  if (response.status === 403) throw new Error("Necesitás una vinculación comunitaria aprobada para buscar personas.");
   if (!response.ok) throw new Error("No se pudo completar la búsqueda.");
   return response.json() as Promise<{ items: PersonResult[]; next_offset: number | null }>;
 }

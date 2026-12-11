@@ -132,3 +132,16 @@ class PasswordResetToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     account: Mapped[Account] = relationship(back_populates="password_reset_tokens")
+
+
+class RegistrationInvite(Base):
+    __tablename__ = "identity_registration_invites"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_identity_registration_invite_hash"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    issued_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("identity_accounts.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

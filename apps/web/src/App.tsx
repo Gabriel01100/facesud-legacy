@@ -1,4 +1,5 @@
 import ReadingWorkspace from "./features/reading/ReadingWorkspace";
+import QuickNote from "./features/study/QuickNote";
 import StudyWorkspace from "./features/study/StudyWorkspace";
 import { StudyReminderBanner } from "./features/study/StudyReminders";
 import SpiritualWorkspace from "./features/spiritual/SpiritualWorkspace";
@@ -15,19 +16,25 @@ import ConversationRoute from "./features/messaging/ConversationRoute";
 import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
 import { authenticatedFetch, getApiHealth, setCsrfToken, setUnauthorizedHandler } from "./api/client";
 import ProfileEditor from "./features/profile/ProfileEditor";
 import AccountIdentity from "./features/profile/AccountIdentity";
+import DisplayNameField from "./features/profile/DisplayNameField";
+import UsernameField from "./features/profile/UsernameField";
+import UsernameSetup from "./features/profile/UsernameSetup";
 import CommunityWorkspace from "./features/community/CommunityWorkspace";
 import CommunityFeed from "./features/social/CommunityFeed";
+import Friendships from "./features/friends/Friendships";
+import NotificationInbox from "./features/notifications/NotificationInbox";
 
 type ApiState = "loading" | "connected" | "error";
 type AuthMode = "login" | "register" | "verify" | "reset-request" | "reset-confirm";
-type Account = { id: string; email: string };
+type Account = { id: string; email: string; username: string | null };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
+const NAVIGATION_COMPACT_SCROLL = 160;
 
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
@@ -43,6 +50,8 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  if (id === "amistades") return { id, name: "Amistades" } as const;
+  if (id === "notificaciones") return { id, name: "Notificaciones" } as const;
   if (id === "mi-estudio/lectura" || id.startsWith("mi-estudio/lectura/")) {
     return { id: "mi-estudio" as const, name: "Planes de lectura", readingPath: id.slice(19) };
   }
@@ -55,6 +64,8 @@ function currentWorkspaceView() {
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
+  if (id === "comunidad/vinculaciones") return { id: "comunidad" as const, name: "Comunidad", showMemberships: true };
+  if (id === "comunidad/administracion") return { id: "comunidad" as const, name: "Comunidad", showAdministration: true };
   const activity = /^comunidad\/(eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
   if (activity) return {
     id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
@@ -70,20 +81,45 @@ function currentWorkspaceView() {
   return workspaceViews.find((view) => view.id === id) ?? workspaceViews[0];
 }
 
+function reloadHome(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const href = event.currentTarget.href;
+  if (window.location.href !== href) window.history.pushState(null, "", href);
+  window.scrollTo({ top: 0, behavior: "instant" });
+  window.location.reload();
+}
+
 export default function App() {
   const [view, setView] = useState(currentWorkspaceView);
+  const [navigationCompact, setNavigationCompact] = useState(() => window.scrollY >= NAVIGATION_COMPACT_SCROLL);
   const [reminderRevision, setReminderRevision] = useState(0);
+  const [notesRevision, setNotesRevision] = useState(0);
   const [studyReminderRevision, setStudyReminderRevision] = useState(0);
 
   useEffect(() => {
-    const update = () => setView(currentWorkspaceView());
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    const updateView = () => {
+      setView(currentWorkspaceView());
+      window.scrollTo({ top: 0 });
+      setNavigationCompact(false);
+    };
+    const updateNavigation = () => {
+      if (window.scrollY >= NAVIGATION_COMPACT_SCROLL) setNavigationCompact(true);
+      else if (window.scrollY <= 0) setNavigationCompact(false);
+    };
+    window.addEventListener("hashchange", updateView);
+    window.addEventListener("scroll", updateNavigation, { passive: true });
+    updateNavigation();
+    return () => {
+      window.removeEventListener("hashchange", updateView);
+      window.removeEventListener("scroll", updateNavigation);
+    };
   }, []);
 
   const [apiState, setApiState] = useState<ApiState>("loading");
   const [mode, setMode] = useState<AuthMode>(() => {
     const path = window.location.pathname;
+    if (path === "/invite") return "register";
     if (path.endsWith("/reset-password")) return "reset-confirm";
     if (path.endsWith("/verify-email") || new URLSearchParams(window.location.search).has("token")) return "verify";
     return "login";
@@ -92,7 +128,9 @@ export default function App() {
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
   const [email, setEmail] = useState("");
-  const authEmail = useRef<HTMLInputElement>(null);
+  const [loginIdentifier, setLoginIdentifier] = useState("");
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [verificationToken, setVerificationToken] = useState(
@@ -130,7 +168,7 @@ export default function App() {
         window.history.replaceState({}, "", window.location.pathname);
         return;
       }
-      if (window.location.pathname.endsWith("/reset-password")) return;
+      if (window.location.pathname === "/invite" || window.location.pathname.endsWith("/reset-password")) return;
 
       try {
         const response = await authenticatedFetch(`${AUTH_URL}/me`);
@@ -157,30 +195,35 @@ export default function App() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ identifier: loginIdentifier.trim(), password }),
         });
         if (!response.ok) {
           throw new Error(response.status === 429
             ? "Demasiados intentos. Esperá unos minutos y volvé a probar."
             : response.status === 401
-              ? "El correo o la contraseña no son correctos, o la cuenta todavía no está activa."
+              ? "El correo, el usuario o la contraseña no son correctos, o la cuenta todavía no está activa."
               : "No se pudo iniciar sesión. Intentá nuevamente.");
         }
         const result = (await response.json()) as Account & { csrf_token: string };
         setCsrfToken(result.csrf_token);
-        setAccount({ id: result.id, email: result.email });
+        window.scrollTo({ top: 0 });
+        setAccount({ id: result.id, email: result.email, username: result.username });
         setPassword("");
         setNotice("");
       } else if (mode === "register") {
+        const invitation = window.location.pathname === "/invite" ? window.location.hash.slice(1) : "";
+        if (window.location.pathname === "/invite" && !invitation) {
+          throw new Error("El enlace de invitación está incompleto. Pedí un enlace nuevo.");
+        }
         const response = await fetch(`${AUTH_URL}/register`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, password, birth_date: birthDate }),
+          body: JSON.stringify({ email, username, display_name: displayName.trim() || undefined, password, birth_date: birthDate, invitation_token: invitation || undefined }),
         });
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { detail?: unknown } | null;
-          if (response.status === 422 && typeof body?.detail === "string") throw new Error(body.detail);
+          if ([400, 409, 422, 503].includes(response.status) && typeof body?.detail === "string") throw new Error(body.detail);
           throw new Error(response.status === 429
             ? "Se alcanzó el límite de registros desde esta conexión. Probá más tarde."
             : response.status === 503
@@ -189,8 +232,11 @@ export default function App() {
         }
         const result = (await response.json()) as { message: string };
         setNotice(result.message);
+        window.history.replaceState({}, "", "/verify-email");
         setMode("verify");
         setBirthDate("");
+        setUsername("");
+        setDisplayName("");
         setPassword("");
       } else if (mode === "verify") {
         const response = await fetch(`${AUTH_URL}/email-verification/verify`, {
@@ -290,6 +336,7 @@ export default function App() {
     setMode("login");
     setPassword("");
     setEmail("");
+    setLoginIdentifier("");
     setError("");
     setNotice("Tu cuenta fue eliminada.");
   }
@@ -303,8 +350,9 @@ export default function App() {
     window.history.replaceState({}, "", next === "reset-confirm" ? "/reset-password" : next === "verify" ? "/verify-email" : "/");
   }
 
-  useVisibleRefresh(reportPresence, 30_000, Boolean(account));
+  useVisibleRefresh(reportPresence, 30_000, Boolean(account?.username));
 
+  const viaInvitation = mode === "register" && window.location.pathname === "/invite";
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
@@ -318,25 +366,47 @@ export default function App() {
   return (
     <main className={`page-shell${account ? " signed-in-shell" : ""}`}>
       <header className="topbar">
-        <a className="brand" href={account ? "#inicio" : "/"} aria-label="nexud, inicio">
-          <img src="/nexud-n.svg" alt="" width={38} height={38} />
-          <span>nexud</span>
-        </a>
-        <span className={`service-status ${apiState}`} role="status" aria-live="polite"><i aria-hidden="true" />{statusText}</span>
+        <div className="topbar-content">
+          <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? reloadHome : undefined} aria-label="nexud, inicio">
+            <img src="/nexud-n.svg" alt="" width={38} height={38} />
+            <span>nexud</span>
+          </a>
+          <span className={`service-status ${apiState}`} role="status" aria-live="polite">
+            <i aria-hidden="true" /><span>{statusText}</span>
+          </span>
+          {account?.username && <nav className="topbar-actions" aria-label="Accesos rápidos">
+            <a className="feed-action topbar-action" href="#amistades" aria-label="Amistades"
+              aria-current={view.id === "amistades" ? "page" : undefined}>
+              <NavIcon name="amistades" /><span>Amistades</span>
+            </a>
+            <a className="feed-action topbar-action" href="#notificaciones" aria-label="Notificaciones"
+              aria-current={view.id === "notificaciones" ? "page" : undefined}>
+              <NavIcon name="notificaciones" /><span>Notificaciones</span>
+            </a>
+            <QuickNote key={account.id} onSaved={() => setNotesRevision((value) => value + 1)} />
+            <AccountIdentity key={account.id} email={account.email} />
+          </nav>}
+        </div>
       </header>
 
-      {account ? (
-        <section className="workspace-shell" aria-label="Espacio de nexud">
+      {account && !account.username && view.id !== "seguridad" ? (
+        <UsernameSetup key={account.id}
+          onSaved={(saved) => setAccount((current) => current?.id === account.id ? { ...current, username: saved } : current)}
+          onLogout={logout} signingOut={loading} sessionError={error} />
+      ) : account ? (
+        <section className={`workspace-shell${navigationCompact ? " navigation-compact" : ""}`} aria-label="Espacio de nexud">
           <aside className="workspace-sidebar">
             <nav className="workspace-navigation" aria-label="Navegación principal">
               {workspaceViews.map((item) => (
-                <a className="workspace-nav-item" key={item.id} href={`#${item.id}`}
-                  aria-current={item.id === view.id ? "page" : undefined}>
-                  <NavIcon name={item.id} />{item.name}
+                <a className="workspace-nav-item" key={item.id} href={item.id === "inicio" ? "/#inicio" : `#${item.id}`}
+                  onClick={item.id === "inicio" ? reloadHome : undefined}
+                  aria-label={item.name} aria-current={item.id === view.id ? "page" : undefined}>
+                  <NavIcon name={item.id} />
+                  <span className="workspace-nav-caption" aria-hidden="true">{item.name}</span>
+                  <span className="workspace-nav-tooltip" aria-hidden="true">{item.name}</span>
                 </a>
               ))}
             </nav>
-            <AccountIdentity email={account.email} />
           </aside>
 
           <div className="workspace-main">
@@ -350,6 +420,9 @@ export default function App() {
             {error && <div className="feedback error" role="alert">{error}</div>}
             <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
+            {view.id === "amistades" && <Friendships onClose={() => { window.location.hash = "#inicio"; }} />}
+            {view.id === "notificaciones" && <NotificationInbox
+              onClose={() => { window.location.hash = "#inicio"; }} />}
             {view.id === "personas" && <PeopleSearch />}
             {view.id === "mi-perfil" && <ProfileView key="me" />}
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
@@ -364,13 +437,17 @@ export default function App() {
             {view.id === "mi-estudio" && (readingPath !== undefined
               ? <ReadingWorkspace key={readingPath} path={readingPath}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />
-              : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""}
+              : <StudyWorkspace key={studyPath ?? "study"} path={studyPath ?? ""} notesRevision={notesRevision}
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
-              key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}` : "community"}
+              key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}`
+                : "showMemberships" in view ? "community-memberships"
+                : "showAdministration" in view ? "community-administration" : "community"}
               initialUnit={"activityUnit" in view ? view.activityUnit : undefined}
               initialSector={"activitySector" in view ? view.activitySector : undefined}
-              showEvents={"showEvents" in view && view.showEvents}
+              showEvents={"showEvents" in view && view.showEvents === true}
+              showMemberships={"showMemberships" in view && view.showMemberships === true}
+              showAdministration={"showAdministration" in view && view.showAdministration === true}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && ("conversationId" in view && view.conversationId
               ? <ConversationRoute key={view.conversationId} id={view.conversationId} />
@@ -397,10 +474,10 @@ export default function App() {
                 <div className="card-heading">
                   <div className="eyebrow">{mode === "register" ? "SUMATE A LA COMUNIDAD" : mode === "verify" ? "CONFIRMÁ TU CORREO" : mode.startsWith("reset") ? "RECUPERÁ TU ACCESO" : "BIENVENIDO DE NUEVO"}</div>
                   <h2 id="auth-title">{mode === "register" ? "Crear cuenta" : mode === "verify" ? "Verificá tu correo" : mode === "reset-request" ? "Recuperar contraseña" : mode === "reset-confirm" ? "Elegí una nueva contraseña" : "Iniciar sesión"}</h2>
-                  <p>{mode === "register" ? "Completá tus datos para comenzar." : mode === "verify" ? "Ingresá el código del enlace que recibiste por correo." : mode === "reset-request" ? "Te enviaremos un enlace si existe una cuenta asociada a ese correo." : mode === "reset-confirm" ? "El enlace vence en 30 minutos y solo puede utilizarse una vez." : "Ingresá con tu correo y contraseña."}</p>
+                  <p>{mode === "register" ? (viaInvitation ? "Usá tu correo para registrarte y confirmar tu cuenta." : "Completá tus datos para comenzar.") : mode === "verify" ? "Ingresá el código del enlace que recibiste por correo." : mode === "reset-request" ? "Te enviaremos un enlace si existe una cuenta asociada a ese correo." : mode === "reset-confirm" ? "El enlace vence en 30 minutos y solo puede utilizarse una vez." : "Ingresá con tu correo o @usuario y tu contraseña."}</p>
                 </div>
 
-                {["login", "register"].includes(mode) && (
+                {!viaInvitation && ["login", "register"].includes(mode) && (
                   <div className="mode-switch" role="tablist" aria-label="Tipo de acceso">
                     <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => switchMode("login")}>Ingresar</button>
                     <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} onClick={() => switchMode("register")}>Crear cuenta</button>
@@ -408,12 +485,23 @@ export default function App() {
                 )}
 
                 <form onSubmit={submit}>
-                  {["login", "register", "reset-request"].includes(mode) && (
+                  {mode === "login" && <>
+                    <label htmlFor="login-identifier">Correo o nombre de usuario</label>
+                    <input id="login-identifier" type="text" autoComplete="username" autoCapitalize="none"
+                      autoCorrect="off" spellCheck={false} value={loginIdentifier} maxLength={320}
+                      onChange={(event) => setLoginIdentifier(event.target.value)}
+                      placeholder="Ej. nombre@correo.com o @tu_usuario" required />
+                  </>}
+                  {["register", "reset-request"].includes(mode) && (
                     <>
                       <label htmlFor="email">Correo electrónico</label>
-                      <input ref={authEmail} id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
+                      <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
+                  {mode === "register" && <>
+                    <UsernameField value={username} onChange={setUsername} disabled={loading} />
+                    <DisplayNameField value={displayName} onChange={setDisplayName} disabled={loading} />
+                  </>}
                   {mode === "register" && (
                     <div className="field-group">
                       <label htmlFor="registration-birth-date">Fecha de nacimiento</label>
@@ -427,8 +515,10 @@ export default function App() {
                       <div className="auth-password-heading">
                         <label htmlFor="password">{mode === "reset-confirm" ? "Nueva contraseña" : "Contraseña"}</label>
                         {mode === "login" && <button type="button" className="text-button" disabled={loading} onClick={() => {
+                          if (loginIdentifier.trim().includes("@") && !loginIdentifier.trim().startsWith("@")) {
+                            setEmail(loginIdentifier.trim());
+                          }
                           switchMode("reset-request");
-                          authEmail.current?.focus();
                         }}>Olvidé mi contraseña</button>}
                       </div>
                       <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : "Mínimo 12 caracteres"} minLength={mode === "login" ? 1 : 12} required />

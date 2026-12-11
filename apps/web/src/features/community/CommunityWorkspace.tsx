@@ -19,10 +19,10 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, onEventPreferencesChange }: {
-  initialUnit?: string; initialSector?: string; showEvents: boolean; onEventPreferencesChange: () => void;
+export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, showAdministration, onEventPreferencesChange }: {
+  initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; showAdministration: boolean; onEventPreferencesChange: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showEvents ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
   const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
@@ -71,9 +71,14 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
       .then(async (response) => {
         if (response.ok && (await response.json() as { can_review: boolean }).can_review === true) {
           await refreshReviews();
+        } else {
+          setSection((current) => current === "admin" ? "feed" : current);
         }
       })
-      .catch(() => setReviewerMode(false));
+      .catch(() => {
+        setReviewerMode(false);
+        setSection((current) => current === "admin" ? "feed" : current);
+      });
   }, [refresh, refreshReviews]);
 
   async function perform(action: () => Promise<Response>, success: string | ((response: Response) => Promise<string>)) {

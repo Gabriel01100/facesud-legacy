@@ -154,6 +154,14 @@ def test_profile_username_must_be_unique_and_is_not_case_sensitive():
             headers={"Origin": "http://localhost:5173", "X-CSRF-Token": first_csrf},
         )
         assert first.status_code == 200
+        assert first.json()["username"] == "community_user"
+        assert client.get("/api/v1/auth/me").json()["username"] == "community_user"
+        removal = client.patch(
+            "/api/v1/profile/me", json={"username": None},
+            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": first_csrf},
+        )
+        assert removal.status_code == 422
+        assert client.get("/api/v1/auth/me").json()["username"] == "community_user"
 
         client.post(
             "/api/v1/auth/logout",

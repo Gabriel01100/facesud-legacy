@@ -69,9 +69,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
         {target && <ProfileContactActions target={target} />}
       </section>
       {!target && <div className="profile-composer">
-        {"community_unit" in profile && profile.community_unit
-          ? <PostComposer onPublished={(post) => setLatestPost(post.id)} />
-          : <p className="workspace-panel-copy">Para publicar necesitás una <a href="#comunidad">vinculación comunitaria aprobada</a>.</p>}
+        <PostComposer onPublished={(post) => setLatestPost(post.id)} />
       </div>}
       <ProfileActivity key={latestPost ?? "activity"} target={target} />
     </>

@@ -1,4 +1,7 @@
 const icons = {
+  amistades: "M3 21v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2 M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M19 8v6 M16 11h6",
+  "nota-rapida": "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
+  notificaciones: "M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21a2 2 0 0 0 4 0",
   inicio: "M3 10 12 3l9 7v10H3z M9 20v-7h6v7",
   mensajes: "M4 4h16v12H9l-5 4z M8 8h8 M8 12h6",
   comunidad: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-4 M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M17 4a4 4 0 0 1 0 8",

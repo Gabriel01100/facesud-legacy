@@ -47,7 +47,7 @@ REST para operaciones síncronas. FastAPI publica OpenAPI. Los contratos actualm
 ## Diagrama de ejecución local
 Navegador → Vite/React → FastAPI → PostgreSQL y Redis.
 
-La API también recibe comprobaciones de salud. El módulo Media usa almacenamiento local privado en desarrollo y un adaptador S3-compatible en producción; los archivos nunca se sirven desde una ruta pública del bucket. La API autoriza cada descarga según la vinculación comunitaria vigente.
+La API también recibe comprobaciones de salud. El módulo Media usa almacenamiento local privado en desarrollo y un adaptador S3-compatible en producción; los archivos nunca se sirven desde una ruta pública del bucket. La API autoriza cada descarga según la audiencia de la publicación o los permisos del perfil que muestra la foto.
 
 ## Estructura actual
 - `apps/api/app/core`: configuración y conexiones a dependencias.
@@ -67,7 +67,7 @@ Trust & Safety también administra los bloqueos voluntarios entre cuentas. Socia
 
 ## Notificaciones internas
 
-El endpoint de comentarios registra el comentario y su aviso en una sola transacción PostgreSQL. Notifications administra la bandeja y el estado de lectura. Social proporciona la consulta que aplica las reglas actuales de visibilidad del comentario y de su publicación. La bandeja guarda referencias al contenido, sin duplicar texto ni datos de perfil. El alcance inicial cubre comentarios nuevos hechos por otra cuenta sobre una publicación propia.
+Cada módulo registra el aviso en la misma transacción que el comentario, la creación de la solicitud o su aprobación. Notifications combina ambos tipos de registros en una bandeja con orden por fecha e identificador. Conserva referencias a los registros de origen y aplica las reglas actuales de visibilidad de Social, Comunidad, Mensajes y Amistades al listar o marcar como leído. Los avisos de solicitudes se generan desde la migración `0034_request_notifications`, sin crear avisos retroactivos.
 
 ### Eventos de comunidad
 
@@ -95,12 +95,12 @@ La creación multipart conserva la autorización de Social y el almacenamiento p
 
 Las confirmaciones de lectura reutilizan la autorización de conversación, registran un instante por mensaje y conservan el primer visto al reintentar. El navegador registra solo mensajes entrantes visibles con la conversación abierta. Las colecciones públicas exponen su descripción y referencias mediante rutas de lectura separadas; los registros vinculados en Mi estudio conservan la autorización de titular. La presentación opcional se guarda en Profiles y su visibilidad se evalúa al consultar un perfil autorizado.
 
-Inicio reutiliza el predicado de Social para autorizar publicaciones, medios e interacciones. La migración `0031_discoverable_home_posts` marca cuándo se amplió la audiencia de cada publicación personal anterior. Las interacciones previas al corte mantienen su alcance y los perfiles abiertos únicamente desde el nuevo feed muestran la misma identidad visible que la tarjeta. El orden usa la antigüedad del contenido, las amistades aceptadas y la cantidad de publicaciones distintas de cada autor con una reacción propia o un comentario propio visible en los últimos 30 días. El puntaje de afinidad tiene un tope y la paginación desempata por fecha e identificador.
+Inicio reutiliza el predicado de Social para autorizar publicaciones, medios e interacciones. La audiencia de Inicio se basa en cuentas activas. Comunidad usa el acceso vigente a la unidad de cada publicación. La migración `0031_discoverable_home_posts` marca cuándo se amplió la audiencia de cada publicación personal anterior. Las interacciones previas al corte mantienen su alcance y los perfiles abiertos únicamente desde el nuevo feed muestran la misma identidad visible que la tarjeta. El orden usa la antigüedad del contenido, las amistades aceptadas y la cantidad de publicaciones distintas de cada autor con una reacción propia o un comentario propio visible en los últimos 30 días. El puntaje de afinidad tiene un tope y la paginación desempata por fecha e identificador.
 
 Inicio reúne un resumen de amistades conectadas, eventos futuros y comunidades accesibles. La presencia usa marcas efímeras por sesión en Redis; Friends comprueba amistades y bloqueos en PostgreSQL antes de consultarlas. En el panel, las comunidades y los eventos siguen cargando si la consulta de presencia falla. El módulo de eventos conserva la autorización por unidad y sector para la agenda resumida.
 
 Mi perfil y los perfiles abiertos desde contenido o amistades comparten las secciones de publicaciones, fotos y colecciones públicas. El perfil resuelve al titular por sesión o por el origen autorizado, Social aplica la audiencia a cada publicación y Espiritualidad vuelve a aplicar la visibilidad pública y los bloqueos. La galería reutiliza las descargas de medios privados de Social.
 
-La edición de Social conserva la publicación original. Media autoriza al titular sobre una fila bloqueada y valida la versión antes de combinar texto y fotos. El ciclo transaccional de Media elimina las fotos descartadas después del commit y limpia cargas nuevas si hay rollback. Profiles expone búsqueda por nombre o usuario a cuentas con vinculación aprobada. Se vuelve a autorizar el perfil, su actividad y su foto en cada consulta.
+La edición de Social conserva la publicación original. Media autoriza al titular sobre una fila bloqueada y valida la versión antes de combinar texto y fotos. El ciclo transaccional de Media elimina las fotos descartadas después del commit y limpia cargas nuevas si hay rollback. Profiles permite a las cuentas activas buscar por nombre o usuario entre cuentas activas con @usuario. El alta crea el perfil inicial en la transacción de registro y las cuentas anteriores pueden elegir su usuario al iniciar sesión. Se vuelve a autorizar el perfil, su actividad y su foto en cada consulta.
 
 Profiles guarda un historial privado de hasta cinco términos por cuenta. Las escrituras del historial se serializan por titular. Las acciones de contacto resuelven al destinatario con los permisos de perfil y delegan las solicitudes a Friends y Messaging. Mi perfil usa el mismo formulario de publicación personal y los mismos endpoints que Inicio.

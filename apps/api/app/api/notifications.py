@@ -1,13 +1,16 @@
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.dependencies.community import can_review
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.core.database import get_db
 from app.models.identity import UserSession
+from app.models.request_notification import RequestNoticeKind
 from app.notifications.service import list_notifications, mark_read
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
@@ -15,7 +18,10 @@ router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
 
 class NotificationItem(BaseModel):
     id: UUID
-    post_id: UUID
+    kind: Literal["comment"] | RequestNoticeKind
+    post_id: UUID | None
+    conversation_id: UUID | None
+    unit_name: str | None
     created_at: datetime
     read: bool
 
@@ -36,15 +42,21 @@ def get_notifications(
 ) -> NotificationPage:
     if (before is None) != (before_id is None):
         raise HTTPException(status_code=422, detail="Both cursor values must be provided together.")
-    rows = list_notifications(db, recipient_id=session.account_id, limit=limit + 1, before=before, before_id=before_id)
+    rows = list_notifications(
+        db, recipient_id=session.account_id, can_review_community=can_review(session, db),
+        limit=limit + 1, before=before, before_id=before_id,
+    )
     items = [
         NotificationItem(
             id=event.id,
-            post_id=post_id,
+            kind=event.kind,
+            post_id=event.post_id,
+            conversation_id=event.conversation_id,
+            unit_name=event.unit_name,
             created_at=event.created_at.replace(tzinfo=UTC) if event.created_at.tzinfo is None else event.created_at,
             read=event.read_at is not None,
         )
-        for event, post_id in rows[:limit]
+        for event in rows[:limit]
     ]
     last = items[-1] if len(rows) > limit else None
     return NotificationPage(
@@ -58,5 +70,7 @@ def get_notifications(
 def read_notification(
     notification_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
 ) -> None:
-    if not mark_read(db, recipient_id=session.account_id, notification_id=notification_id):
+    if not mark_read(
+        db, recipient_id=session.account_id, notification_id=notification_id, can_review_community=can_review(session, db),
+    ):
         raise HTTPException(status_code=404, detail="Notification not found.")

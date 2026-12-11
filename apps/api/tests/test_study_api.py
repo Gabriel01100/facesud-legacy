@@ -1,8 +1,10 @@
 from datetime import UTC, date, datetime, time, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.study import StudyReminder
+from app.models.study import StudyEntry, StudyReminder
 from app.spiritual.catalog import local_day
 from app.study.service import reminder_due
 from tests.test_spiritual_api import accounts
@@ -65,6 +67,56 @@ def test_private_entries_search_and_collections(study_accounts, monkeypatch):
     assert owner.delete(path, headers=auth).status_code == 204
     assert owner.get(path).status_code == 404
     assert not any(row["target_id"] == item["id"] for row in owner.get(f"{STUDY}/history").json())
+
+
+def test_untitled_journal_uses_its_original_local_date(study_accounts, monkeypatch):
+    (owner, _, _), emails, _, engine = study_accounts
+    auth = headers(owner, emails[0])
+    endpoint = f"{STUDY}/entries"
+
+    class Clock(datetime):
+        instant = datetime(2026, 12, 10, 1, 0, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.instant.astimezone(tz)
+
+    monkeypatch.setattr("app.study.service.datetime", Clock)
+    draft = {"kind": "journal", "body": "Reflexión del día"}
+    response = owner.post(endpoint, json=draft, headers=auth)
+    assert response.status_code == 201
+    entry = response.json()
+    assert entry["title"] == "09/12/2026"
+    path = f"{endpoint}/{entry['id']}"
+    with Session(engine) as db:
+        db.get(StudyEntry, UUID(entry["id"])).title = ""
+        db.commit()
+    assert owner.get(path).json()["title"] == entry["title"]
+    assert owner.get(f"{STUDY}/summary").json()["journal"][0]["title"] == entry["title"]
+
+    Clock.instant += timedelta(days=1)
+    titled = owner.put(path, json={**draft, "title": "Mi título"}, headers=auth).json()
+    assert titled["title"] == "Mi título"
+    reset = owner.put(path, json={**draft, "title": " "}, headers=auth).json()
+    assert reset["title"] == entry["title"] and reset["created_at"] == entry["created_at"]
+
+
+def test_quick_note_can_be_saved_without_scripture_and_stays_private(study_accounts):
+    (owner, friend, _), emails, _, _ = study_accounts
+    auth, other = headers(owner, emails[0]), headers(friend, emails[1])
+    endpoint = f"{STUDY}/entries"
+    draft = {"kind": "note", "body": "Una idea para mi estudio"}
+    response = owner.post(endpoint, json=draft, headers=auth)
+    assert response.status_code == 201
+    note = response.json()
+    assert note["reference_ids"] == []
+    assert owner.post(f"{endpoint}/search", json={"kind": "note"}, headers=auth).json() == [note]
+    assert owner.post(f"{endpoint}/search", json={"kind": "note", "reference_id": 1}, headers=auth).json() == []
+    assert friend.post(f"{endpoint}/search", json={"kind": "note"}, headers=other).json() == []
+    path = f"{endpoint}/{note['id']}"
+    assert friend.get(path).status_code == 404
+    assert owner.put(path, json={**draft, "reference_ids": [1]}, headers=auth).json()["reference_ids"] == [1]
+    assert owner.put(path, json=draft, headers=auth).json()["reference_ids"] == []
 
 
 def test_scripture_notes_and_personal_questions(study_accounts):

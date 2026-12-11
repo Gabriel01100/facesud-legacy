@@ -9,6 +9,12 @@ import { message, Pagination, QueryState, studyDate, useStudyQuery } from "./Stu
 
 export type Library = { references: Scripture[]; collections: Collection[] };
 const entryNames = { journal: "Entrada del diario", note: "Nota", question: "Pregunta" };
+const entryExamples: Record<EntryKind, string> = {
+  journal: "Ej. Hoy aprendí que la paciencia se practica en decisiones pequeñas.",
+  note: "Ej. Este versículo me recuerda que puedo pedir ayuda cuando tengo miedo.",
+  question: "Ej. ¿Qué me enseña este pasaje sobre perdonar?",
+};
+const createLabels = { journal: "Nueva entrada", note: "Nueva nota", question: "Nueva pregunta" };
 export const entryTitle = (entry: Entry) => entry.title || entry.body.slice(0, 75);
 
 function EntryForm({ kind, entry, referenceId, library, onSaved, onCancel }: {
@@ -44,21 +50,22 @@ function EntryForm({ kind, entry, referenceId, library, onSaved, onCancel }: {
   return <form className="profile-form spiritual-form study-form" onSubmit={submit}>
     <h3>{entry ? "Editar registro" : entryNames[kind]}</h3>
     <label htmlFor="study-title">Título (opcional)</label>
-    <input id="study-title" name="title" defaultValue={entry?.title} maxLength={120} disabled={busy} />
+    <input id="study-title" name="title" defaultValue={entry?.title} maxLength={120} disabled={busy}
+      placeholder={kind === "journal" ? "Si lo dejás en blanco, se usa la fecha de creación" : undefined} />
     <label htmlFor="study-body">{kind === "question" ? "Tu pregunta" : "Contenido"}</label>
-    <textarea id="study-body" name="body" defaultValue={entry?.body} rows={7} maxLength={12000} required disabled={busy} />
+    <textarea id="study-body" name="body" defaultValue={entry?.body} placeholder={entryExamples[kind]} rows={7} maxLength={12000} required disabled={busy} />
     {kind === "question" && <>
       <label htmlFor="study-question-status">Estado</label>
       <select id="study-question-status" name="status" defaultValue={entry?.question_status ?? "pending"} disabled={busy}>
         <option value="pending">Pendiente</option><option value="answered">Investigada o respondida</option>
       </select>
       <label htmlFor="study-conclusion">Conclusión personal (opcional)</label>
-      <textarea id="study-conclusion" name="conclusion" rows={4} maxLength={12000} defaultValue={entry?.conclusion} disabled={busy} />
+      <textarea id="study-conclusion" name="conclusion" placeholder="Ej. Encontré una respuesta en este pasaje y quiero aplicarla así…" rows={4} maxLength={12000} defaultValue={entry?.conclusion} disabled={busy} />
     </>}
     {kind === "note" ? <>
-      <label htmlFor="study-note-reference">Escritura</label>
-      <select id="study-note-reference" name="refs" defaultValue={refs[0] ?? ""} required disabled={busy}>
-        <option value="">Seleccioná una escritura</option>
+      <label htmlFor="study-note-reference">Escritura (opcional)</label>
+      <select id="study-note-reference" name="refs" defaultValue={refs[0] ?? ""} disabled={busy}>
+        <option value="">Sin escritura</option>
         {library.references.map((ref) => <option key={ref.id} value={ref.id}>{passageLabel(ref)}</option>)}
       </select>
     </> : <fieldset className="study-options" disabled={busy}>
@@ -130,8 +137,8 @@ function EntryDetails({ id, library, onClose, onDelete }: {
   </>;
 }
 
-export default function StudyEntries({ kind, referenceId, initialEntryId, library }: {
-  kind: EntryKind; referenceId?: number; initialEntryId?: string; library: Library;
+export default function StudyEntries({ kind, referenceId, initialEntryId, library, notesRevision }: {
+  kind: EntryKind; referenceId?: number; initialEntryId?: string; library: Library; notesRevision: number;
 }) {
   const [open, setOpen] = useState(initialEntryId);
   const [create, setCreate] = useState(false);
@@ -139,7 +146,7 @@ export default function StudyEntries({ kind, referenceId, initialEntryId, librar
     kind, text: "", reference_id: referenceId ?? null, collection_id: null, order: "recent", offset: 0,
   });
   const load = useCallback((signal: AbortSignal) => searchEntries(criteria, signal), [criteria]);
-  const result = useStudyQuery(load);
+  const result = useStudyQuery(load, kind === "note" ? notesRevision : 0);
 
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,11 +162,11 @@ export default function StudyEntries({ kind, referenceId, initialEntryId, librar
     onDelete={() => { setOpen(undefined); setCriteria((current) => ({ ...current, offset: 0 })); }} />;
 
   return <>
-    <div className="spiritual-actions"><button className="feed-action" onClick={() => setCreate(true)} disabled={create}>Crear registro</button></div>
+    <div className="spiritual-actions"><button className="feed-action" onClick={() => setCreate(true)} disabled={create}>{createLabels[kind]}</button></div>
     {create && <EntryForm kind={kind} referenceId={criteria.reference_id ?? undefined} library={library}
       onCancel={() => setCreate(false)} onSaved={(entry) => { setCreate(false); setOpen(entry.id); }} />}
     <form className="study-filters spiritual-picker" onSubmit={filter}>
-      <label>Buscar <input name="text" type="search" maxLength={120} defaultValue={criteria.text} /></label>
+      <label>Buscar <input name="text" type="search" placeholder="Palabra del título o contenido" maxLength={120} defaultValue={criteria.text} /></label>
       <label>Escritura
         <select name="reference_id" defaultValue={criteria.reference_id ?? ""}>
           <option value="">Todas</option>

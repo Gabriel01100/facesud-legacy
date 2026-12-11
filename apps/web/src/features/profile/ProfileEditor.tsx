@@ -1,3 +1,5 @@
+import DisplayNameField from "./DisplayNameField";
+import UsernameField from "./UsernameField";
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
@@ -192,35 +194,9 @@ export default function ProfileEditor() {
           </div>
 
           <form className="profile-form" onSubmit={save}>
-            <label htmlFor="profile-display-name">Nombre visible</label>
-            <input
-              id="profile-display-name"
-              type="text"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              minLength={2}
-              maxLength={60}
-              placeholder="Cómo querés que te vean"
-            />
+            <DisplayNameField value={displayName} onChange={setDisplayName} />
 
-            <label htmlFor="profile-username">Nombre de usuario</label>
-            <div className="profile-username-field">
-              <span aria-hidden="true">@</span>
-              <input
-                id="profile-username"
-                type="text"
-                value={username}
-                onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))}
-                minLength={3}
-                maxLength={24}
-                pattern="[A-Za-z0-9_]{3,24}"
-                autoCapitalize="none"
-                autoCorrect="off"
-                placeholder="tu_usuario"
-                aria-describedby="profile-username-hint"
-              />
-            </div>
-            <p id="profile-username-hint" className="profile-field-hint">Entre 3 y 24 caracteres: letras, números o guion bajo. Es único.</p>
+            <UsernameField value={username} onChange={setUsername} />
 
             <label htmlFor="profile-bio">Biografía</label>
             <textarea
