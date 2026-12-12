@@ -1694,3 +1694,6 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   .signed-in-shell .brand { gap: 6px; }
   .signed-in-shell .brand img { width: 28px; height: 28px; }
 }
+
+.feed-image-item { min-width: 0; }
+.feed-image-item > .report-control { margin-top: .35rem; }

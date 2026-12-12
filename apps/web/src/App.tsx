@@ -15,7 +15,7 @@ import { birthDateLimit } from "./features/accountAge";
 import ConversationRoute from "./features/messaging/ConversationRoute";
 import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { authenticatedFetch, getApiHealth, setCsrfToken, setUnauthorizedHandler } from "./api/client";
 import ProfileEditor from "./features/profile/ProfileEditor";
@@ -35,6 +35,7 @@ type Account = { id: string; email: string; username: string | null };
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const AUTH_URL = `${API_BASE_URL}/api/v1/auth`;
 const NAVIGATION_COMPACT_SCROLL = 160;
+const AdminWorkspace = lazy(() => import("./features/admin/AdminWorkspace"));
 
 const workspaceViews = [
   { id: "inicio", name: "Inicio" },
@@ -50,6 +51,7 @@ const workspaceViews = [
 
 function currentWorkspaceView() {
   const id = window.location.hash.slice(1);
+  if (id === "interno" || id.startsWith("interno/")) return { id: "interno" as const, name: "Panel interno", path: id.slice(8) };
   if (id === "amistades") return { id, name: "Amistades" } as const;
   if (id === "notificaciones") return { id, name: "Notificaciones" } as const;
   if (id === "mi-estudio/lectura" || id.startsWith("mi-estudio/lectura/")) {
@@ -362,6 +364,13 @@ export default function App() {
     connected: "Servicio disponible",
     error: "No se pudo conectar con la API",
   }[apiState];
+
+  if (account?.username && view.id === "interno") return (
+    <Suspense fallback={<p role="status">Cargando panel…</p>}>
+      <AdminWorkspace key={account.id} path={view.path} email={account.email}
+        onLogout={() => void logout()} signingOut={loading} sessionError={error} />
+    </Suspense>
+  );
 
   return (
     <main className={`page-shell${account ? " signed-in-shell" : ""}`}>

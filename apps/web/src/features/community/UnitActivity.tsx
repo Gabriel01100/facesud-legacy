@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import ReportControl from "../moderation/ReportControl";
 import CommunityFeed from "../social/CommunityFeed";
 import EventCalendar from "../events/EventCalendar";
 import { addSector, getSectors } from "./api";
@@ -52,6 +53,7 @@ export default function UnitActivity({ unitId, mode, reviewer, initialSector, on
         <option value="">Comunidad general</option>
         {sectors?.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
       </select>
+      {active && <ReportControl key={active.id} kind="sector" id={active.id} />}
       {active?.description && <p className="workspace-panel-copy">{active.description}</p>}
       {!sectors && !loadError && <p className="workspace-panel-copy" role="status">Cargando sectores…</p>}
       {loadError && <>

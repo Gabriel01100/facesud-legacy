@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import PrivateImage from "../../components/PrivateImage";
+import ReportControl from "../moderation/ReportControl";
 import PostComposer from "../social/PostComposer";
 import ProfileContactActions from "./ProfileContactActions";
 import ProfileActivity from "./ProfileActivity";
@@ -66,7 +67,10 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
             </div>
           )}
         </dl>
-        {target && <ProfileContactActions target={target} />}
+        {target && <>
+          <ProfileContactActions target={target} />
+          <ReportControl kind="account" source={target.kind} id={target.id} />
+        </>}
       </section>
       {!target && <div className="profile-composer">
         <PostComposer onPublished={(post) => setLatestPost(post.id)} />

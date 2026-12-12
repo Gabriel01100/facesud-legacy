@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.community import can_review, require_reviewer
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.schemas.community import (
-    DirectoryMember, SectorDraft, SectorItem, UnitDetails, MembershipRequestCreate, MembershipResponse, MembershipReviewRequest,
+    DirectoryMember, SectorDraft, SectorItem, UnitDetails, MembershipReply, MembershipRequestCreate, MembershipResponse, MembershipReviewRequest,
     ReviewQueueItem, UnitCreateRequest, UnitCreatedResponse, UnitResponse,
 )
 from app.community.access import has_unit_access
@@ -17,7 +17,7 @@ from app.community.service import (
     edit_unit, normalized_name_key, list_review_requests, request_membership, review_membership,
 )
 from app.core.database import get_db
-from app.models.community import CommunitySector, OrganizationUnit, UnitMembership, UnitStatus
+from app.models.community import CommunitySector, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus, UserSession
 from app.models.profile import UserProfile
 from app.safety.policy import accounts_can_interact
@@ -36,6 +36,7 @@ def _membership(request: UnitMembership, unit: OrganizationUnit) -> MembershipRe
     return MembershipResponse(
         id=request.id, unit=_unit(unit), status=request.status, requested_at=request.requested_at,
         reviewed_at=request.reviewed_at, provisional=True,
+        review_stage=request.review_stage, follow_up=request.follow_up,
     )
 
 
@@ -91,6 +92,20 @@ def create_membership_request(
         return _membership(request, unit)
     except CommunityRuleError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+
+
+@router.post("/membership-requests/{request_id}/reply", status_code=204)
+def reply_to_membership(request_id: UUID, data: MembershipReply, session: UserSession = Depends(require_csrf),
+                        db: Session = Depends(get_db)):
+    record = db.scalar(select(UnitMembership).where(
+        UnitMembership.id == request_id, UnitMembership.account_id == session.account_id,
+    ).with_for_update())
+    if record is None:
+        raise HTTPException(404, "Solicitud no disponible.")
+    if record.status != MembershipStatus.PENDING or record.review_stage != "needs_info":
+        raise HTTPException(409, "La solicitud no espera información adicional.")
+    record.follow_up_reply = data.message
+    record.review_stage = "in_review"
 
 
 @router.get("/membership/me", response_model=list[MembershipResponse])

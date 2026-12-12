@@ -29,11 +29,13 @@ def _visible_post_for_member(db: Session, *, post_id: uuid.UUID, account_id: uui
 
 def _locked_owned_post(db: Session, post_id: uuid.UUID, account_id: uuid.UUID) -> Post:
     # Match the account-first lock order of avatar uploads and account removal.
-    account = db.scalar(select(Account.id).where(
+    account = db.scalar(select(Account).where(
         Account.id == account_id, Account.status == AccountStatus.ACTIVE,
     ).with_for_update())
     if account is None:
         raise MediaRuleError("Post not found.")
+    if account.posting_restricted:
+        raise MediaRuleError("Tu cuenta tiene restringida la publicación de contenido.", status_code=403)
     post = db.scalar(visible_posts(account_id).where(
         Post.id == post_id, Post.author_account_id == account_id,
     ).with_for_update(of=Post))

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.admin.audit import record_event
 from app.api.dependencies.identity import get_current_session, identity_client_address, require_allowed_origin, require_csrf
 from app.api.schemas.identity import (
     AuthenticatedAccount,
@@ -317,6 +318,8 @@ def logout(
             csrf_header = request.headers.get("x-csrf-token")
             if not csrf_header or not verify_csrf_token(session, csrf_header):
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed")
+        if session is not None and session.admin_opened_at is not None:
+            record_event(db, session.account_id, "panel_logout", "panel")
         revoke_session(db, raw_token)
         db.commit()
 

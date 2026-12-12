@@ -4,11 +4,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.community import can_review
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.core.database import get_db
+from app.models.admin import AdminAuditEvent
 from app.models.identity import UserSession
 from app.models.request_notification import RequestNoticeKind
 from app.notifications.service import list_notifications, mark_read
@@ -64,6 +66,15 @@ def get_notifications(
         next_before=last.created_at if last else None,
         next_before_id=last.id if last else None,
     )
+
+
+@router.get("/warnings")
+def warnings(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    rows = db.execute(select(AdminAuditEvent.id, AdminAuditEvent.reason, AdminAuditEvent.created_at).where(
+        AdminAuditEvent.resource == "account", AdminAuditEvent.action == "warn",
+        AdminAuditEvent.resource_id == session.account_id,
+    ).order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc()).limit(25))
+    return [{"id": id_, "message": message, "created_at": created_at} for id_, message, created_at in rows]
 
 
 @router.put("/{notification_id}/read", status_code=204)

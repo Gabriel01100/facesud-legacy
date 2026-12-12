@@ -214,3 +214,11 @@ def consume_password_change_attempt(
         ip_limit=PASSWORD_CHANGE_IP_LIMIT,
         now=now,
     )
+
+
+def consume_admin_attempt(db: Session, *, ip_address: str, email: str, search: bool) -> int | None:
+    per_account, per_ip = (90, 300) if search else (40, 120)
+    return _consume_scoped_attempts(
+        db, scope="admin-search" if search else "admin-action", ip_address=ip_address, email=email,
+        window=timedelta(minutes=1), email_ip_limit=per_account, ip_limit=per_ip,
+    )

@@ -97,6 +97,8 @@ def create_post(
     scripture_id: int | None = None, sector_id: uuid.UUID | None = None, image_only: bool = False,
 ) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
+    if account is not None and account.posting_restricted:
+        raise SocialRuleError("Tu cuenta tiene restringida la publicación de contenido.")
     if account is None or account.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
     target_unit = None
@@ -252,6 +254,8 @@ def list_post_comments(
 def create_comment(
     db: Session, *, post_id: uuid.UUID, author_id: uuid.UUID, body: str
 ) -> tuple[Comment, UserProfile | None, Post]:
+    if db.scalar(select(Account.posting_restricted).where(Account.id == author_id).with_for_update()):
+        raise SocialRuleError("Tu cuenta tiene restringida la publicación de contenido.")
     post = require_visible_post(db, post_id=post_id, viewer_id=author_id, lock=True)
     comment = Comment(post_id=post_id, author_account_id=author_id, body=body)
     db.add(comment)

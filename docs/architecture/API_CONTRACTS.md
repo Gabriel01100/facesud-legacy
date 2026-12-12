@@ -228,7 +228,7 @@ La elegibilidad comunitaria por cédula de miembro es independiente de la autent
 Las respuestas usan `Cache-Control: no-store` y `Vary: Cookie`. Todas las rutas requieren sesión activa y los POST también validan origen y CSRF.
 
 - `GET /api/v1/moderation/access` devuelve `can_review`. Para moderar se requiere una vinculación aprobada a una unidad activa y una asignación explícita a esa unidad.
-- `POST /api/v1/moderation/reports` recibe `target_kind` (`post` o `comment`), `target_id`, `reason` (`spam`, `harassment`, `inappropriate`, `other`) y `note` opcional de hasta 500 caracteres. Devuelve 204 y conserva un reporte por cuenta y contenido. Devuelve 404 si el contenido no es visible para esa cuenta.
+- `POST /api/v1/moderation/reports` recibe `target_kind` (`post` o `comment`), `target_id`, `reason` (`spam`, `harassment`, `inappropriate`, `other`) y `note` opcional de hasta 500 caracteres. Devuelve 204. Los reportes ordinarios se deduplican por cuenta y contenido. Un aviso de riesgo para menores abre un nuevo caso si el anterior se cerró, o eleva la prioridad del caso abierto. Devuelve 404 si el contenido no es visible para esa cuenta.
 - `GET /api/v1/moderation/queue` devuelve hasta 50 reportes pendientes de la unidad, del más antiguo al más reciente. Incluye el texto actual y las rutas privadas de imágenes de la publicación reportada. Si el autor eliminó el contenido, `body` es nulo. La respuesta omite la identidad de quien reportó.
 - `GET /api/v1/moderation/queue/{report_id}/media/{media_id}` sirve una imagen WebP cuando pertenece a la publicación de ese reporte pendiente y el moderador está autorizado en la unidad.
 - `POST /api/v1/moderation/queue/{report_id}/resolve` recibe `decision` (`dismiss` o `hide`) y `note` obligatoria de 1 a 500 caracteres. Devuelve 204 al resolver o al repetir la misma resolución con la misma cuenta y nota. Devuelve 409 si hay una resolución incompatible o si se intenta ocultar contenido eliminado. La resolución registra moderador, fecha, acción y motivo.
@@ -415,3 +415,11 @@ Con `REGISTRATION_INVITE_ONLY=true`, `POST /api/v1/auth/register` requiere un `i
 - `DELETE /api/v1/auth/admin/invitations/{id}` revoca una invitación pendiente. Requiere administración global, origen permitido y CSRF. Devuelve HTTP 204 al revocar y 404 cuando ya no está disponible.
 
 Los enlaces vencen a los 7 días. La URL lleva el token en el fragmento y PostgreSQL almacena su hash. El comando de limpieza de identidad elimina las invitaciones una semana después de su vencimiento.
+
+## Panel interno
+
+Las operaciones bajo `/api/v1/admin` reutilizan la sesión y la protección CSRF de Identity. `GET /access` entrega capacidades sin datos de terceros. El resto declara un permiso específico en backend. Las mutaciones exigen confirmación de contraseña reciente mediante `POST /session`; ante una autorización vencida devuelven 403. La búsqueda global y la de cuentas aplican CSRF y toman los términos en el cuerpo. Las listas usan `offset`, `limit` y `next_offset`.
+
+`POST /api/v1/profile/report/{kind}/{source_id}` reporta un perfil ya visible desde su fuente autorizada. El endpoint de reportes admite además `image` (imagen de una publicación accesible) y `sector` (sector de una unidad del usuario). `minor_safety` genera prioridad sensible. `POST /api/v1/community/membership-requests/{id}/reply` acepta un mensaje breve exclusivamente del solicitante cuando el caso requiere información adicional. `GET /api/v1/notifications/warnings` devuelve advertencias del titular sin datos de operadores.
+
+El inventario de rutas, permisos y alcance figura en [Panel interno](../product/ADMIN_PANEL.md).
