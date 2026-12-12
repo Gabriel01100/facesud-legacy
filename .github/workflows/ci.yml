@@ -58,12 +58,14 @@ jobs:
           PGPASSWORD: facesud_ci
         run: createdb -h localhost -U facesud facesud_identity_test
       - name: Run API tests
+        timeout-minutes: 8
         working-directory: apps/api
         env:
           DATABASE_URL: postgresql+psycopg://facesud:facesud_ci@localhost:5432/facesud
           IDENTITY_TEST_DATABASE_URL: postgresql+psycopg://facesud:facesud_ci@localhost:5432/facesud_identity_test
           REDIS_URL: redis://localhost:6379/0
-        run: pytest
+          PGOPTIONS: "-c lock_timeout=10000 -c statement_timeout=30000"
+        run: pytest -v -o faulthandler_timeout=45
 
   frontend:
     runs-on: ubuntu-24.04
