@@ -278,7 +278,7 @@ def test_registration_rolls_back_pending_account_when_email_delivery_fails(monke
         with Session(engine) as db:
             assert db.scalar(select(Account)) is None
             assert db.scalar(select(EmailVerificationToken)) is None
-        assert db.scalar(select(UserProfile)) is None
+            assert db.scalar(select(UserProfile)) is None
     finally:
         teardown(client, engine)
 
