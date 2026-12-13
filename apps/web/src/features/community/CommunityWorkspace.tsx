@@ -22,7 +22,7 @@ async function readError(response: Response): Promise<string> {
 export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, showAdministration, onEventPreferencesChange }: {
   initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; showAdministration: boolean; onEventPreferencesChange: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "classes" | "memberships" | "directory" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
   const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
@@ -133,14 +133,15 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
     <>
       <nav className="community-sections" aria-label="Secciones de Comunidad">
         <button className="feed-action" type="button" aria-pressed={section === "feed"} onClick={() => setSection("feed")}>Publicaciones</button>
-        <button className="feed-action" type="button" aria-pressed={section === "events"} onClick={() => setSection("events")}>Eventos</button>
+        <button className="feed-action" type="button" aria-pressed={section === "events"} onClick={() => setSection("events")}>Actividades</button>
+        <button className="feed-action" type="button" aria-pressed={section === "classes"} onClick={() => setSection("classes")}>Temas de clase</button>
         <button className="feed-action" type="button" aria-pressed={section === "memberships"} onClick={() => setSection("memberships")}>Mis vinculaciones</button>
         <button className="feed-action" type="button" aria-pressed={section === "directory"} onClick={() => setSection("directory")}>Ver miembros</button>
         {reviewerMode && <button className="feed-action" type="button" aria-pressed={section === "admin"} onClick={() => setSection("admin")}>Administración</button>}
       </nav>
       {error && <div className="feedback error" role="alert">{error}</div>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
-      {(section === "feed" || section === "events") && (!accessibleUnits ? (!error && <p className="workspace-panel-copy" role="status">Cargando comunidades…</p>)
+      {(section === "feed" || section === "events" || section === "classes") && (!accessibleUnits ? (!error && <p className="workspace-panel-copy" role="status">Cargando comunidades…</p>)
         : accessibleUnits.some((unit) => unit.id === feedUnit) ? (
         <section className="community-feed-picker" aria-label="Comunidad seleccionada">
           <label htmlFor="community-feed-unit">Elegí qué comunidad querés ver</label>

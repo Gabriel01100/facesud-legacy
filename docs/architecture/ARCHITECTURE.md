@@ -108,3 +108,7 @@ Profiles guarda un historial privado de hasta cinco términos por cuenta. Las es
 ### Panel interno de nexud
 
 Admin usa la sesión de Identity, aplica una matriz de capacidades en servidor y guarda asignaciones internas de plataforma. Las decisiones se registran en una auditoría sin operaciones de edición en la API. Las acciones de cuentas, vinculación, reportes, medios y catálogo público reutilizan los dominios respectivos. La migración `0036_admin_panel` incorpora asignaciones y auditoría y amplía registros existentes. Ver [Panel interno](../product/ADMIN_PANEL.md).
+
+### Espacios de clase y discursos privados
+
+La migración `0038_classes_talks` agrega las asignaciones y los temas de clase ligados al sector, los discursos ligados al titular y la autorización explícita para compartir asistencia. Las asignaciones de clase se comprueban junto al alcance comunitario existente. Los discursos permanecen en Mi estudio y no se incluyen en búsquedas ni en vistas de Comunidad.

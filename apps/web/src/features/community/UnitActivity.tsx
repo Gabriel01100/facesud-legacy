@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import ReportControl from "../moderation/ReportControl";
 import CommunityFeed from "../social/CommunityFeed";
+import SectorClasses from "./SectorClasses";
 import EventCalendar from "../events/EventCalendar";
 import { addSector, getSectors } from "./api";
 import type { Sector } from "./api";
 
 export default function UnitActivity({ unitId, mode, reviewer, initialSector, onEventPreferencesChange }: {
-  unitId: string; mode: "feed" | "events"; reviewer: boolean; initialSector?: string;
+  unitId: string; mode: "feed" | "events" | "classes"; reviewer: boolean; initialSector?: string;
   onEventPreferencesChange: () => void;
 }) {
   const [sectors, setSectors] = useState<Sector[]>();
@@ -77,6 +78,9 @@ export default function UnitActivity({ unitId, mode, reviewer, initialSector, on
     </div>
     {(!activeId || active) && (mode === "feed" ?
       <CommunityFeed key={active?.id ?? "general"} unitId={unitId} sectorId={active?.id} sectorName={active?.name} /> :
+      mode === "classes" ? (active
+        ? <SectorClasses key={active.id} unitId={unitId} sectorId={active.id} sectorName={active.name} reviewer={reviewer} />
+        : <p className="class-empty">Elegí un sector para ver los temas de clase.</p>) :
       <EventCalendar key={active?.id ?? "general"} unitId={unitId} sectorId={active?.id}
         canCreate={reviewer || active !== undefined} onPreferencesChange={onEventPreferencesChange} />)}
   </>;

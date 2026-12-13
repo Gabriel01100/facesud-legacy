@@ -8,10 +8,11 @@ import StudyEntries, { entryTitle } from "./StudyEntries";
 import type { Library } from "./StudyEntries";
 import StudyGoals from "./StudyGoals";
 import StudyReminders from "./StudyReminders";
+import StudyTalks from "./StudyTalks";
 import { Pagination, QueryState, studyDate, useStudyQuery } from "./StudyControls";
 
 const sections = {
-  resumen: "Resumen", diario: "Diario espiritual", notas: "Mis notas", preguntas: "Mis preguntas",
+  resumen: "Resumen", diario: "Diario espiritual", notas: "Mis notas", discursos: "Discursos", preguntas: "Mis preguntas",
   historial: "Historial", objetivos: "Mis objetivos", recordatorios: "Recordatorios",
 } as const;
 const sectionHelp: Record<keyof typeof sections, string> = {
@@ -19,6 +20,7 @@ const sectionHelp: Record<keyof typeof sections, string> = {
   diario: "Anotá en privado lo que aprendiste, sentiste o querés recordar de tu estudio. Podés vincular escrituras o colecciones.",
   notas: "Guardá ideas y reflexiones breves. Si la nota se relaciona con una escritura, podés vincularla a ese pasaje.",
   preguntas: "Guardá en privado las dudas que querés investigar. Cuando llegues a una conclusión, anotala y marcá la pregunta como investigada o respondida.",
+  discursos: "Prepará tus discursos en privado y reuní las fuentes que querés citar.",
   historial: "Volvé a las lecturas y registros de tu actividad. Podés filtrar por fechas o tipo de actividad.",
   objetivos: "Definí una meta de estudio y registrá tus avances. Por ejemplo, completar cinco sesiones de lectura.",
   recordatorios: "Programá avisos dentro de nexud para retomar tu estudio. Elegí la fecha, la hora y si querés repetirlos.",
@@ -148,6 +150,7 @@ export default function StudyWorkspace({ path, notesRevision, onRemindersChange 
     <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title" aria-describedby="study-section-help">
       <h2 id="personal-study-title">{sections[section]}</h2>
       <p id="study-section-help" className="workspace-panel-copy">{sectionHelp[section]}</p>
+      {section === "discursos" && <StudyTalks selection={id === "nuevo" ? id : recordId} />}
       {section === "objetivos" && <StudyGoals initialGoalId={recordId} />}
       {section === "recordatorios" && <StudyReminders onChange={onRemindersChange} />}
       {(kind || section === "resumen" || section === "historial") && <QueryState result={library}>{(data) =>

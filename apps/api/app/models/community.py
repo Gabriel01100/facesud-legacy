@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint, Uuid, func, text
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -102,3 +102,22 @@ class CommunitySector(Base):
     name: Mapped[str] = mapped_column(String(80))
     name_key: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(String(300))
+
+
+class SectorClassMember(Base):
+    __tablename__ = "community_sector_class_members"
+
+    sector_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("community_sectors.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class SectorClassTopic(Base):
+    __tablename__ = "community_sector_class_topics"
+    __table_args__ = (Index("ix_sector_class_topics_date", "sector_id", "class_date", "id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sector_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("community_sectors.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    class_date: Mapped[date] = mapped_column(Date)
+    body: Mapped[str] = mapped_column(Text)

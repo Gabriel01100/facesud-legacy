@@ -58,8 +58,8 @@ export default function HomeSidebar() {
           </SidebarList>
         </section>
         <section aria-labelledby="upcoming-events-heading">
-          <h2 id="upcoming-events-heading">Próximos eventos</h2>
-          <SidebarList state={events.status === "ready" ? { ...events, items: upcoming } : events} empty="No hay eventos próximos." error="No se pudieron cargar los eventos.">
+          <h2 id="upcoming-events-heading">Próximas actividades</h2>
+          <SidebarList state={events.status === "ready" ? { ...events, items: upcoming } : events} empty="No hay actividades próximas." error="No se pudieron cargar las actividades.">
             {(items) => <ul>{items.map((event) => (
               <li key={event.id}><a href={eventCalendarUrl(event)}>
                 {event.title}<small><time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time> · {event.unit_name}</small>
