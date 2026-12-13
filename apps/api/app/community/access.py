@@ -15,25 +15,36 @@ def has_active_membership(account_id):
     )
 
 
-def has_unit_access(account_id, unit_id):
-    """An approved local link grants access to its active hierarchy of units."""
+def _approved_paths():
     direct = aliased(OrganizationUnit)
     parent = aliased(OrganizationUnit)
     grandparent = aliased(OrganizationUnit)
     # Community permits up to branch → ward → stake.
-    return (
+    query = (
         select(UnitMembership.id)
         .select_from(UnitMembership)
         .join(direct, and_(direct.id == UnitMembership.unit_id, direct.status == UnitStatus.ACTIVE))
         .outerjoin(parent, and_(parent.id == direct.parent_id, parent.status == UnitStatus.ACTIVE))
         .outerjoin(grandparent, and_(grandparent.id == parent.parent_id, grandparent.status == UnitStatus.ACTIVE))
-        .where(
-            UnitMembership.account_id == account_id,
-            UnitMembership.status == MembershipStatus.APPROVED,
-            or_(direct.id == unit_id, parent.id == unit_id, grandparent.id == unit_id),
-        )
-        .correlate_except(UnitMembership, direct, parent, grandparent)
-        .exists()
+        .where(UnitMembership.status == MembershipStatus.APPROVED)
+    )
+    return query, direct, parent, grandparent
+
+
+def has_unit_access(account_id, unit_id):
+    """An approved local link grants access to its active hierarchy of units."""
+    query, direct, parent, grandparent = _approved_paths()
+    return query.where(
+        UnitMembership.account_id == account_id,
+        or_(direct.id == unit_id, parent.id == unit_id, grandparent.id == unit_id),
+    ).correlate_except(UnitMembership, direct, parent, grandparent).exists()
+
+
+def approved_unit_paths(account_ids):
+    query, direct, parent, grandparent = _approved_paths()
+    return query.where(UnitMembership.account_id.in_(account_ids)).with_only_columns(
+        UnitMembership.account_id, direct.id.label("unit_id"),
+        parent.id.label("parent_id"), grandparent.id.label("grandparent_id"),
     )
 
 

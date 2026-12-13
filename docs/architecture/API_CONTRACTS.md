@@ -387,6 +387,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `GET /api/v1/friends/online` devuelve hasta seis amistades aceptadas conectadas por defecto. Aplica bloqueos bilaterales y omite sesiones revocadas, vencidas o inactivas. Cada elemento contiene solo el identificador de amistad y el nombre y usuario visibles.
 - `GET /api/v1/community/events/upcoming` devuelve hasta cinco eventos futuros por defecto, en orden de inicio, de las unidades y sectores accesibles. Cada evento aparece una vez. La interfaz también quita los eventos cuando llega su hora de inicio, incluso si queda abierta entre consultas.
 - El panel reutiliza `GET /api/v1/community/units/me` para las vinculaciones vigentes y sus unidades superiores activas. Las consultas periódicas de presencia y eventos son pasivas y no renuevan la sesión.
+- `GET /api/v1/community/units/suggested` requiere sesión activa y devuelve hasta cinco unidades del directorio. Excluye las comunidades a las que ya se tiene acceso y las solicitudes pendientes de la cuenta. Ordena por cantidad de amistades activas con acceso aprobado directo o heredado, y después por nombre e ID. Respeta bloqueos en ambos sentidos y devuelve únicamente los datos públicos de las unidades.
 
 ### Actividad de perfiles
 

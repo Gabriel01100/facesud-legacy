@@ -19,8 +19,9 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, showAdministration, onEventPreferencesChange }: {
-  initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; showAdministration: boolean; onEventPreferencesChange: () => void;
+export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, initialMembershipUnit, showAdministration, onEventPreferencesChange }: {
+  initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; initialMembershipUnit?: string;
+  showAdministration: boolean; onEventPreferencesChange: () => void;
 }) {
   const [section, setSection] = useState<"feed" | "events" | "classes" | "memberships" | "directory" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
@@ -28,7 +29,7 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
   const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
-  const [selectedUnit, setSelectedUnit] = useState("");
+  const [selectedUnit, setSelectedUnit] = useState(initialMembershipUnit ?? "");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -129,6 +130,7 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
     }), decision === "approved" ? "Vinculación aprobada administrativamente." : "Solicitud rechazada.");
   }
 
+  const selectedUnitAvailable = units.some((unit) => unit.id === selectedUnit);
   return (
     <>
       <nav className="community-sections" aria-label="Secciones de Comunidad">
@@ -162,11 +164,11 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
 
           <div className="community-request">
             <label htmlFor="community-unit">Unidad comunitaria</label>
-            <select id="community-unit" value={selectedUnit} onChange={(event) => setSelectedUnit(event.target.value)}>
+            <select id="community-unit" value={selectedUnitAvailable ? selectedUnit : ""} onChange={(event) => setSelectedUnit(event.target.value)}>
               <option value="">Seleccioná una rama, barrio o estaca</option>
               {units.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}{unit.locality ? ` — ${unit.locality}` : ""}</option>)}
             </select>
-            <button className="primary-button" type="button" onClick={requestLink} disabled={busy || !selectedUnit || memberships.some((item) => item.unit.id === selectedUnit && (item.status === "pending" || item.status === "approved"))}>Solicitar vinculación</button>
+            <button className="primary-button" type="button" onClick={requestLink} disabled={busy || !selectedUnitAvailable || memberships.some((item) => item.unit.id === selectedUnit && (item.status === "pending" || item.status === "approved"))}>Solicitar vinculación</button>
           </div>
 
           <div className="community-memberships">

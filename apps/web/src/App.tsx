@@ -67,7 +67,8 @@ function currentWorkspaceView() {
   if (collection) return { id: "espiritualidad" as const, name: "Espiritualidad", collectionId: collection[1] };
   const publication = /^inicio\/publicacion\/([0-9a-f-]{36})$/i.exec(id);
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
-  if (id === "comunidad/vinculaciones") return { id: "comunidad" as const, name: "Comunidad", showMemberships: true };
+  const membership = /^comunidad\/vinculaciones(?:\/([0-9a-f-]{36}))?$/i.exec(id);
+  if (membership) return { id: "comunidad" as const, name: "Comunidad", membershipUnit: membership[1] };
   if (id === "comunidad/administracion") return { id: "comunidad" as const, name: "Comunidad", showAdministration: true };
   const activity = /^comunidad\/(actividades|eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
   if (activity) return {
@@ -463,12 +464,13 @@ export default function App() {
                   onRemindersChange={() => setStudyReminderRevision((previous) => previous + 1)} />)}
             {view.id === "comunidad" && <CommunityWorkspace
               key={"activityUnit" in view ? `${view.showEvents}/${view.activityUnit}/${view.activitySector ?? ""}`
-                : "showMemberships" in view ? "community-memberships"
+                : "membershipUnit" in view ? `community-memberships/${view.membershipUnit ?? ""}`
                 : "showAdministration" in view ? "community-administration" : "community"}
               initialUnit={"activityUnit" in view ? view.activityUnit : undefined}
               initialSector={"activitySector" in view ? view.activitySector : undefined}
               showEvents={"showEvents" in view && view.showEvents === true}
-              showMemberships={"showMemberships" in view && view.showMemberships === true}
+              showMemberships={"membershipUnit" in view}
+              initialMembershipUnit={"membershipUnit" in view ? view.membershipUnit : undefined}
               showAdministration={"showAdministration" in view && view.showAdministration === true}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && ("conversationId" in view && view.conversationId
