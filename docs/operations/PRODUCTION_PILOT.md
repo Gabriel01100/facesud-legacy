@@ -4,6 +4,8 @@ La imagen de producción compila React y sirve la web y FastAPI desde la misma U
 
 ## Servicios para el piloto
 
+Para ampliar el piloto, consultá la [arquitectura de seguridad y capacidad](SECURITY_AND_CAPACITY.md) y sus criterios de verificación en preproducción.
+
 | Servicio | Configuración |
 | --- | --- |
 | [Render Free](https://render.com/docs/free) | Web Service Docker definido en `render.yaml`. Render entrega la URL HTTPS `onrender.com`. El servicio se suspende por inactividad y la primera visita puede tardar alrededor de un minuto. |

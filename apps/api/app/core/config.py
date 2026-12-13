@@ -1,7 +1,7 @@
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     app_name: str = "FaceSud API"
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://facesud:facesud_dev@db:5432/facesud"
+    database_pool_size: int = Field(default=5, ge=1, le=30)
+    database_pool_max_overflow: int = Field(default=2, ge=0, le=20)
+    database_pool_timeout_seconds: int = Field(default=2, ge=1, le=10)
     redis_url: str = "redis://:facesud_dev@redis:6379/0"
     cors_origins: str = "http://localhost:5173"
     frontend_base_url: str = "http://localhost:5173"
@@ -31,6 +34,7 @@ class Settings(BaseSettings):
     media_max_upload_bytes: int = 5_242_880
     media_max_image_pixels: int = 20_000_000
     media_max_post_images: int = 4
+    media_concurrent_uploads: int = Field(default=2, ge=1, le=8)
     media_s3_bucket: str | None = None
     media_s3_region: str = "us-east-1"
     media_s3_endpoint_url: str | None = None

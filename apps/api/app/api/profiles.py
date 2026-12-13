@@ -135,14 +135,14 @@ def update_my_profile(
 
 
 @router.post("/me/avatar", status_code=status.HTTP_201_CREATED)
-async def upload_my_avatar(
+def upload_my_avatar(
     file: UploadFile = File(...),
     session: UserSession = Depends(require_csrf),
     db: Session = Depends(get_db),
     storage=Depends(get_media_storage),
 ):
-    content = await file.read(settings.media_max_upload_bytes + 1)
-    await file.close()
+    with file.file as source:
+        content = source.read(settings.media_max_upload_bytes + 1)
     if len(content) > settings.media_max_upload_bytes:
         raise HTTPException(status_code=413, detail="Image exceeds the upload size limit.")
     try:

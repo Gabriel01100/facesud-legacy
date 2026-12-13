@@ -80,7 +80,10 @@ class S3MediaStorage:
             endpoint_url=settings.media_s3_endpoint_url,
             aws_access_key_id=settings.media_s3_access_key_id,
             aws_secret_access_key=settings.media_s3_secret_access_key,
-            config=BotoConfig(signature_version="s3v4", retries={"max_attempts": 3, "mode": "standard"}),
+            config=BotoConfig(
+                signature_version="s3v4", connect_timeout=3, read_timeout=10,
+                retries={"total_max_attempts": 2, "mode": "standard"},
+            ),
         )
 
     def put(self, key: str, content: bytes, content_type: str) -> None:
