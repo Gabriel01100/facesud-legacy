@@ -1377,6 +1377,23 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   align-items: center;
   text-decoration: none;
 }
+.study-navigation { position: relative; }
+.study-navigation .feed-action { gap: .35rem; }
+.study-more summary { cursor: pointer; list-style: none; }
+.study-more summary::-webkit-details-marker { display: none; }
+.study-more-links {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + .25rem);
+  inset-inline-end: 0;
+  display: grid;
+  width: min(12rem, 100%);
+  padding: .3rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-lg);
+  background: var(--fs-color-surface);
+  box-shadow: var(--fs-shadow-card);
+}
 .study-sections [aria-current="page"] { background: var(--fs-color-primary-soft); color: var(--fs-color-navy); }
 .spiritual-actions > a.feed-action { display: inline-flex; align-items: center; text-decoration: none; }
 .study-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
