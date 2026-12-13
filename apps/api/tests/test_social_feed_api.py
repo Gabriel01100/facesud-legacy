@@ -108,7 +108,7 @@ def test_feed_is_scoped_to_approved_members_of_the_same_unit():
         same_feed = same_unit_member.get("/api/v1/social/feed")
         assert same_feed.status_code == 200
         assert same_feed.headers["cache-control"] == "no-store"
-        assert same_feed.headers["vary"] == "Cookie"
+        assert "cookie" in {field.strip().lower() for field in same_feed.headers["vary"].split(",")}
         assert [item["id"] for item in same_feed.json()["items"]] == [post_id]
 
         other_feed = other_unit_member.get("/api/v1/social/feed")

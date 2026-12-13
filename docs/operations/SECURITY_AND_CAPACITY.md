@@ -38,5 +38,6 @@ Usé PostgreSQL 17, dos procesos de Uvicorn y un generador HTTP en el mismo ento
 | --- | ---: | ---: |
 | Después de limitar el pool, antes de optimizar la consulta de Inicio | 54 de 600 | 13.440 ms |
 | Después de optimizar la consulta, pool predeterminado | 380 de 600 | 4.888 ms |
+| Después de optimizar la consulta, pool de 24 conexiones totales y JIT desactivado para toda la sesión | 447 de 600 | 5.076 ms |
 
-El escenario local excedió la capacidad con los valores predeterminados. Las respuestas 503 revelaron saturación del pool, y la prueba parcial no incluyó transferencia de imágenes, SMTP, mensajería ni un proxy de producción. El criterio de 300 cuentas activas queda pendiente de la prueba sostenida en infraestructura equivalente a producción. La configuración de Render Free del piloto no cambia con este trabajo.
+El escenario local excedió la capacidad con ambas configuraciones. Las respuestas 503 revelaron saturación del pool, y la prueba parcial excluyó transferencia de imágenes, SMTP, mensajería y un proxy de producción. El criterio de 300 cuentas activas queda pendiente de la prueba sostenida en infraestructura equivalente a producción. El servicio de Render Free conserva su plan y el JIT se desactiva solo para Inicio.
