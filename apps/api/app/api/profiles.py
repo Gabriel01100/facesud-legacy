@@ -10,12 +10,13 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.post_responses import feed_items
+from app.api.schemas.moderation import ReportReasonDraft
 from app.api.schemas.posts import FeedResponse
 from app.api.schemas.profile import (
     CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
 )
 from app.api.schemas.scripture import CollectionItem
-from app.community.access import has_active_membership, share_community
+from app.community.access import share_community
 from app.core.config import settings
 from app.core.database import get_db
 from app.friends.policy import are_friends
@@ -30,6 +31,7 @@ from app.models.community import MembershipStatus, OrganizationUnit, UnitMembers
 from app.models.identity import UserSession
 from app.models.profile import UserProfile
 from app.models.scripture import ScriptureCollection
+from app.moderation.service import ModerationError, report_visible_account
 from app.profiles.avatar_service import (
     AvatarRuleError,
     accounts_with_avatar,
@@ -133,14 +135,14 @@ def update_my_profile(
 
 
 @router.post("/me/avatar", status_code=status.HTTP_201_CREATED)
-async def upload_my_avatar(
+def upload_my_avatar(
     file: UploadFile = File(...),
     session: UserSession = Depends(require_csrf),
     db: Session = Depends(get_db),
     storage=Depends(get_media_storage),
 ):
-    content = await file.read(settings.media_max_upload_bytes + 1)
-    await file.close()
+    with file.file as source:
+        content = source.read(settings.media_max_upload_bytes + 1)
     if len(content) > settings.media_max_upload_bytes:
         raise HTTPException(status_code=413, detail="Image exceeds the upload size limit.")
     try:
@@ -272,6 +274,16 @@ def _activity_target(
     return author
 
 
+@router.post("/report/{kind}/{source_id}", status_code=204)
+def report_profile(kind: ProfileSource, source_id: UUID, data: ReportReasonDraft,
+                   session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    target_id = _activity_target(kind, source_id, session.account_id, db)
+    try:
+        report_visible_account(db, reporter_id=session.account_id, target_id=target_id, reason=data.reason, note=data.note)
+    except ModerationError as error:
+        raise HTTPException(error.status_code, str(error)) from None
+
+
 @router.get("/activity/posts", response_model=FeedResponse)
 def profile_posts(
     kind: ProfileSource | None = None, source_id: UUID | None = None,
@@ -339,8 +351,6 @@ def people_search(
     criteria: PeopleSearch, offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(20, ge=1, le=30),
     session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
 ):
-    if not db.scalar(select(has_active_membership(session.account_id))):
-        raise HTTPException(403, "Necesitás una vinculación comunitaria aprobada para buscar personas.")
     if offset == 0:
         update_people_search_history(db, session.account_id, criteria.term)
     matches = search_people(db, session.account_id, criteria.term.removeprefix("@").strip(), offset, limit + 1)

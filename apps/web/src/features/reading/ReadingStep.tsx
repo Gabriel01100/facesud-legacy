@@ -111,7 +111,7 @@ export default function ReadingStep({ step, run, references, collections, favori
             <input type="checkbox" name="studied" value={ref.id} defaultChecked={step.studied_ids.includes(ref.id)} />{passageLabel(ref)}
           </label>)}
         </fieldset>
-        <label>Nota privada del hito <textarea name="note" defaultValue={step.note} maxLength={4000} /></label>
+        <label>Nota privada del hito <textarea name="note" placeholder="Ej. ¿Qué aprendí de estas escrituras?" defaultValue={step.note} maxLength={4000} /></label>
       </fieldset>
       {error && <p role="alert" className="feedback error">{error}</p>}
       {notice && <p role="status" className="feedback success">{notice}</p>}

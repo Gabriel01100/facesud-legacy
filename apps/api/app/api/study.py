@@ -4,19 +4,20 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.core.database import get_db
 from app.models.identity import UserSession
 from app.models.scripture import ScriptureCollection, ScriptureReference
-from app.models.study import StudyActivity, StudyEntry, StudyGoal, StudyReminder
+from app.models.study import StudyActivity, StudyEntry, StudyGoal, StudyReminder, StudyTalk
 from app.reading.service import goal_run_links, managing_run_id, reminders_for_due_reading
 from app.spiritual.catalog import local_day
 from app.study.activity import activity_for, record_activity, remove_activity
 from app.study.schemas import (
     ActivityItem, ActivityKind, EntryDraft, EntryItem, EntrySearch, GoalAction, GoalDraft, GoalItem,
-    ReminderDraft, ReminderItem, Summary, Visit,
+    ReminderDraft, ReminderItem, Summary, TalkDraft, TalkItem, TalkScripture, TalkSummary, Visit,
 )
 from app.study.service import (
     InvalidStudyReference, StudyConflict, StudyNotFound, apply_goal_action, entries_for, goals_for, owned_record,
@@ -210,3 +211,46 @@ def edit_reminder(reminder_id: UUID, data: ReminderDraft, session: UserSession =
 @router.delete("/reminders/{reminder_id}", status_code=204)
 def delete_reminder(reminder_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
     db.delete(owned_record(db, StudyReminder, session.account_id, reminder_id, lock=True))
+
+
+def save_talk(db: Session, talk: StudyTalk, data: TalkDraft):
+    reference_ids = {source.reference_id for source in data.sources if isinstance(source, TalkScripture)}
+    if reference_ids:
+        available = set(db.scalars(select(ScriptureReference.id).where(ScriptureReference.id.in_(reference_ids))))
+        if available != reference_ids:
+            raise InvalidStudyReference
+    for field, value in data.model_dump(mode="json", exclude={"talk_date"}).items():
+        setattr(talk, field, value)
+    talk.talk_date = data.talk_date
+    talk.updated_at = datetime.now(UTC)
+    db.add(talk)
+    db.flush()
+    return talk
+
+
+@router.get("/talks", response_model=list[TalkSummary])
+def list_talks(offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(25, ge=1, le=50),
+               session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    return db.execute(select(StudyTalk.id, StudyTalk.title, StudyTalk.talk_date)
+                      .where(StudyTalk.account_id == session.account_id)
+                      .order_by(StudyTalk.updated_at.desc(), StudyTalk.id.desc()).offset(offset).limit(limit)).mappings().all()
+
+
+@router.post("/talks", response_model=TalkItem, status_code=201)
+def create_talk(data: TalkDraft, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    return save_talk(db, StudyTalk(account_id=session.account_id), data)
+
+
+@router.get("/talks/{talk_id}", response_model=TalkItem)
+def read_talk(talk_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    return owned_record(db, StudyTalk, session.account_id, talk_id)
+
+
+@router.put("/talks/{talk_id}", response_model=TalkItem)
+def edit_talk(talk_id: UUID, data: TalkDraft, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    return save_talk(db, owned_record(db, StudyTalk, session.account_id, talk_id, lock=True), data)
+
+
+@router.delete("/talks/{talk_id}", status_code=204)
+def delete_talk(talk_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    db.delete(owned_record(db, StudyTalk, session.account_id, talk_id, lock=True))

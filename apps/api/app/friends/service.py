@@ -13,6 +13,7 @@ from app.identity.sessions import SESSION_IDLE_TTL
 from app.models.friendship import Friendship
 from app.models.identity import Account, AccountStatus, UserSession
 from app.models.profile import UserProfile
+from app.models.request_notification import RequestNoticeKind, RequestNotification
 from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
 
@@ -34,14 +35,19 @@ def request_friendship_with(db: Session, *, requester: UUID, other: UUID) -> Non
         raise FriendshipRuleError("Esta solicitud de amistad no está disponible.")
     low, high = sorted((requester, other))
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
-    db.execute(
+    friendship_id = db.scalar(
         insert(Friendship)
         .values(account_low=low, account_high=high, requester_id=requester)
         .on_conflict_do_nothing(index_elements=["account_low", "account_high"])
+        .returning(Friendship.id)
     )
+    if friendship_id is not None:
+        db.add(RequestNotification(
+            recipient_id=other, kind=RequestNoticeKind.FRIEND_REQUEST, friendship_id=friendship_id,
+        ))
 
 
-def _visible_connections(account_id: UUID):
+def visible_connections(account_id: UUID):
     other = case((Friendship.account_low == account_id, Friendship.account_high), else_=Friendship.account_low)
     return (
         select(Friendship)
@@ -55,12 +61,12 @@ def _visible_connections(account_id: UUID):
 
 
 def friendship_between(db: Session, viewer_id: UUID, other_id: UUID) -> Friendship | None:
-    return db.scalar(_visible_connections(viewer_id).where(friendship_pair(viewer_id, other_id)))
+    return db.scalar(visible_connections(viewer_id).where(friendship_pair(viewer_id, other_id)))
 
 
 def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: int):
     query = (
-        _visible_connections(account_id)
+        visible_connections(account_id)
         .add_columns(UserProfile.display_name, UserProfile.username)
         .outerjoin(
             UserProfile,
@@ -77,7 +83,7 @@ def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: i
 def list_connected_friends(db: Session, account_id: UUID, limit: int) -> list[tuple[UUID, str | None, str | None]]:
     now = datetime.now(UTC)
     rows = db.execute(
-        _visible_connections(account_id)
+        visible_connections(account_id)
         .with_only_columns(Friendship.id, UserProfile.display_name, UserProfile.username, UserSession.id)
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .join(UserSession, UserSession.account_id == Account.id)
@@ -100,7 +106,7 @@ def list_connected_friends(db: Session, account_id: UUID, limit: int) -> list[tu
 
 def accepted_friend_account(db: Session, *, viewer_id: UUID, friendship_id: UUID) -> UUID | None:
     return db.scalar(
-        _visible_connections(viewer_id)
+        visible_connections(viewer_id)
         .with_only_columns(Account.id)
         .where(Friendship.id == friendship_id, Friendship.accepted_at.is_not(None))
     )
@@ -108,7 +114,7 @@ def accepted_friend_account(db: Session, *, viewer_id: UUID, friendship_id: UUID
 
 def accept_request(db: Session, *, account_id: UUID, friendship_id: UUID) -> bool:
     record = db.scalar(
-        _visible_connections(account_id)
+        visible_connections(account_id)
         .where(Friendship.id == friendship_id, Friendship.requester_id != account_id)
         .with_for_update(of=Friendship)
     )
@@ -116,6 +122,9 @@ def accept_request(db: Session, *, account_id: UUID, friendship_id: UUID) -> boo
         return False
     if record.accepted_at is None:
         record.accepted_at = datetime.now(UTC)
+        db.add(RequestNotification(
+            recipient_id=record.requester_id, kind=RequestNoticeKind.FRIEND_ACCEPTED, friendship_id=record.id,
+        ))
         db.flush()
     return True
 

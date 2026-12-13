@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_allowed_origin, require_csrf
+from app.admin.audit import record_event
+from app.api.dependencies.identity import get_current_session, identity_client_address, require_allowed_origin, require_csrf
 from app.api.schemas.identity import (
     AuthenticatedAccount,
     BirthDateRequest,
@@ -24,8 +25,9 @@ from app.api.schemas.identity import (
 from app.core.config import settings
 from app.core.database import get_db
 from app.identity.age import meets_minimum_age
-from app.identity.authentication import authenticate_local_account
+from app.identity.authentication import authenticate_local_account, resolve_login_email
 from app.identity.email import EmailDeliveryError, send_password_reset_email, send_verification_email
+from app.identity.invitations import redeem_invite
 from app.identity.rate_limit import (
     clear_login_attempts,
     consume_login_attempt,
@@ -56,6 +58,7 @@ from app.identity.sessions import (
     verify_csrf_token,
 )
 from app.models.identity import Account, AccountStatus, UserSession
+from app.profiles.service import get_username, update_profile_for_owner
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["identity"])
@@ -120,7 +123,7 @@ def register(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_registration_attempt(db, ip_address=ip_address, email=str(data.email))
     db.commit()
     if retry_after is not None:
@@ -131,12 +134,26 @@ def register(
         )
 
     try:
+        if data.invitation_token is not None:
+            if not redeem_invite(db, data.invitation_token):
+                raise HTTPException(400, "La invitación no es válida, venció o ya fue utilizada.")
+        elif settings.registration_invite_only and normalize_email(str(data.email)) not in settings.account_admins:
+            return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
+
         created = create_pending_account(
             db, email=str(data.email), password=data.password, birth_date=data.birth_date
         )
         if created is None:
+            db.rollback()
             return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
         account, raw_token = created
+        try:
+            update_profile_for_owner(
+                db, account.id, changes={"username": data.username, "display_name": data.display_name},
+            )
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Ese nombre de usuario ya está en uso.") from None
         send_verification_email(account.email_normalized, raw_token)
         db.commit()
     except IntegrityError:
@@ -147,7 +164,7 @@ def register(
         logger.warning("Verification email could not be delivered for a new registration")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not send verification email. Try again later.",
+            detail="No pudimos enviar el correo de verificación. Intentá nuevamente.",
         ) from None
     return MessageResponse(message=GENERIC_REGISTRATION_MESSAGE)
 
@@ -164,7 +181,7 @@ def resend_verification(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_resend_attempt(db, ip_address=ip_address, email=str(data.email))
     db.commit()
     if retry_after is not None:
@@ -216,8 +233,9 @@ def login(
     db: Session = Depends(get_db),
 ) -> LoginResponse:
     require_allowed_origin(request)
-    ip_address = request.client.host if request.client else "unknown"
-    retry_after = consume_login_attempt(db, ip_address=ip_address, email=str(data.email))
+    ip_address = identity_client_address(request)
+    login_email = resolve_login_email(db, data.identifier)
+    retry_after = consume_login_attempt(db, ip_address=ip_address, email=login_email)
     # Persist attempts before doing the expensive Argon2 verification.
     db.commit()
     if retry_after is not None:
@@ -227,14 +245,14 @@ def login(
             headers={"Retry-After": str(retry_after)},
         )
 
-    account = authenticate_local_account(db, str(data.email), data.password)
+    account = authenticate_local_account(db, login_email, data.password)
     if account is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email or password is incorrect, or the account is not active.",
         )
 
-    clear_login_attempts(db, ip_address=ip_address, email=str(data.email))
+    clear_login_attempts(db, ip_address=ip_address, email=login_email)
     incoming_token = request.cookies.get(settings.session_cookie_name)
     if incoming_token:
         revoke_session(db, incoming_token)
@@ -256,17 +274,20 @@ def login(
     db.commit()
     _set_session_cookie(response, raw_session_token)
     response.headers["Cache-Control"] = "no-store"
-    return LoginResponse(id=account.id, email=account.email_normalized, csrf_token=raw_csrf_token)
+    return LoginResponse(
+        id=account.id, email=account.email_normalized, username=get_username(db, account.id), csrf_token=raw_csrf_token,
+    )
 
 
 @router.get("/me", response_model=AuthenticatedAccount)
 def me(
     response: Response,
     session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
 ) -> AuthenticatedAccount:
     response.headers["Cache-Control"] = "no-store"
     account = session.account
-    return AuthenticatedAccount(id=account.id, email=account.email_normalized)
+    return AuthenticatedAccount(id=account.id, email=account.email_normalized, username=get_username(db, account.id))
 
 
 @router.post("/csrf", response_model=CsrfTokenResponse)
@@ -297,6 +318,8 @@ def logout(
             csrf_header = request.headers.get("x-csrf-token")
             if not csrf_header or not verify_csrf_token(session, csrf_header):
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed")
+        if session is not None and session.admin_opened_at is not None:
+            record_event(db, session.account_id, "panel_logout", "panel")
         revoke_session(db, raw_token)
         db.commit()
 
@@ -318,7 +341,7 @@ def request_password_reset(
     if not settings.email_delivery_configured:
         raise HTTPException(status_code=503, detail="Email delivery is not configured.")
 
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_reset_attempt(
         db, ip_address=ip_address, email=str(data.email)
     )
@@ -359,7 +382,7 @@ def confirm_password_reset(
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_reset_attempt(
         db, ip_address=ip_address, email="reset-confirmation"
     )
@@ -386,7 +409,7 @@ def change_password(
     db: Session = Depends(get_db),
 ) -> Response:
     response.headers["Cache-Control"] = "no-store"
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = identity_client_address(request)
     retry_after = consume_password_change_attempt(
         db, ip_address=ip_address, email=session.account.email_normalized
     )

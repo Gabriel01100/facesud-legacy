@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, String, UniqueConstraint, Uuid, func
+from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, String, UniqueConstraint, Uuid, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -24,6 +24,8 @@ class Account(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email_normalized: Mapped[str] = mapped_column(String(320), nullable=False)
     birth_date: Mapped[date | None] = mapped_column(Date)
+    suspended_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    posting_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     status: Mapped[AccountStatus] = mapped_column(
         Enum(AccountStatus, native_enum=False, length=32), nullable=False, default=AccountStatus.PENDING_EMAIL
     )
@@ -78,6 +80,8 @@ class ExternalIdentity(Base):
 
 class UserSession(Base):
     __tablename__ = "identity_sessions"
+    admin_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     __table_args__ = (UniqueConstraint("token_hash", name="uq_identity_sessions_token_hash"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -132,3 +136,16 @@ class PasswordResetToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     account: Mapped[Account] = relationship(back_populates="password_reset_tokens")
+
+
+class RegistrationInvite(Base):
+    __tablename__ = "identity_registration_invites"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_identity_registration_invite_hash"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    issued_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("identity_accounts.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -9,7 +9,7 @@ export type ProfileFormValues = {
 export function toProfileUpdate(values: ProfileFormValues): ProfileUpdate {
   return {
     display_name: values.displayName.trim() || null,
-    username: values.username.trim().replace(/^@/, "") || null,
+    username: values.username.trim().replace(/^@/, ""),
     bio: values.bio.trim() || null,
   };
 }

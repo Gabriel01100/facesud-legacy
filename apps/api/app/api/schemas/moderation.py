@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -8,16 +8,19 @@ from app.api.schemas.scripture import ScriptureItem
 from app.moderation.service import Decision, ReportReason
 from app.social.content import TargetKind
 
-Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[^\x00]*$")]
 
 
-class ReportCreate(BaseModel):
+class ReportReasonDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    target_kind: TargetKind
-    target_id: UUID
     reason: ReportReason
     note: Note | None = None
+
+
+class ReportCreate(ReportReasonDraft):
+    target_kind: Literal["post", "comment", "image", "sector"]
+    target_id: UUID
 
 
 class ReviewResolution(BaseModel):

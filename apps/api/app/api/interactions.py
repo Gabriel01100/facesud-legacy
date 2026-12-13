@@ -13,7 +13,7 @@ from app.notifications.service import notify_post_author
 from app.profiles.avatar_service import accounts_with_avatar
 from app.social.service import (
     SocialRuleError, add_reaction, create_comment, delete_own_comment, interaction_summaries,
-    list_post_comments, list_unit_feed, remove_reaction,
+    list_post_comments, remove_reaction, visible_post_ids,
 )
 
 router = APIRouter(prefix="/api/v1/social", tags=["social"])
@@ -58,11 +58,8 @@ def get_interactions(
     session: UserSession = Depends(get_passive_session),
     db: Session = Depends(get_db),
 ):
-    try:
-        rows = list_unit_feed(db, viewer_id=session.account_id, limit=len(post_ids), post_ids=post_ids, friends_only=friends_only)
-    except SocialRuleError as exc:
-        raise _rule_http_error(exc) from None
-    return interaction_summaries(db, post_ids=[post.id for post, _ in rows], viewer_id=session.account_id)
+    ids = visible_post_ids(db, viewer_id=session.account_id, post_ids=post_ids, friends_only=friends_only)
+    return interaction_summaries(db, post_ids=ids, viewer_id=session.account_id)
 
 
 @router.get("/posts/{post_id}/comments", response_model=CommentListResponse)

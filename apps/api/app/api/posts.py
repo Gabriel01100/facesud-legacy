@@ -13,7 +13,6 @@ from app.api.schemas.posts import (
     FeedResponse, HomeFeedCursor, HomeFeedResponse, PostCreateRequest, PostDraft,
     PostResponse,
 )
-from app.community.access import has_active_membership
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.identity import UserSession
@@ -62,10 +61,7 @@ def get_home_feed(
             created_at = created_at.replace(tzinfo=UTC)
         next_cursor = HomeFeedCursor(as_of=anchor, before_score=score, before=created_at, before_id=post.id)
     items = feed_items(db, [(post, profile) for post, profile, _ in rows[:limit]], session.account_id)
-    return HomeFeedResponse(
-        items=items, next_cursor=next_cursor,
-        can_publish=bool(db.scalar(select(has_active_membership(session.account_id)))),
-    )
+    return HomeFeedResponse(items=items, next_cursor=next_cursor, can_publish=True)
 
 
 @router.get("/feed", response_model=FeedResponse)

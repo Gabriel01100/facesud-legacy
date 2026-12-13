@@ -9,6 +9,9 @@ from sqlalchemy.orm import Session
 from app.community.access import has_unit_access
 from app.models.community import OrganizationUnit, UnitStatus
 from app.models.community_event import CommunityEvent, EventResponse
+from app.models.identity import Account, AccountStatus
+from app.models.profile import UserProfile
+from app.safety.policy import accounts_can_interact
 
 
 def visible_events(account_id: uuid.UUID):
@@ -54,10 +57,31 @@ def due_reminders(account_id: uuid.UUID, now: datetime):
 
 def save_response(
     db: Session, event_id: uuid.UUID, account_id: uuid.UUID,
-    attendance: str | None, reminder_enabled: bool,
+    attendance: str | None, reminder_enabled: bool, share_attendance: bool,
 ) -> None:
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
-    response = {"attendance": attendance, "reminder_enabled": reminder_enabled}
+    response = {"attendance": attendance, "reminder_enabled": reminder_enabled, "share_attendance": share_attendance}
     db.execute(insert(EventResponse).values(
         event_id=event_id, account_id=account_id, **response,
     ).on_conflict_do_update(index_elements=["event_id", "account_id"], set_=response))
+
+
+
+def shared_attendees(db: Session, viewer_id: uuid.UUID, event_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+    if not event_ids:
+        return {}
+    rows = db.execute(
+        select(EventResponse.event_id, UserProfile.display_name, UserProfile.username)
+        .join(CommunityEvent, CommunityEvent.id == EventResponse.event_id)
+        .join(Account, Account.id == EventResponse.account_id)
+        .join(UserProfile, UserProfile.account_id == Account.id)
+        .where(EventResponse.event_id.in_(event_ids), EventResponse.attendance == "accepted",
+               EventResponse.share_attendance.is_(True), Account.status == AccountStatus.ACTIVE,
+               has_unit_access(Account.id, CommunityEvent.unit_id), accounts_can_interact(viewer_id, Account.id))
+        .order_by(UserProfile.display_name, UserProfile.username, Account.id)
+    )
+    names: dict[uuid.UUID, list[str]] = {}
+    for event_id, display_name, username in rows:
+        if display_name or username:
+            names.setdefault(event_id, []).append(display_name or f"@{username}")
+    return names

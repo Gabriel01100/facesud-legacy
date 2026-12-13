@@ -38,7 +38,7 @@ La interfaz debe ser minimalista, clara y consistente con los mockups aprobados.
 - No almacenar credenciales de sesión ni tokens CSRF persistentes en `localStorage` o `sessionStorage`.
 
 ## Estado funcional
-La aplicación incluye registro, login, verificación de correo, reenvío de verificación, recuperación de contraseña y cambio de contraseña. El acceso utiliza cookies de sesión HttpOnly y el cliente HTTP centralizado gestiona CSRF.
+La aplicación incluye registro, login, verificación de correo, reenvío de verificación, recuperación de contraseña y cambio de contraseña. El login acepta correo o @usuario. El acceso utiliza cookies de sesión HttpOnly y el cliente HTTP centralizado gestiona CSRF.
 
 El módulo Profiles permite al titular consultar y editar nombre visible, username y biografía. En el feed o desde la lista de amistades se puede abrir una vista de perfil en el espacio autenticado. La fecha de creación se muestra como dato de solo lectura. La fotografía de perfil se carga y visualiza mediante solicitudes autenticadas y URLs de objeto locales; el titular puede consultarla y la ficha comunitaria la muestra junto con el nombre, el usuario y la biografía tras autorizar el contenido de origen. La navegación de cuenta reutiliza esa identidad propia (nombre visible y fotografía) y se actualiza al editar el perfil; nunca consulta ni representa fotografías de otros usuarios. La unidad comunitaria se deriva de una vinculación aprobada.
 
@@ -50,7 +50,7 @@ Cada flujo visual debe cubrir estados de carga, error y éxito. Los formularios 
 
 ## Navegación del espacio autenticado
 
-Inicio contiene el feed, las notificaciones y la moderación de contenido. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
+Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece Amistades y Notificaciones desde cualquier sección. La barra de navegación muestra íconos y nombres al inicio de la página. Al desplazarse se compacta y muestra el nombre de cada ícono al pasar el puntero o enfocar con el teclado. En pantallas angostas, la barra se ubica fija al pie. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
 
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 

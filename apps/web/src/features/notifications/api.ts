@@ -2,15 +2,21 @@ import { apiUrl, authenticatedFetch } from "../../api/client";
 
 const path = "/api/v1/notifications";
 
-export type CommentNotice = {
+export type NoticeKind = "comment" | "community_request" | "community_accepted"
+  | "message_request" | "message_accepted" | "friend_request" | "friend_accepted";
+
+export type Notice = {
   id: string;
-  post_id: string;
+  kind: NoticeKind;
+  post_id: string | null;
+  conversation_id: string | null;
+  unit_name: string | null;
   created_at: string;
   read: boolean;
 };
 
 type Cursor = { before: string; before_id: string };
-type NoticePage = { items: CommentNotice[]; next_before: string | null; next_before_id: string | null };
+type NoticePage = { items: Notice[]; next_before: string | null; next_before_id: string | null };
 
 export async function listNotices(cursor?: Cursor): Promise<NoticePage> {
   const suffix = cursor ? `?${new URLSearchParams(cursor)}` : "";
@@ -24,4 +30,12 @@ export async function markNoticeRead(id: string): Promise<boolean> {
   if (response.status === 404) return false;
   if (!response.ok) throw new Error("No se pudo abrir la notificación. Volvé a intentar.");
   return true;
+}
+
+
+export type Warning = { id: string; message: string; created_at: string };
+export async function listWarnings(): Promise<Warning[]> {
+  const response = await authenticatedFetch(apiUrl(`${path}/warnings`));
+  if (!response.ok) throw new Error("No se pudieron cargar las advertencias.");
+  return response.json() as Promise<Warning[]>;
 }

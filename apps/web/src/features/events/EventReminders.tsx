@@ -34,8 +34,8 @@ export default function EventReminders({ revision }: { revision: number }) {
 
   if (upcoming.length === 0) return null;
   return (
-    <aside className="event-reminders" aria-label="Recordatorios de eventos">
-      <h2>Recordatorios de eventos</h2>
+    <aside className="event-reminders" aria-label="Recordatorios de actividades">
+      <h2>Recordatorios de actividades</h2>
       <ul>{upcoming.map((event) => (
         <li key={event.id}>
           <a href={eventCalendarUrl(event)}>{event.title}</a>

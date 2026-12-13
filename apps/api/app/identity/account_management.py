@@ -33,8 +33,9 @@ def erase_account(db: Session, account: Account) -> list[str]:
     return keys
 
 
-def suspend_account(db: Session, account: Account):
-    account.status = AccountStatus.SUSPENDED
+def suspend_account(db: Session, account: Account, *, until: datetime | None = None, disable: bool = False):
+    account.status = AccountStatus.DISABLED if disable else AccountStatus.SUSPENDED
+    account.suspended_until = until
     db.execute(update(UserSession).where(
         UserSession.account_id == account.id, UserSession.revoked_at.is_(None),
     ).values(revoked_at=datetime.now(UTC)))

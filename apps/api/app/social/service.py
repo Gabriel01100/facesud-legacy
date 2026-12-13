@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.community.access import has_unit_access
 from app.community.sectors import sector_in_unit
+from app.friends.policy import accepted_friend_ids
 from app.models.comment import Comment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
@@ -15,9 +16,10 @@ from app.models.media import MediaAsset
 from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
-from app.safety.policy import accounts_can_interact
+from app.safety.policy import accounts_can_interact, blocked_account_ids
 from app.social.visibility import (
-    PostAudience, can_access_post_scope, original_personal_audience, visible_comment_conditions, visible_interaction_history,
+    PostAudience, can_access_post_scope, original_personal_audience, personal_post_audience,
+    visible_comment_conditions, visible_interaction_history,
 )
 
 
@@ -62,18 +64,34 @@ def _active_direct_unit(db: Session, account_id: uuid.UUID) -> uuid.UUID:
     return unit_id
 
 
-def visible_posts(viewer_id: uuid.UUID):
-    return (
+def visible_posts(viewer_id: uuid.UUID, *, personal_only: bool = False):
+    query = (
         select(Post)
         .join(Account, Account.id == Post.author_account_id)
         .where(
             Post.hidden_at.is_(None),
             Account.status == AccountStatus.ACTIVE,
-            can_access_post_scope(viewer_id),
-            or_(Post.unit_id.is_(None), has_unit_access(Post.author_account_id, Post.unit_id)),
-            accounts_can_interact(viewer_id, Post.author_account_id),
         )
     )
+    if personal_only:
+        friend = Post.author_account_id.in_(accepted_friend_ids(viewer_id))
+        return query.where(
+            Post.unit_id.is_(None),
+            personal_post_audience(viewer_id, friend=friend),
+            Post.author_account_id.not_in(blocked_account_ids(viewer_id)),
+        )
+    return query.where(
+        can_access_post_scope(viewer_id),
+        or_(Post.unit_id.is_(None), has_unit_access(Post.author_account_id, Post.unit_id)),
+        accounts_can_interact(viewer_id, Post.author_account_id),
+    )
+
+
+def visible_post_ids(db: Session, *, viewer_id: uuid.UUID, post_ids: list[uuid.UUID], friends_only: bool):
+    query = visible_posts(viewer_id).with_only_columns(Post.id).where(Post.id.in_(post_ids))
+    if friends_only:
+        query = query.where(Post.unit_id.is_(None), original_personal_audience(viewer_id))
+    return list(db.scalars(query))
 
 
 def require_visible_post(
@@ -97,15 +115,16 @@ def create_post(
     scripture_id: int | None = None, sector_id: uuid.UUID | None = None, image_only: bool = False,
 ) -> tuple[Post, UserProfile | None]:
     account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
+    if account is not None and account.posting_restricted:
+        raise SocialRuleError("Tu cuenta tiene restringida la publicación de contenido.")
     if account is None or account.status != AccountStatus.ACTIVE:
         raise SocialRuleError("An active account is required.")
     target_unit = None
-    if audience != "friends":
+    if audience == "community":
         membership = _approved_membership(db, author_id)
-        if audience == "community":
-            target_unit = unit_id or membership.unit_id
-            if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
-                raise SocialRuleError("This community is unavailable.")
+        target_unit = unit_id or membership.unit_id
+        if unit_id is not None and not db.scalar(select(has_unit_access(author_id, target_unit))):
+            raise SocialRuleError("This community is unavailable.")
     if sector_id is not None and (target_unit is None or db.scalar(sector_in_unit(sector_id, target_unit)) is None):
         raise SocialRuleError("El sector no está disponible en esta comunidad.")
     if not body and scripture_id is None and not image_only:
@@ -120,7 +139,7 @@ def create_post(
 
 def list_unit_feed(
     db: Session, *, viewer_id: uuid.UUID, limit: int, before: datetime | None = None,
-    before_id: uuid.UUID | None = None, post_ids: list[uuid.UUID] | None = None,
+    before_id: uuid.UUID | None = None,
     unit_id: uuid.UUID | None = None, friends_only: bool = False, mine_scriptures: bool = False,
     sector_id: uuid.UUID | None = None,
 ):
@@ -134,7 +153,7 @@ def list_unit_feed(
         query = query.where(Post.author_account_id == viewer_id, Post.scripture_id.is_not(None))
     elif friends_only:
         query = query.where(Post.unit_id.is_(None), original_personal_audience(viewer_id))
-    elif post_ids is None or unit_id is not None:
+    else:
         direct_unit = _active_direct_unit(db, viewer_id)
         query = query.where(Post.unit_id == (unit_id or direct_unit))
     if sector_id is not None:
@@ -143,10 +162,8 @@ def list_unit_feed(
         if not db.scalar(select(has_unit_access(viewer_id, unit_id))):
             raise SocialRuleError("La comunidad no está disponible.")
         query = query.where(Post.sector_id == sector_id)
-    elif post_ids is None and not friends_only and not mine_scriptures:
+    elif not friends_only and not mine_scriptures:
         query = query.where(Post.sector_id.is_(None))
-    if post_ids is not None:
-        query = query.where(Post.id.in_(post_ids))
     if before is not None and before_id is not None:
         query = query.where(
             or_(Post.created_at < before, and_(Post.created_at == before, Post.id < before_id))
@@ -253,6 +270,8 @@ def list_post_comments(
 def create_comment(
     db: Session, *, post_id: uuid.UUID, author_id: uuid.UUID, body: str
 ) -> tuple[Comment, UserProfile | None, Post]:
+    if db.scalar(select(Account.posting_restricted).where(Account.id == author_id).with_for_update()):
+        raise SocialRuleError("Tu cuenta tiene restringida la publicación de contenido.")
     post = require_visible_post(db, post_id=post_id, viewer_id=author_id, lock=True)
     comment = Comment(post_id=post_id, author_account_id=author_id, body=body)
     db.add(comment)
