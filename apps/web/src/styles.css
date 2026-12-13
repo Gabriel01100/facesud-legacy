@@ -56,7 +56,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: var(--topbar-height) var(--shell-padding) 0;
+  padding-block-start: var(--topbar-height);
+  padding-inline: var(--shell-padding);
 }
 .topbar {
   position: fixed;
@@ -129,8 +130,10 @@ footer { padding: 22px 0 27px; border-top: 1px solid var(--fs-color-border); col
   .intro-note { margin-left: auto; margin-right: auto; text-align: left; }
 }
 @media (max-width: 520px) {
-  .page-shell { padding: 0 20px; }
-  .page-shell { --topbar-height: 70px; }
+  .page-shell {
+    --topbar-height: 70px;
+    padding-inline: 20px;
+  }
   .service-status { font-size: 10px; }
   .auth-layout { padding: 42px 0 50px; }
   h1 { font-size: 43px; }
