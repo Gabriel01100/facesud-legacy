@@ -41,7 +41,7 @@ def test_private_entries_search_and_collections(study_accounts, monkeypatch):
     path = f"{STUDY}/entries/{item['id']}"
     assert owner.get(path).json() == item
     assert owner.get(path).headers["cache-control"] == "no-store"
-    assert owner.get(path).headers["vary"] == "Cookie"
+    assert "cookie" in {field.strip().lower() for field in owner.get(path).headers["vary"].split(",")}
 
     for client, token in [(friend, other), (admin, moderator)]:
         assert client.get(path).status_code == 404

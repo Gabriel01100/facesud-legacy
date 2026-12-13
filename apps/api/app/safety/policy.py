@@ -14,3 +14,10 @@ def accounts_can_interact(viewer_id: UUID, other_id: InstrumentedAttribute[UUID]
             and_(AccountBlock.blocked_id == viewer_id, AccountBlock.owner_id == other_id),
         )
     ).correlate_except(AccountBlock).exists()
+
+
+def blocked_account_ids(viewer_id: UUID):
+    return (
+        select(AccountBlock.blocked_id).where(AccountBlock.owner_id == viewer_id)
+        .union_all(select(AccountBlock.owner_id).where(AccountBlock.blocked_id == viewer_id))
+    )

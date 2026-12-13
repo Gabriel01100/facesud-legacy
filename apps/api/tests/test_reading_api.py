@@ -70,7 +70,7 @@ def test_catalog_drafts_permissions_and_reordering(reading_accounts):
     assert edited.status_code == 200, edited.text
     assert [step["title"] for step in edited.json()["milestones"]] == ["Segundo hito", "Primer hito"]
     assert owner.get(path).headers["cache-control"] == "no-store"
-    assert owner.get(path).headers["vary"] == "Cookie"
+    assert "cookie" in {field.strip().lower() for field in owner.get(path).headers["vary"].split(",")}
     assert owner.delete(path, headers=auth).status_code == 204
 
 

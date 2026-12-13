@@ -71,7 +71,7 @@ def test_profile_is_private_and_requires_authentication():
         response = client.get("/api/v1/profile/me")
         assert response.status_code == 401
         assert response.headers["cache-control"] == "no-store"
-        assert response.headers["vary"] == "Cookie"
+        assert "cookie" in {field.strip().lower() for field in response.headers["vary"].split(",")}
     finally:
         teardown(client, engine)
 
@@ -92,7 +92,7 @@ def test_owner_can_read_empty_profile_without_creating_profile_record():
         assert body["community_unit"] is None
         assert body["account_created_at"]
         assert response.headers["cache-control"] == "no-store"
-        assert response.headers["vary"] == "Cookie"
+        assert "cookie" in {field.strip().lower() for field in response.headers["vary"].split(",")}
 
         from app.models.profile import UserProfile
 

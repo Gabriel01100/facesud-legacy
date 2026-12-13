@@ -28,6 +28,9 @@ def test_production_web_serves_entrypoints_and_preserves_api_routing(tmp_path):
             assert response.status_code == 200
             assert response.text == "<title>nexud</title>"
             assert response.headers["Referrer-Policy"] == "no-referrer"
+            assert response.headers["X-Frame-Options"] == "DENY"
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+            assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
 
         assert client.head("/").status_code == 200
         assert client.get("/nexud-n.svg").headers["content-type"] == "image/svg+xml"

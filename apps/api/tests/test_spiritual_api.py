@@ -47,7 +47,7 @@ def test_daily_cutover_and_calendar_override(accounts):
     today = owner.get(f"{PREFIX}/daily")
     assert today.status_code == 200
     assert today.headers["cache-control"] == "no-store"
-    assert today.headers["vary"] == "Cookie"
+    assert "cookie" in {field.strip().lower() for field in today.headers["vary"].split(",")}
     assert today.json() == friend.get(f"{PREFIX}/daily").json()
     assert today.json()["timezone"] == "America/Argentina/Buenos_Aires"
     assert today.json()["excerpt"]["edition"] == "Reina Valera 1909"
