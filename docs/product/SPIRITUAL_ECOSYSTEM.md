@@ -26,6 +26,8 @@ La capa de enlaces genera URLs HTTPS al sitio oficial `www.churchofjesuschrist.o
 
 ## Etapa 2 — Mi estudio
 
+Mi estudio abre en **Discursos** y muestra accesos directos a Diario espiritual, Mis preguntas, Planes de lectura y Mis notas. Planes de lectura abre en otra pestaña. Resumen, Historial, Mis objetivos y Recordatorios están en el menú **Más**.
+
 - **Resumen.** Muestra las tres entradas y notas más recientes, hasta tres preguntas pendientes y objetivos activos, y las cinco últimas actividades.
 - **Diario espiritual.** Crear, abrir, editar y eliminar entradas con texto y título opcional. Si lo dejás en blanco, se usa la fecha de creación en Buenos Aires. La búsqueda permite combinar palabras, escritura y colección, y ordenar las entradas por fecha.
 - **Mis notas.** Las notas pueden vincularse a una escritura. El ícono de nota rápida del encabezado permite guardar una nota privada desde cualquier vista del espacio autenticado. Se pueden crear varias notas para el mismo pasaje y abrirlas desde el catálogo, las favoritas o una colección. El diario y las preguntas admiten varias escrituras. Los tres tipos de registro admiten vínculos a las colecciones propias.

@@ -1,4 +1,6 @@
 const icons = {
+  "abrir-pestana": "M13 5h6v6 M19 5l-8 8 M17 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5",
+  menu: "M4 6h16 M4 12h16 M4 18h16",
   amistades: "M3 21v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2 M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M19 8v6 M16 11h6",
   "nota-rapida": "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
   notificaciones: "M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21a2 2 0 0 0 4 0",

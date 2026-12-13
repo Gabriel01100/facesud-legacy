@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
+import NavIcon from "../../components/NavIcon";
 import { getCollections, getReferences } from "../spiritual/api";
 import { passageLabel } from "../spiritual/references";
 import { activityLabels, getHistory, getSummary, pageSize, recordScripture } from "./api";
@@ -15,6 +16,9 @@ const sections = {
   resumen: "Resumen", diario: "Diario espiritual", notas: "Mis notas", discursos: "Discursos", preguntas: "Mis preguntas",
   historial: "Historial", objetivos: "Mis objetivos", recordatorios: "Recordatorios",
 } as const;
+const primarySections = ["discursos", "diario", "preguntas", "lectura", "notas"] as const;
+const moreSections = ["resumen", "historial", "objetivos", "recordatorios"] as const;
+
 const sectionHelp: Record<keyof typeof sections, string> = {
   resumen: "Retomá tus entradas, notas y preguntas pendientes, y revisá el avance de tus objetivos.",
   diario: "Anotá en privado lo que aprendiste, sentiste o querés recordar de tu estudio. Podés vincular escrituras o colecciones.",
@@ -135,17 +139,35 @@ export default function StudyWorkspace({ path, notesRevision, onRemindersChange 
   path: string; notesRevision: number; onRemindersChange: () => void;
 }) {
   const [page, id] = path.split("/");
-  const section = Object.hasOwn(sections, page) ? page as keyof typeof sections : "resumen";
+  const section = Object.hasOwn(sections, page) ? page as keyof typeof sections : "discursos";
   const kind = Object.hasOwn(entryKinds, section) ? entryKinds[section as keyof typeof entryKinds] : undefined;
   const recordId = /^[0-9a-f-]{36}$/i.test(id ?? "") ? id : undefined;
   const referenceId = section === "notas" && /^[1-9][0-9]{0,9}$/.test(id ?? "") && Number(id) <= 2_147_483_647
     ? Number(id) : undefined;
   const library = useStudyQuery(loadLibrary);
+  function studyLink(key: keyof typeof sections) {
+    return <a className="feed-action" key={key} aria-current={key === section ? "page" : undefined}
+      href={`#mi-estudio/${key}`}>{sections[key]}</a>;
+  }
+
   return <>
-    <nav className="community-sections study-sections" aria-label="Secciones de Mi estudio">
-      <a className="feed-action" href="#mi-estudio/lectura">Planes de lectura</a>
-      {Object.entries(sections).map(([key, label]) => <a className="feed-action" key={key}
-        aria-current={key === section ? "page" : undefined} href={`#mi-estudio/${key}`}>{label}</a>)}
+    <nav className="community-sections study-sections study-navigation" aria-label="Secciones de Mi estudio">
+      {primarySections.map((key) => key === "lectura" ? (
+        <a className="feed-action" key={key} href="#mi-estudio/lectura" target="_blank" rel="noopener"
+          title="Abre en una pestaña nueva">
+          Planes de lectura <NavIcon name="abrir-pestana" />
+          <span className="sr-only"> (abre en una pestaña nueva)</span>
+        </a>
+      ) : studyLink(key))}
+      <details className="study-more" onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}>
+        <summary className="feed-action"><NavIcon name="menu" /> Más</summary>
+        <div className="study-more-links">{moreSections.map(studyLink)}</div>
+      </details>
     </nav>
     <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title" aria-describedby="study-section-help">
       <h2 id="personal-study-title">{sections[section]}</h2>
