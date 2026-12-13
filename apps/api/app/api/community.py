@@ -16,6 +16,7 @@ from app.community.service import (
     CommunityRuleError, DuplicateUnitName, create_unit, get_own_memberships, list_active_units,
     edit_unit, normalized_name_key, list_review_requests, request_membership, review_membership,
 )
+from app.community.suggestions import suggested_units
 from app.core.database import get_db
 from app.models.community import CommunitySector, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus, UserSession
@@ -58,6 +59,11 @@ def get_my_units(session: UserSession = Depends(get_current_session), db: Sessio
 @router.get("/units", response_model=list[UnitResponse])
 def get_units(db: Session = Depends(get_db)):
     return [_unit(unit) for unit in list_active_units(db)]
+
+
+@router.get("/units/suggested", response_model=list[UnitResponse])
+def get_suggested_units(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    return [_unit(unit) for unit in suggested_units(db, session.account_id)]
 
 
 @router.post("/units", response_model=UnitCreatedResponse, status_code=status.HTTP_201_CREATED)

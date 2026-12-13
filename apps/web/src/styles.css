@@ -1638,6 +1638,24 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   overflow-wrap: anywhere;
 }
 .home-sidebar h2 { margin: 0 0 .6rem; color: var(--fs-color-navy); font-size: 1rem; }
+.home-sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: .35rem; }
+.home-sidebar-heading h2 { margin-bottom: 0; }
+.home-sidebar-info {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--fs-radius-sm);
+  background: transparent;
+  color: var(--fs-color-primary-hover);
+}
+.home-sidebar-info:hover, .home-sidebar-info[aria-expanded="true"] { background: var(--fs-color-primary-soft); }
+.home-sidebar .home-sidebar-help { margin-block: .3rem .5rem; line-height: 1.5; }
+@media (pointer: coarse) {
+  .home-sidebar-info { flex-basis: 44px; min-height: 44px; }
+}
 .home-sidebar p, .home-sidebar small { margin: 0; color: var(--fs-color-text-secondary); font-size: .78rem; }
 .home-sidebar small { display: block; margin-top: .2rem; font-weight: 400; }
 .home-sidebar ul { margin: 0; padding: 0; list-style: none; }
