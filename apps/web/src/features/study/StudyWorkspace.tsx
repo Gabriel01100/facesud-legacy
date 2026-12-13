@@ -7,6 +7,7 @@ import { activityLabels, getHistory, getSummary, pageSize, recordScripture } fro
 import type { Activity, Entry, EntryKind } from "./api";
 import StudyEntries, { entryTitle } from "./StudyEntries";
 import type { Library } from "./StudyEntries";
+import StudyJournal from "./StudyJournal";
 import StudyGoals from "./StudyGoals";
 import StudyReminders from "./StudyReminders";
 import StudyTalks from "./StudyTalks";
@@ -29,7 +30,7 @@ const sectionHelp: Record<keyof typeof sections, string> = {
   objetivos: "Definí una meta de estudio y registrá tus avances. Por ejemplo, completar cinco sesiones de lectura.",
   recordatorios: "Programá avisos dentro de nexud para retomar tu estudio. Elegí la fecha, la hora y si querés repetirlos.",
 };
-const entryKinds = { diario: "journal", notas: "note", preguntas: "question" } as const;
+const entryKinds = { notas: "note", preguntas: "question" } as const;
 const entrySections = { journal: "diario", note: "notas", question: "preguntas" } as const;
 
 async function loadLibrary(signal: AbortSignal): Promise<Library> {
@@ -169,7 +170,9 @@ export default function StudyWorkspace({ path, notesRevision, onRemindersChange 
         <div className="study-more-links">{moreSections.map(studyLink)}</div>
       </details>
     </nav>
-    <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title" aria-describedby="study-section-help">
+    {section === "diario" ? <QueryState result={library}>{(data) =>
+      <StudyJournal library={data} initialEntryId={recordId} />
+    }</QueryState> : <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title" aria-describedby="study-section-help">
       <h2 id="personal-study-title">{sections[section]}</h2>
       <p id="study-section-help" className="workspace-panel-copy">{sectionHelp[section]}</p>
       {section === "discursos" && <StudyTalks selection={id === "nuevo" ? id : recordId} />}
@@ -179,6 +182,6 @@ export default function StudyWorkspace({ path, notesRevision, onRemindersChange 
         kind ? <StudyEntries kind={kind} library={data} initialEntryId={recordId} referenceId={referenceId} notesRevision={notesRevision} />
           : section === "historial" ? <History library={data} notesRevision={notesRevision} /> : <Summary library={data} notesRevision={notesRevision} />
       }</QueryState>}
-    </section>
+    </section>}
   </>;
 }

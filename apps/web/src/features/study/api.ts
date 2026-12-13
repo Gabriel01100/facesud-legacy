@@ -54,8 +54,8 @@ export const saveEntry = (draft: EntryDraft, id?: string) =>
   request<Entry>(id ? `entries/${id}` : "entries", json(id ? "PUT" : "POST", draft));
 export const deleteEntry = (id: string) => request<void>(`entries/${id}`, { method: "DELETE" });
 
-export function getHistory(filters: { kind: string; start: string; end: string; offset: number }, signal: AbortSignal) {
-  const query = new URLSearchParams({ offset: String(filters.offset), limit: String(pageSize + 1) });
+export function getHistory(filters: { kind: string; start: string; end: string; offset: number }, signal: AbortSignal, limit = pageSize + 1) {
+  const query = new URLSearchParams({ offset: String(filters.offset), limit: String(limit) });
   if (filters.kind) query.set("kind", filters.kind);
   if (filters.start) query.set("start", filters.start);
   if (filters.end) query.set("end", filters.end);

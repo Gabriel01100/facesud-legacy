@@ -1,4 +1,6 @@
 const icons = {
+  candado: "M6 10h12v10H6z M8 10V7a4 4 0 1 1 8 0v3 M12 14v2",
+  escribir: "M4 16l11-11 4 4L8 20H4z M13 7l4 4",
   "abrir-pestana": "M13 5h6v6 M19 5l-8 8 M17 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5",
   menu: "M4 6h16 M4 12h16 M4 18h16",
   amistades: "M3 21v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2 M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M19 8v6 M16 11h6",
