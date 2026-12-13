@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { apiUrl, authenticatedFetch } from "../api/client";
+import PhotoViewer from "./PhotoViewer";
 
-export default function PrivateImage({
-  url, alt, width, height,
-}: { url: string; alt: string; width?: number; height?: number }) {
+type PrivateImageProps = { url: string; alt: string; width?: number; height?: number; zoomable?: boolean };
+
+export default function PrivateImage(props: PrivateImageProps) {
+  return <PrivateImageContent key={props.url} {...props} />;
+}
+
+function PrivateImageContent({ url, alt, width, height, zoomable }: PrivateImageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
   const [failed, setFailed] = useState(false);
   const [src, setSrc] = useState("");
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -31,30 +38,39 @@ export default function PrivateImage({
 
   useEffect(() => {
     if (!shouldLoad) return;
-    let active = true;
+    const request = new AbortController();
     let objectUrl = "";
-    void authenticatedFetch(apiUrl(url))
+    void authenticatedFetch(apiUrl(url), { signal: request.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("No se pudo cargar la imagen.");
         const blob = await response.blob();
         objectUrl = URL.createObjectURL(blob);
-        if (active) setSrc(objectUrl);
+        if (!request.signal.aborted) setSrc(objectUrl);
         else URL.revokeObjectURL(objectUrl);
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (!request.signal.aborted) setFailed(true);
       });
     return () => {
-      active = false;
+      request.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [url, shouldLoad]);
 
+  const picture = <img className="feed-post-image" src={src || undefined} alt={alt} width={width} height={height}
+    onError={() => { setFailed(true); setViewerOpen(false); }} />;
+
   return (
     <div ref={containerRef} className="feed-image-frame">
-      {src
-        ? <img className="feed-post-image" src={src} alt={alt} width={width} height={height} />
+      {src && !failed
+        ? zoomable ? <button ref={trigger} className="photo-viewer-trigger" type="button" aria-haspopup="dialog"
+            aria-label={alt ? `Ampliar ${alt.toLocaleLowerCase("es")}` : "Ampliar foto"} title="Ampliar foto"
+            onClick={() => setViewerOpen(true)}>{picture}</button> : picture
         : <div className="feed-image-loading" role="status">{failed ? "No se pudo cargar la imagen." : shouldLoad ? "Cargando imagen…" : "Imagen"}</div>}
+      {viewerOpen && <PhotoViewer src={src} alt={alt || "Foto ampliada"} onClose={() => {
+        setViewerOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }} />}
     </div>
   );
 }

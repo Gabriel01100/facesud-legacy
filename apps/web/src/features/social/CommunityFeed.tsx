@@ -364,8 +364,8 @@ function Feed({
               </>}
               {post.images.length > 0 && (
                 <div className="feed-post-images">
-                  {post.images.map((image) => <div className="feed-image-item" key={image.id}>
-                    <PrivateImage {...image} alt="Imagen de la publicación" />
+                  {post.images.map((image, index) => <div className="feed-image-item" key={image.id}>
+                    <PrivateImage {...image} alt={`Foto ${index + 1} de la publicación`} zoomable />
                     {!post.is_mine && <ReportControl kind="image" id={image.id} />}
                   </div>)}
                 </div>

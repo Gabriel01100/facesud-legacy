@@ -37,7 +37,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
         <header className="profile-summary">
           {profile.avatar_url && (
             <div className="community-profile-avatar">
-              <PrivateImage url={profile.avatar_url} alt="" width={72} height={72} />
+              <PrivateImage url={profile.avatar_url} alt="Foto de perfil" width={72} height={72} zoomable />
             </div>
           )}
           <div>

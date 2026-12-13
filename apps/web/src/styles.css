@@ -1659,6 +1659,7 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .profile-activity .feed-post > time { color: var(--fs-color-text-secondary); font-size: .8rem; }
 .profile-activity .feed-post > .feed-action { margin-top: .75rem; }
 .profile-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(135px, 100%), 1fr)); gap: .65rem; }
+.profile-gallery-item { display: grid; align-content: start; gap: .35rem; min-width: 0; }
 .profile-gallery-tile { display: block; min-width: 0; border-radius: var(--fs-radius-md); overflow: hidden; }
 .profile-gallery-tile .feed-image-frame { aspect-ratio: 1; height: auto; min-height: 0; }
 .profile-gallery-tile .feed-post-image { display: block; width: 100%; height: 100%; object-fit: cover; }
