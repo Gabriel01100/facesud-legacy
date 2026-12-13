@@ -293,7 +293,7 @@ La lectura de conversaciones admite `before` para historial y `after` para recup
 
 - `GET /api/v1/community/units/{unit_id}/events` lista los próximos eventos de la unidad y de sus superiores activos. Requiere acceso vigente a la unidad seleccionada; cada elemento incluye la unidad de origen y las preferencias del solicitante.
 - `POST /api/v1/community/units/{unit_id}/events` requiere CSRF, permiso de revisión comunitaria y acceso vigente a la unidad. Recibe `title`, `event_type`, `starts_at` (fecha futura ISO 8601 con zona horaria) y `presiding_authority`. El evento se almacena una vez y aparece en las agendas descendientes activas.
-- `PUT /api/v1/community/events/{event_id}/response` requiere CSRF y acceso al evento vigente. Guarda `attendance` (`accepted`, `declined` o `null`) y `reminder_enabled` (booleano, independiente de la asistencia). La preferencia es privada y única por cuenta y evento.
+- `PUT /api/v1/community/events/{event_id}/response` requiere CSRF y acceso al evento vigente. Guarda `attendance` (`accepted`, `declined` o `null`) y `reminder_enabled` (booleano, independiente de la asistencia). La preferencia es única por cuenta y evento. Solo se comparte la asistencia aceptada con autorización explícita.
 - `GET /api/v1/community/events/reminders` devuelve los eventos todavía accesibles que empiezan en las próximas 24 horas y cuyo recordatorio activó la cuenta. La consulta no renueva la inactividad de la sesión. El recordatorio se muestra dentro de la aplicación.
 
 ### Espiritualidad
@@ -423,3 +423,10 @@ Las operaciones bajo `/api/v1/admin` reutilizan la sesión y la protección CSRF
 `POST /api/v1/profile/report/{kind}/{source_id}` reporta un perfil ya visible desde su fuente autorizada. El endpoint de reportes admite además `image` (imagen de una publicación accesible) y `sector` (sector de una unidad del usuario). `minor_safety` genera prioridad sensible. `POST /api/v1/community/membership-requests/{id}/reply` acepta un mensaje breve exclusivamente del solicitante cuando el caso requiere información adicional. `GET /api/v1/notifications/warnings` devuelve advertencias del titular sin datos de operadores.
 
 El inventario de rutas, permisos y alcance figura en [Panel interno](../product/ADMIN_PANEL.md).
+
+### Temas de clase, actividades y discursos
+
+- `GET` y `POST /api/v1/community/units/{unit_id}/sectors/{sector_id}/classes` listan y comparten temas por sector. Requieren acceso vigente a la unidad y una asignación al espacio de clase de ese sector. Cada tema tiene título, fecha de clase y texto opcional. `DELETE /classes/{topic_id}` requiere autoría. La asignación a otro sector no habilita estos temas.
+- Los revisores con acceso vigente a la unidad administran asignaciones en `GET` y `POST /classes/members` y `DELETE /classes/members/{account_id}`. El alta usa un @usuario con acceso a la unidad. El permiso de revisión habilita la gestión de accesos. Para leer temas, también se requiere una asignación explícita.
+- La agenda conserva las rutas `/events`. La respuesta a una actividad admite `share_attendance`, falso por defecto. Solo las confirmaciones compartidas exponen el nombre visible o @usuario en la agenda, sujeto al acceso vigente y los bloqueos. Los recordatorios siguen siendo privados.
+- `GET` y `POST /api/v1/spiritual/study/talks` listan y crean discursos privados. `GET`, `PUT` y `DELETE /talks/{id}` operan exclusivamente sobre discursos del titular. Se guardan el título, la fecha opcional, pensamientos, el texto y las fuentes en orden. Cada fuente admite una nota propia y apunta a una escritura del catálogo o a un enlace HTTPS oficial.

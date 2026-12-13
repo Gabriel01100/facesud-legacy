@@ -78,3 +78,17 @@ export const getDueReminders = (signal: AbortSignal) => request<Reminder[]>("rem
 export const saveReminder = (draft: ReminderDraft, id?: string) =>
   request<Reminder>(id ? `reminders/${id}` : "reminders", json(id ? "PUT" : "POST", draft));
 export const deleteReminder = (id: string) => request<void>(`reminders/${id}`, { method: "DELETE" });
+
+export type TalkSource =
+  | { kind: "scripture"; reference_id: number; note: string }
+  | { kind: "resource"; title: string; url: string; note: string };
+export type TalkDraft = { title: string; talk_date: string | null; thoughts: string; body: string; sources: TalkSource[] };
+export type Talk = TalkDraft & { id: string };
+export type TalkSummary = Pick<Talk, "id" | "title" | "talk_date">;
+
+export const getTalks = (offset: number, signal: AbortSignal) =>
+  request<TalkSummary[]>(`talks?offset=${offset}&limit=${pageSize + 1}`, { signal });
+export const getTalk = (id: string, signal: AbortSignal) => request<Talk>(`talks/${id}`, { signal });
+export const saveTalk = (draft: TalkDraft, id?: string) =>
+  request<Talk>(id ? `talks/${id}` : "talks", json(id ? "PUT" : "POST", draft));
+export const deleteTalk = (id: string) => request<void>(`talks/${id}`, { method: "DELETE" });

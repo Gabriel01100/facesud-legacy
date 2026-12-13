@@ -68,10 +68,10 @@ function currentWorkspaceView() {
   if (publication) return { id: "inicio" as const, name: "Inicio", postId: publication[1] };
   if (id === "comunidad/vinculaciones") return { id: "comunidad" as const, name: "Comunidad", showMemberships: true };
   if (id === "comunidad/administracion") return { id: "comunidad" as const, name: "Comunidad", showAdministration: true };
-  const activity = /^comunidad\/(eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
+  const activity = /^comunidad\/(actividades|eventos|unidad)\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/i.exec(id);
   if (activity) return {
     id: "comunidad" as const, name: "Comunidad", activityUnit: activity[2],
-    activitySector: activity[3], showEvents: activity[1] === "eventos",
+    activitySector: activity[3], showEvents: activity[1].toLowerCase() !== "unidad",
   };
   const conversation = /^mensajes\/conversacion\/([0-9a-f-]{36})$/i.exec(id);
   if (conversation) return { id: "mensajes" as const, name: "Mensajes", conversationId: conversation[1] };

@@ -20,6 +20,7 @@ from app.api.interactions import router as interactions_router
 from app.api.profiles import router as profiles_router
 from app.api.spiritual import router as spiritual_router
 from app.api.study import router as study_router
+from app.api.sector_classes import router as sector_classes_router
 from app.api.reading import router as reading_router
 from app.core.config import settings
 from app.core.web import mount_web
@@ -57,6 +58,7 @@ app.include_router(auth_router)
 app.include_router(accounts_router)
 app.include_router(profiles_router)
 app.include_router(community_router)
+app.include_router(sector_classes_router)
 app.include_router(events_router)
 app.include_router(posts_router)
 app.include_router(media_router)

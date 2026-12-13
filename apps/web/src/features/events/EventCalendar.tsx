@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { createEvent, formatEventTime, getEvents, saveEventResponse } from "./api";
-import type { CommunityEvent, EventPreference } from "./api";
+import type { CommunityEvent, EventPreference, EventResult } from "./api";
 import { useUpcomingEvents } from "./useUpcomingEvents";
 
 function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorId?: string; onCreate: (event: CommunityEvent) => void }) {
@@ -31,7 +31,7 @@ function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorI
       onCreate(created);
       setOpen(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo crear el evento.");
+      setError(cause instanceof Error ? cause.message : "No se pudo crear la actividad.");
     } finally {
       setBusy(false);
     }
@@ -41,7 +41,7 @@ function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorI
     <>
       <button className="feed-action" type="button" aria-expanded={open} aria-controls="new-event"
         disabled={busy} onClick={() => { setOpen(!open); setError(""); }}>
-        {open ? "Cerrar formulario" : "Crear evento"}
+        {open ? "Cerrar formulario" : "Crear actividad"}
       </button>
       <div id="new-event" hidden={!open}>
         {open && (
@@ -56,7 +56,7 @@ function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorI
             <label htmlFor="event-authority">Autoridad que preside</label>
             <input id="event-authority" name="presiding_authority" maxLength={120} required disabled={busy} />
             {error && <p className="feedback error" role="alert">{error}</p>}
-            <button className="primary-button" disabled={busy}>{busy ? "Publicando…" : "Publicar evento"}</button>
+            <button className="primary-button" disabled={busy}>{busy ? "Publicando…" : "Publicar actividad"}</button>
           </form>
         )}
       </div>
@@ -64,7 +64,7 @@ function EventCreation({ unitId, sectorId, onCreate }: { unitId: string; sectorI
   );
 }
 
-function EventCard({ event, onChange }: { event: CommunityEvent; onChange: (id: string, preference: EventPreference) => void }) {
+function EventCard({ event, onChange }: { event: CommunityEvent; onChange: (id: string, preference: EventResult) => void }) {
   const [pending, setPending] = useState<EventPreference>();
   const [error, setError] = useState("");
   const preference = pending ?? event;
@@ -87,17 +87,29 @@ function EventCard({ event, onChange }: { event: CommunityEvent; onChange: (id: 
       <h3 id={`event-${event.id}`}>{event.title}</h3>
       <p className="event-meta">{event.event_type} · {event.unit_name}</p>
       <p className="event-meta">Preside {event.presiding_authority}</p>
+      <details className="event-attendees">
+        <summary>Asistencia compartida ({event.accepted_names.length})</summary>
+        {event.accepted_names.length ? <ul>{event.accepted_names.map((name, index) =>
+          <li key={index}>{name}</li>)}</ul> : <p>Todavía nadie compartió su asistencia.</p>}
+      </details>
       <fieldset disabled={pending !== undefined} className="event-preferences">
         <legend>Tu respuesta</legend>
         <div className="event-rsvp">
-          <button className="feed-action" type="button" aria-pressed={event.attendance === "accepted"}
-            onClick={() => void save({ attendance: "accepted", reminder_enabled: event.reminder_enabled })}>Aceptar</button>
+          <button className="feed-action" type="button" aria-pressed={event.attendance === "accepted" && event.share_attendance}
+            onClick={() => void save({ attendance: "accepted", reminder_enabled: event.reminder_enabled, share_attendance: true })}>Aceptar y compartir</button>
           <button className="feed-action" type="button" aria-pressed={event.attendance === "declined"}
-            onClick={() => void save({ attendance: "declined", reminder_enabled: event.reminder_enabled })}>Declinar</button>
+            onClick={() => void save({ attendance: "declined", reminder_enabled: event.reminder_enabled, share_attendance: false })}>Declinar</button>
         </div>
+        <small>Al compartir, tu nombre aparece para quienes pueden ver esta actividad.</small>
+        <button className="text-button" type="button"
+          disabled={event.attendance === "accepted" && !event.share_attendance}
+          onClick={() => void save({
+            attendance: "accepted", reminder_enabled: event.reminder_enabled, share_attendance: false,
+          })}>{event.attendance === "accepted" && !event.share_attendance ? "Aceptaste en privado"
+              : event.share_attendance ? "Ocultar mi asistencia" : "Aceptar en privado"}</button>
         <label className="event-reminder-option">
           <input type="checkbox" checked={preference.reminder_enabled}
-            onChange={(change) => void save({ attendance: event.attendance, reminder_enabled: change.target.checked })} />
+            onChange={(change) => void save({ attendance: event.attendance, reminder_enabled: change.target.checked, share_attendance: event.share_attendance })} />
           Recibir recordatorio en nexud
         </label>
       </fieldset>
@@ -127,10 +139,10 @@ export default function EventCalendar({ unitId, sectorId, canCreate, onPreferenc
 
   return (
     <section className="workspace-panel event-calendar" aria-labelledby="calendar-title">
-      <h2 id="calendar-title">Próximos eventos</h2>
+      <h2 id="calendar-title">Próximas actividades</h2>
       {canCreate && events && <EventCreation unitId={unitId} sectorId={sectorId} onCreate={(event) => {
         setEvents((current) => [...(current ?? []), event].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)));
-        setNotice("Evento publicado.");
+        setNotice("Actividad publicada.");
       }} />}
       {notice && <p className="feedback success" role="status">{notice}</p>}
       {error ? (
@@ -138,8 +150,8 @@ export default function EventCalendar({ unitId, sectorId, canCreate, onPreferenc
           <p className="feedback error" role="alert">{error}</p>
           <button className="feed-action" type="button" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Reintentar</button>
         </>
-      ) : !events ? <p className="workspace-panel-copy" role="status">Cargando eventos…</p>
-        : upcoming.length === 0 ? <p className="workspace-panel-copy">No hay próximos eventos en esta comunidad.</p>
+      ) : !events ? <p className="workspace-panel-copy" role="status">Cargando actividades…</p>
+        : upcoming.length === 0 ? <p className="workspace-panel-copy">No hay próximas actividades en esta comunidad.</p>
         : <div className="event-list">{upcoming.map((event) => <EventCard key={event.id} event={event} onChange={(id, preference) => {
           setEvents((current) => current?.map((item) => item.id === id ? { ...item, ...preference } : item));
           onPreferencesChange();
