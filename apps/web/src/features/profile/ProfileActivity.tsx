@@ -72,9 +72,11 @@ function ActivityPages<T extends { id: string }, Cursor>({ load, empty, children
 
 function PostImages({ post, gallery = false }: { post: Post; gallery?: boolean }) {
   return post.images.map((image, index) => {
-    const photo = <PrivateImage key={image.id} {...image} alt={gallery ? "" : "Foto de la publicación"} />;
-    return gallery ? <a className="profile-gallery-tile" key={image.id} href={postUrl(post.id)}
-      aria-label={`Ver foto ${index + 1} de la publicación del ${dateFormat.format(new Date(post.created_at))}`}>{photo}</a> : photo;
+    const photo = <PrivateImage key={image.id} {...image} alt={`Foto ${index + 1} de la publicación`} zoomable />;
+    return gallery ? <div className="profile-gallery-item" key={image.id}>
+      <div className="profile-gallery-tile">{photo}</div>
+      <a className="text-button" href={postUrl(post.id)}>Ver publicación</a>
+    </div> : photo;
   });
 }
 
