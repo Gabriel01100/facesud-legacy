@@ -95,6 +95,9 @@ h1 span { color: var(--fs-color-primary); }
 .note-icon { color: var(--fs-color-primary); font-size: 18px; }
 .intro-note p { margin: 0; color: #84919a; font-size: 11px; line-height: 1.7; }
 .auth-card { width: 100%; padding: 34px; border: 1px solid var(--fs-color-border); border-radius: 20px; background: #fff; box-shadow: 0 18px 55px rgba(23, 47, 67, .06); }
+.session-check { width: min(100%, 360px); margin: auto; text-align: center; }
+.session-check p { margin: 0; line-height: 1.5; }
+.session-check button { margin-top: .8rem; }
 .card-heading h2, .signed-in h2 { margin: 10px 0 8px; color: var(--fs-color-navy); font-size: 27px; letter-spacing: -.045em; }
 .card-heading p, .signed-in p { margin: 0; color: var(--fs-color-text-secondary); font-size: 13px; line-height: 1.6; }
 .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 25px 0 23px; padding: 4px; border-radius: 10px; background: var(--fs-color-background); }

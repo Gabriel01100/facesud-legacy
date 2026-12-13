@@ -29,6 +29,7 @@ import Friendships from "./features/friends/Friendships";
 import NotificationInbox from "./features/notifications/NotificationInbox";
 
 type ApiState = "loading" | "connected" | "error";
+type SessionCheck = "checking" | "ready" | "unavailable";
 type AuthMode = "login" | "register" | "verify" | "reset-request" | "reset-confirm";
 type Account = { id: string; email: string; username: string | null };
 
@@ -127,6 +128,7 @@ export default function App() {
     return "login";
   });
   const [account, setAccount] = useState<Account | null>(null);
+  const [sessionCheck, setSessionCheck] = useState<SessionCheck>(() => mode === "login" ? "checking" : "ready");
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
   const [email, setEmail] = useState("");
@@ -157,33 +159,44 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("token")) {
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    }
     let active = true;
+    void getApiHealth().then(() => {
+      if (active) setApiState("connected");
+    }).catch(() => {
+      if (active) setApiState("error");
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (sessionCheck !== "checking") return;
+    const request = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => request.abort(), 60_000);
     void (async () => {
       try {
-        await getApiHealth();
-        if (active) setApiState("connected");
-      } catch {
-        if (active) setApiState("error");
-      }
-
-      if (new URLSearchParams(window.location.search).has("token")) {
-        window.history.replaceState({}, "", window.location.pathname);
-        return;
-      }
-      if (window.location.pathname === "/invite" || window.location.pathname.endsWith("/reset-password")) return;
-
-      try {
-        const response = await authenticatedFetch(`${AUTH_URL}/me`);
+        const response = await authenticatedFetch(`${AUTH_URL}/me`, { signal: request.signal });
+        if (!response.ok && response.status !== 401) throw new Error("No se pudo comprobar la sesión.");
         if (response.ok) {
           const currentAccount = (await response.json()) as Account;
           if (active) setAccount(currentAccount);
         }
+        if (active) setSessionCheck("ready");
       } catch {
-        // The login form remains available when there is no active session.
+        if (active) setSessionCheck("unavailable");
+      } finally {
+        window.clearTimeout(timeout);
       }
     })();
-    return () => { active = false; };
-  }, []);
+    return () => {
+      active = false;
+      request.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [sessionCheck]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -465,6 +478,15 @@ export default function App() {
             {view.id === "configuracion" && <ProfileEditor />}
             {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} onDeleted={accountDeleted} />}
           </div>
+        </section>
+      ) : sessionCheck !== "ready" ? (
+        <section className="auth-card session-check" aria-label="Estado de la sesión">
+          {sessionCheck === "checking"
+            ? <p role="status">Comprobando sesión…</p>
+            : <>
+                <p role="alert">No pudimos comprobar tu sesión. Revisá la conexión y volvé a intentar.</p>
+                <button className="feed-action" type="button" onClick={() => setSessionCheck("checking")}>Reintentar</button>
+              </>}
         </section>
       ) : (
         <section className="auth-layout">
