@@ -56,4 +56,6 @@ El feed consulta cambios de comentarios y reacciones cada cinco segundos en una 
 
 Espiritualidad agrupa escritura del día, exploración, favoritos, colecciones y publicaciones espirituales propias. Las referencias usan el mismo componente visual en Espiritualidad, el feed y la cola de moderación. El enlace abre la Biblioteca del Evangelio y la reflexión del autor tiene una etiqueta propia.
 
-Inicio reutiliza la escritura del día de Espiritualidad con acceso rápido para guardar y compartir. El sistema visual compartido distingue los CTA principales rellenos, los secundarios con borde y las acciones destructivas. Se mantiene la paleta de FaceSud, el foco visible y los estados deshabilitados claros. El compositor admite publicaciones con texto, imágenes o ambos y conserva el borrador si la carga falla.
+Inicio reutiliza la escritura del día de Espiritualidad con acceso rápido para guardar y compartir. La portada usa el texto, la edición y la fecha que entrega la API, con una imagen panorámica decorativa. El compositor admite publicaciones con texto, imágenes o ambos y conserva el borrador si la carga falla.
+
+El tema de las pantallas interiores vive en `src/workspaceTheme.css`. Sus tokens reúnen la paleta de nexud, la tipografía editorial de los títulos y las superficies cálidas. El tema se aplica al espacio autenticado. El acceso usa sus estilos propios y Mi diario conserva su paleta y tipografía. La barra superior reutiliza el logo `public/nexud-n.svg` y da acceso a las secciones de cuenta desde el menú del avatar.

@@ -1,4 +1,10 @@
 const icons = {
+  desplegar: "M6 9l6 6 6-6",
+  calendario: "M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16",
+  guardar: "M6 4h12v17l-6-4-6 4z",
+  compartir: "M12 15V3 M8 7l4-4 4 4 M7 10H5v11h14V10h-2",
+  foto: "M3 5h18v14H3z M3 16l5-4 4 3 3-2 6 4 M16 9h.01",
+  corazon: "M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7z",
   candado: "M6 10h12v10H6z M8 10V7a4 4 0 1 1 8 0v3 M12 14v2",
   escribir: "M4 16l11-11 4 4L8 20H4z M13 7l4 4",
   "abrir-pestana": "M13 5h6v6 M19 5l-8 8 M17 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5",
