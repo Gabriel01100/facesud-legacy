@@ -13,7 +13,7 @@ from app.api.auth import _clear_session_cookie
 from app.api.dependencies.identity import get_current_session, identity_client_address, require_csrf_without_touch
 from app.api.schemas.identity import InvitationSummary, IssuedInvitation
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import db_session
 from app.identity.account_management import erase_account, lock_account, suspend_account, validate_current_password
 from app.identity.invitations import issue_invite, list_available_invites, revoke_invite
 from app.identity.rate_limit import consume_password_change_attempt
@@ -53,7 +53,7 @@ def _require_admin(session: UserSession):
 
 @router.delete("/me", status_code=204)
 def delete_my_account(data: DeleteOwnAccount, request: Request, response: Response,
-                      session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db),
+                      session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session,
                       storage: MediaStorage = Depends(get_media_storage)):
     retry = consume_password_change_attempt(
         db, ip_address=identity_client_address(request), email=session.account.email_normalized,
@@ -84,13 +84,13 @@ def _require_invite_admin(session: UserSession) -> None:
 
 
 @router.get("/admin/invitations", response_model=list[InvitationSummary])
-def admin_invitations(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def admin_invitations(session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require_invite_admin(session)
     return list_available_invites(db)
 
 
 @router.post("/admin/invitations", response_model=IssuedInvitation, status_code=201)
-def create_invitation(session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db)):
+def create_invitation(session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session):
     _require_invite_admin(session)
     if not (fresh_auth(session.created_at) or fresh_auth(session.admin_opened_at)):
         raise HTTPException(403, "Volvé a confirmar tu contraseña en el panel.")
@@ -104,7 +104,7 @@ def create_invitation(session: UserSession = Depends(require_csrf_without_touch)
 
 @router.delete("/admin/invitations/{invite_id}", status_code=204)
 def delete_invitation(
-    invite_id: UUID, session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db),
+    invite_id: UUID, session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session,
 ):
     _require_invite_admin(session)
     if not (fresh_auth(session.created_at) or fresh_auth(session.admin_opened_at)):
@@ -117,7 +117,7 @@ def delete_invitation(
 @router.get("/admin/accounts", response_model=list[AccountItem])
 def admin_accounts(q: str = Query("", max_length=320), offset: int = Query(0, ge=0, le=2_147_483_500),
                    limit: int = Query(25, ge=1, le=50), session: UserSession = Depends(get_current_session),
-                   db: Session = Depends(get_db)):
+                   db: Session = db_session):
     _require_admin(session)
     query = select(Account).order_by(Account.email_normalized, Account.id).offset(offset).limit(limit)
     if q.strip():
@@ -129,7 +129,7 @@ def admin_accounts(q: str = Query("", max_length=320), offset: int = Query(0, ge
 
 @router.post("/admin/accounts/{account_id}/actions", status_code=204)
 def admin_action(account_id: UUID, data: AdminAction,
-                 session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db),
+                 session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session,
                  storage: MediaStorage = Depends(get_media_storage)):
     _require_admin(session)
     if not (fresh_auth(session.created_at) or fresh_auth(session.admin_opened_at)):

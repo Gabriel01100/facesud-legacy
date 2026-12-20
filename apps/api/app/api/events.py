@@ -11,7 +11,7 @@ from app.api.dependencies.community import require_reviewer
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.community.access import has_unit_access
 from app.community.sectors import sector_in_unit
-from app.core.database import get_db
+from app.core.database import db_session
 from app.events.service import due_reminders, save_response, shared_attendees, unit_calendar, visible_events
 from app.models.community import OrganizationUnit
 from app.models.community_event import CommunityEvent, EventResponse
@@ -68,7 +68,7 @@ def _accessible_unit(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -> 
 
 @router.get("/units/{unit_id}/events", response_model=list[EventItem])
 def list_events(
-    unit_id: uuid.UUID, sector_id: uuid.UUID | None = None, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    unit_id: uuid.UUID, sector_id: uuid.UUID | None = None, session: UserSession = Depends(get_current_session), db: Session = db_session,
 ):
     _accessible_unit(db, session.account_id, unit_id)
     if sector_id is not None and db.scalar(sector_in_unit(sector_id, unit_id)) is None:
@@ -82,7 +82,7 @@ def list_events(
 @router.post("/units/{unit_id}/events", response_model=EventItem, status_code=201)
 def create_event(
     unit_id: uuid.UUID, data: EventCreate,
-    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    session: UserSession = Depends(require_csrf), db: Session = db_session,
 ):
     if data.sector_id is None:
         require_reviewer(session, db)
@@ -101,21 +101,21 @@ def create_event(
 @router.get("/events/upcoming", response_model=list[EventItem])
 def get_upcoming(
     limit: int = Query(default=5, ge=1, le=20), session: UserSession = Depends(get_passive_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     query = visible_events(session.account_id).where(CommunityEvent.starts_at > datetime.now(timezone.utc))
     return [_item(*row) for row in db.execute(query.limit(limit))]
 
 
 @router.get("/events/reminders", response_model=list[EventItem])
-def get_reminders(session: UserSession = Depends(get_passive_session), db: Session = Depends(get_db)):
+def get_reminders(session: UserSession = Depends(get_passive_session), db: Session = db_session):
     return [_item(*row) for row in db.execute(due_reminders(session.account_id, datetime.now(timezone.utc)))]
 
 
 @router.put("/events/{event_id}/response", response_model=EventResponseItem)
 def respond(
     event_id: uuid.UUID, data: EventPreference,
-    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    session: UserSession = Depends(require_csrf), db: Session = db_session,
 ):
     exists = db.execute(visible_events(session.account_id).where(
         CommunityEvent.id == event_id, CommunityEvent.starts_at > datetime.now(timezone.utc),

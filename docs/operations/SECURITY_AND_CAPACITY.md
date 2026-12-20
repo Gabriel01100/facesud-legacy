@@ -41,3 +41,18 @@ Usé PostgreSQL 17, dos procesos de Uvicorn y un generador HTTP en el mismo ento
 | Después de optimizar la consulta, pool de 24 conexiones totales y JIT desactivado para toda la sesión | 447 de 600 | 5.076 ms |
 
 El escenario local excedió la capacidad con ambas configuraciones. Las respuestas 503 revelaron saturación del pool, y la prueba parcial excluyó transferencia de imágenes, SMTP, mensajería y un proxy de producción. El criterio de 300 cuentas activas queda pendiente de la prueba sostenida en infraestructura equivalente a producción. El servicio de Render Free conserva su plan y el JIT se desactiva solo para Inicio.
+
+## Verificación antes de ampliar el piloto
+
+La API confirma las transacciones antes de responder. En una prueba de regresión, forzar un fallo de confirmación devolvía HTTP 201 para una publicación que no se guardaba. La misma prueba ahora devuelve HTTP 500 y comprueba que la publicación no quedó registrada.
+
+Las solicitudes que usan PostgreSQL esperan un turno asíncrono antes de entrar al pool de hilos. Esto permite que otras solicitudes terminen sus transacciones y liberen conexiones. Cada proceso admite hasta el tamaño del pool más el desborde configurado. Si se agota la espera, responde 503 con `Retry-After`. El chat distribuye sus sondeos y aumenta la espera cuando recibe errores temporales.
+
+La prueba mixta local usó PostgreSQL 17, Redis, un proceso de Uvicorn, archivos locales y un generador en el mismo entorno de 2 vCPU. La base contenía 300 cuentas sintéticas, 10.000 publicaciones y 3.000 comentarios. Las dos rondas combinaron sesión, Inicio, sugerencias, reacciones y comentarios, chat, lectura de fotos y publicaciones con texto y fotos. Las cuentas se incorporaron durante 15 segundos y la simulación usó pausas de 4 a 6 segundos entre ciclos. Si una apertura de Inicio falló, se omitieron las consultas de interacciones de esa página, por lo que los totales difieren.
+
+| Cuentas simuladas | Solicitudes exitosas antes | Solicitudes exitosas después | p95 de Inicio antes → después, incluyendo errores |
+| --- | ---: | ---: | ---: |
+| 100 | 612 de 856 | 1.004 de 1.004 | 5.301 ms → 230 ms |
+| 300 | 472 de 2.194 | 1.736 de 2.454 | 12.511 ms → 2.450 ms |
+
+La ronda de 300 cuentas todavía produjo 503. Con dos procesos en el mismo entorno, Inicio respondió correctamente a 176 de 300 solicitudes y su p95 subió a 11.322 ms. Para validar 300 cuentas para producción, repetir la prueba mixta durante 30 minutos desde fuera de la API de preproducción, con almacenamiento privado S3, SMTP de prueba y métricas de sus proveedores. Comprobar también el registro por invitación desde una red compartida. El límite vigente es de cinco intentos de registro por IP y por hora.

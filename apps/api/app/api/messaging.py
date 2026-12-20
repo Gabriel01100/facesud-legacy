@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
-from app.core.database import get_db
+from app.core.database import db_session
 from app.messaging.service import (
     accept_request, conversation_details, latest_seen_message, list_messages, list_requests, mark_messages_read, needs_birth_date,
     remove_request, request_contact, send_message,
@@ -42,7 +42,7 @@ class RequestPage(BaseModel):
 def get_requests(
     after: UUID | None = None, section: Literal["conversations", "requests"] | None = None,
     limit: int = Query(default=25, ge=1, le=50),
-    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    session: UserSession = Depends(get_current_session), db: Session = db_session,
 ) -> RequestPage:
     rows = list_requests(
         db, account_id=session.account_id, after=after, limit=limit + 1,
@@ -63,7 +63,7 @@ def get_requests(
 
 @router.get("/{request_id}", response_model=RequestItem)
 def get_conversation(
-    request_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    request_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session,
 ) -> RequestItem:
     row = conversation_details(db, session.account_id, request_id)
     if row is None:
@@ -74,7 +74,7 @@ def get_conversation(
 
 @router.post("", status_code=204)
 def send_request(
-    data: CreateRequest, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    data: CreateRequest, session: UserSession = Depends(require_csrf), db: Session = db_session,
 ) -> None:
     try:
         request_contact(db, sender_id=session.account_id, kind=data.kind, content_id=data.content_id)
@@ -84,7 +84,7 @@ def send_request(
 
 @router.put("/{request_id}/accept", status_code=204)
 def accept(
-    request_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    request_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session,
 ) -> None:
     if not accept_request(db, account_id=session.account_id, request_id=request_id):
         raise HTTPException(status_code=404, detail="Request not found.")
@@ -92,7 +92,7 @@ def accept(
 
 @router.delete("/{request_id}", status_code=204)
 def remove(
-    request_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    request_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session,
 ) -> None:
     remove_request(db, account_id=session.account_id, request_id=request_id)
 
@@ -129,7 +129,7 @@ def _message_item(message, viewer_id: UUID) -> MessageItem:
 def get_messages(
     request_id: UUID, before: UUID | None = None, after: UUID | None = None,
     forward: bool = False, limit: int = Query(default=30, ge=1, le=50),
-    session: UserSession = Depends(get_passive_session), db: Session = Depends(get_db),
+    session: UserSession = Depends(get_passive_session), db: Session = db_session,
 ) -> MessagePage:
     forward = forward or after is not None
     if before is not None and forward:
@@ -156,7 +156,7 @@ def get_messages(
 @router.post("/{request_id}/messages", response_model=MessageItem, status_code=201)
 def create_message(
     request_id: UUID, data: MessageCreate,
-    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    session: UserSession = Depends(require_csrf), db: Session = db_session,
 ) -> MessageItem:
     try:
         message = send_message(db, account_id=session.account_id, request_id=request_id, body=data.body)
@@ -174,7 +174,7 @@ class ReadMessages(BaseModel):
 @router.put("/{request_id}/messages/read", status_code=204)
 def mark_read(
     request_id: UUID, data: ReadMessages,
-    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    session: UserSession = Depends(require_csrf), db: Session = db_session,
 ) -> None:
     try:
         mark_messages_read(db, account_id=session.account_id, request_id=request_id, message_ids=data.message_ids)

@@ -25,11 +25,12 @@ from app.api.study import router as study_router
 from app.api.sector_classes import router as sector_classes_router
 from app.api.reading import router as reading_router
 from app.core.config import settings
+from app.core.database import database_lifespan
 from app.core.request_limits import RequestLimits
 from app.core.web import mount_web
 from app.models import comment as comment_models, community as community_models, media as media_models, post as post_models, profile_avatar as profile_avatar_models, reaction as reaction_models  # noqa: F401 — register domain tables
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=database_lifespan)
 
 
 @app.exception_handler(PoolTimeout)

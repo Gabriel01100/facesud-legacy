@@ -12,7 +12,7 @@ from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.study import StudyRoute
 from app.community.access import has_unit_access
 from app.community.sectors import sector_in_unit
-from app.core.database import get_db
+from app.core.database import db_session
 from app.models.community import CommunitySector, SectorClassMember, SectorClassTopic
 from app.models.identity import Account, AccountStatus, UserSession
 from app.models.profile import UserProfile
@@ -51,7 +51,7 @@ def topic_view(topic, name, username, viewer_id):
 
 @router.get("")
 def list_topics(unit_id: UUID, sector_id: UUID, offset: int = Query(0, ge=0, le=2_147_483_500),
-                session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+                session: UserSession = Depends(get_current_session), db: Session = db_session):
     accessible_sector(db, session, unit_id, sector_id)
     require_membership(db, session.account_id, sector_id)
     rows = db.execute(select(SectorClassTopic, UserProfile.display_name, UserProfile.username)
@@ -65,7 +65,7 @@ def list_topics(unit_id: UUID, sector_id: UUID, offset: int = Query(0, ge=0, le=
 
 @router.post("", status_code=201)
 def publish_topic(unit_id: UUID, sector_id: UUID, data: TopicDraft,
-                  session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+                  session: UserSession = Depends(require_csrf), db: Session = db_session):
     accessible_sector(db, session, unit_id, sector_id)
     account = db.scalar(select(Account).where(Account.id == session.account_id).with_for_update().execution_options(
         populate_existing=True,
@@ -84,7 +84,7 @@ def publish_topic(unit_id: UUID, sector_id: UUID, data: TopicDraft,
 
 @router.delete("/{topic_id:uuid}", status_code=204)
 def delete_topic(unit_id: UUID, sector_id: UUID, topic_id: UUID,
-                 session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+                 session: UserSession = Depends(require_csrf), db: Session = db_session):
     accessible_sector(db, session, unit_id, sector_id)
     require_membership(db, session.account_id, sector_id, lock=True)
     topic = db.scalar(select(SectorClassTopic).where(
@@ -98,7 +98,7 @@ def delete_topic(unit_id: UUID, sector_id: UUID, topic_id: UUID,
 
 @router.get("/members")
 def list_members(unit_id: UUID, sector_id: UUID, session: UserSession = Depends(get_current_session),
-                 db: Session = Depends(get_db)):
+                 db: Session = db_session):
     require_reviewer(session, db)
     accessible_sector(db, session, unit_id, sector_id)
     return [dict(row) for row in db.execute(
@@ -111,7 +111,7 @@ def list_members(unit_id: UUID, sector_id: UUID, session: UserSession = Depends(
 
 @router.post("/members", status_code=204)
 def add_member(unit_id: UUID, sector_id: UUID, data: MemberDraft, session: UserSession = Depends(require_csrf),
-               db: Session = Depends(get_db)):
+               db: Session = db_session):
     require_reviewer(session, db)
     accessible_sector(db, session, unit_id, sector_id, lock=True)
     account_id = db.scalar(select(UserProfile.account_id).join(Account, Account.id == UserProfile.account_id).where(
@@ -126,7 +126,7 @@ def add_member(unit_id: UUID, sector_id: UUID, data: MemberDraft, session: UserS
 
 @router.delete("/members/{account_id}", status_code=204)
 def remove_member(unit_id: UUID, sector_id: UUID, account_id: UUID,
-                  session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+                  session: UserSession = Depends(require_csrf), db: Session = db_session):
     require_reviewer(session, db)
     accessible_sector(db, session, unit_id, sector_id, lock=True)
     member = db.get(SectorClassMember, (sector_id, account_id), with_for_update=True)
