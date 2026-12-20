@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.community import can_review
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.core.database import get_db
+from app.core.database import db_session
 from app.models.admin import AdminAuditEvent
 from app.models.identity import UserSession
 from app.models.request_notification import RequestNoticeKind
@@ -40,7 +40,7 @@ def get_notifications(
     before: AwareDatetime | None = None,
     before_id: UUID | None = None,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> NotificationPage:
     if (before is None) != (before_id is None):
         raise HTTPException(status_code=422, detail="Both cursor values must be provided together.")
@@ -69,7 +69,7 @@ def get_notifications(
 
 
 @router.get("/warnings")
-def warnings(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def warnings(session: UserSession = Depends(get_current_session), db: Session = db_session):
     rows = db.execute(select(AdminAuditEvent.id, AdminAuditEvent.reason, AdminAuditEvent.created_at).where(
         AdminAuditEvent.resource == "account", AdminAuditEvent.action == "warn",
         AdminAuditEvent.resource_id == session.account_id,
@@ -79,7 +79,7 @@ def warnings(session: UserSession = Depends(get_current_session), db: Session = 
 
 @router.put("/{notification_id}/read", status_code=204)
 def read_notification(
-    notification_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+    notification_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session
 ) -> None:
     if not mark_read(
         db, recipient_id=session.account_id, notification_id=notification_id, can_review_community=can_review(session, db),

@@ -14,7 +14,7 @@ from app.api.schemas.posts import (
     PostResponse,
 )
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import db_session
 from app.models.identity import UserSession
 from app.media.images import InvalidImageError, normalize_image
 from app.media.service import MediaRuleError, delete_post_images_for_owner, list_post_media, revise_post, store_post_image
@@ -40,7 +40,7 @@ def get_home_feed(
     before: AwareDatetime | None = None,
     before_id: uuid.UUID | None = None,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
@@ -75,7 +75,7 @@ def get_feed(
     friends_only: bool = False,
     mine_scriptures: bool = False,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
@@ -101,7 +101,7 @@ def get_feed(
 def get_post(
     post_id: uuid.UUID,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> PostResponse:
     viewer_id = session.account_id
     try:
@@ -121,7 +121,7 @@ def add_post(
     data: PostCreateRequest,
     response: Response,
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
@@ -160,7 +160,7 @@ def add_post_with_images(
     sector_id: Annotated[uuid.UUID | None, Form()] = None,
     audience: Annotated[PostAudience, Form()] = "community",
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage: MediaStorage = Depends(get_media_storage),
 ):
     if not 1 <= len(images) <= settings.media_max_post_images:
@@ -194,7 +194,7 @@ def edit_post(
     keep_image_ids: Annotated[list[uuid.UUID] | None, Form()] = None,
     images: Annotated[list[UploadFile] | None, File()] = None,
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage: MediaStorage = Depends(get_media_storage),
 ):
     keep = keep_image_ids or []
@@ -219,7 +219,7 @@ def remove_post(
     post_id: uuid.UUID,
     response: Response,
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
     response.headers["Cache-Control"] = "no-store"

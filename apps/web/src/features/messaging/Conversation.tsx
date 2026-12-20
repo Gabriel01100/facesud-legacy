@@ -42,6 +42,8 @@ export default function Conversation({ request, onClose }: {
     const controller = new AbortController();
     let cursor: string | null | undefined;
     let inFlight = false;
+    let failures = 0;
+    let timer: ReturnType<typeof window.setTimeout>;
     async function refresh() {
       if (inFlight || accessLost.current || controller.signal.aborted || document.hidden) return;
       inFlight = true;
@@ -53,12 +55,14 @@ export default function Conversation({ request, onClose }: {
           controller.abort();
           return;
         }
+        failures = 0;
         setItems((current) => mergeMessages(current, page.items));
         setSeenId(page.seen_message_id);
         if (cursor === undefined) setBefore(page.next_before);
         cursor = page.items.at(-1)?.id ?? cursor ?? null;
         setError((current) => current === "No se pudieron cargar los mensajes." ? "" : current);
       } catch {
+        failures = Math.min(failures + 1, 3);
         if (cursor === undefined && !controller.signal.aborted && !accessLost.current) {
           setError("No se pudieron cargar los mensajes.");
         }
@@ -66,13 +70,26 @@ export default function Conversation({ request, onClose }: {
         inFlight = false;
       }
     }
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 4000);
-    document.addEventListener("visibilitychange", refresh);
+    async function poll() {
+      await refresh();
+      if (!controller.signal.aborted) {
+        const delay = 4000 * 2 ** failures * (0.8 + Math.random() * 0.4);
+        timer = window.setTimeout(() => void poll(), delay);
+      }
+    }
+
+    function refreshVisible() {
+      if (document.hidden || inFlight) return;
+      window.clearTimeout(timer);
+      void poll();
+    }
+
+    void poll();
+    document.addEventListener("visibilitychange", refreshVisible);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
     };
   }, [request.id, markUnavailable]);
 

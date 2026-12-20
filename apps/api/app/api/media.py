@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.schemas.media import PostMediaResponse
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import db_session
 from app.media.images import InvalidImageError
 from app.media.service import MediaRuleError, read_post_image, upload_post_image
 from app.media.storage import MediaStorageError, get_media_storage
@@ -36,7 +36,7 @@ def upload_post_media(
     post_id: uuid.UUID,
     file: UploadFile = File(...),
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
     with file.file as source:
@@ -61,7 +61,7 @@ def get_post_media(
     media_id: uuid.UUID,
     response: Response,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
     try:

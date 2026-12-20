@@ -18,7 +18,7 @@ from app.api.dependencies.identity import get_current_session, identity_client_a
 from app.community.service import CommunityRuleError
 from app.core.cache import check_redis
 from app.core.config import settings
-from app.core.database import check_database, get_db
+from app.core.database import check_database, db_session
 from app.api.schemas.scripture import ScriptureItem
 from app.identity.account_management import erase_account, lock_account, validate_current_password
 from app.identity.rate_limit import consume_admin_attempt, consume_password_change_attempt
@@ -73,7 +73,7 @@ def _require(db: Session, session: UserSession, permission: str | None = None, *
 
 
 def _limited_request(request: Request, session: UserSession = Depends(require_csrf_without_touch),
-                     db: Session = Depends(get_db)) -> UserSession:
+                     db: Session = db_session) -> UserSession:
     _require(db, session)
     retry = consume_admin_attempt(db, ip_address=identity_client_address(request),
                                   email=session.account.email_normalized, search=request.url.path.endswith("/search"))
@@ -92,14 +92,14 @@ def _page(items, limit, offset):
 
 
 @router.get("/access")
-def access(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def access(session: UserSession = Depends(get_current_session), db: Session = db_session):
     info = resolve_access(db, session.account)
     return {"role": info.role, "permissions": sorted(info.permissions), "write_ready": service.fresh_auth(session.admin_opened_at)}
 
 
 @router.post("/session", status_code=204)
 def enter(data: EnterPanel, request: Request, session: UserSession = Depends(require_csrf_without_touch),
-          db: Session = Depends(get_db)):
+          db: Session = db_session):
     _require(db, session)
     retry = consume_password_change_attempt(db, ip_address=identity_client_address(request), email=session.account.email_normalized)
     db.commit()
@@ -120,7 +120,7 @@ def enter(data: EnterPanel, request: Request, session: UserSession = Depends(req
 
 
 @router.delete("/session", status_code=204)
-def leave(session: UserSession = Depends(require_csrf_without_touch), db: Session = Depends(get_db)):
+def leave(session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session):
     if session.admin_opened_at is not None:
         record_event(db, session.account_id, "panel_exit", "panel")
         session.admin_opened_at = None
@@ -128,7 +128,7 @@ def leave(session: UserSession = Depends(require_csrf_without_touch), db: Sessio
 
 @router.get("/overview")
 def overview(days: int | None = None, start: date | None = None, end: date | None = None,
-             session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+             session: UserSession = Depends(get_current_session), db: Session = db_session):
     info = _require(db, session, "metrics")
     if days not in (None, 7, 30, 90) or (start is None) != (end is None) or (start is not None and days is not None):
         raise HTTPException(422, "Elegí un período válido.")
@@ -141,7 +141,7 @@ def overview(days: int | None = None, start: date | None = None, end: date | Non
 
 @router.post("/accounts/search")
 def accounts(filters: AccountFilters, offset: int = OFFSET, limit: int = LIMIT,
-             session: UserSession = Depends(_limited_request), db: Session = Depends(get_db)):
+             session: UserSession = Depends(_limited_request), db: Session = db_session):
     info = _require(db, session, "accounts")
     if filters.since and filters.until and filters.since > filters.until:
         raise HTTPException(422, "Revisá el rango de registro.")
@@ -149,7 +149,7 @@ def accounts(filters: AccountFilters, offset: int = OFFSET, limit: int = LIMIT,
 
 
 @router.get("/accounts/{account_id}")
-def account(account_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def account(account_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
     info = _require(db, session, "accounts")
     rows = queries.account_rows(db, info, account_id=account_id)
     if not rows:
@@ -167,7 +167,7 @@ def account(account_id: UUID, session: UserSession = Depends(get_current_session
 
 @router.post("/accounts/{account_id}/actions", status_code=204)
 def account_action(account_id: UUID, draft: AccountAction, session: UserSession = Depends(_limited_request),
-                   db: Session = Depends(get_db), storage: MediaStorage = Depends(get_media_storage)):
+                   db: Session = db_session, storage: MediaStorage = Depends(get_media_storage)):
     info = _require(db, session, write=True)
     moderator_action = draft.action in ("restrict_posting", "restore_posting", "warn") or (
         draft.action == "suspend" and draft.until is not None and draft.until <= datetime.now(UTC) + timedelta(days=7)
@@ -183,13 +183,13 @@ def account_action(account_id: UUID, draft: AccountAction, session: UserSession 
 
 @router.get("/verifications")
 def verifications(q: str = TERM, status: VerificationState | None = None, offset: int = OFFSET, limit: int = LIMIT,
-                  session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+                  session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require(db, session, "verification")
     return _page(queries.verification_rows(db, status=status, q=_term(q), offset=offset, limit=limit + 1), limit, offset)
 
 
 @router.get("/verifications/{request_id}")
-def verification(request_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def verification(request_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require(db, session, "verification")
     rows = queries.verification_rows(db, request_id=request_id)
     if not rows:
@@ -201,21 +201,21 @@ def verification(request_id: UUID, session: UserSession = Depends(get_current_se
 
 @router.post("/verifications/{request_id}/actions", status_code=204)
 def verification_action(request_id: UUID, draft: VerificationAction,
-                        session: UserSession = Depends(_limited_request), db: Session = Depends(get_db)):
+                        session: UserSession = Depends(_limited_request), db: Session = db_session):
     _require(db, session, "verification", write=True)
     service.decide_verification(db, session.account_id, request_id, draft)
 
 
 @router.get("/reports")
 def reports(q: str = TERM, status: ReportState | None = None, offset: int = OFFSET, limit: int = LIMIT,
-            session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+            session: UserSession = Depends(get_current_session), db: Session = db_session):
     info = _require(db, session, "reports")
     rows = queries.report_rows(db, info, status=status, q=_term(q), offset=offset, limit=limit + 1)
     return _page([queries.report_item(row) for row in rows], limit, offset)
 
 
 @router.get("/reports/{report_id}")
-def report(report_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def report(report_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
     info = _require(db, session, "reports")
     item = db.scalar(queries.report_query(info).where(ContentReport.id == report_id))
     if item is None:
@@ -245,7 +245,7 @@ def report(report_id: UUID, session: UserSession = Depends(get_current_session),
 
 @router.get("/reports/{report_id}/media/{media_id}")
 def report_image(report_id: UUID, media_id: UUID, session: UserSession = Depends(get_current_session),
-                 db: Session = Depends(get_db), storage: MediaStorage = Depends(get_media_storage)):
+                 db: Session = db_session, storage: MediaStorage = Depends(get_media_storage)):
     info = _require(db, session, "reports")
     allow_sensitive = info.allows("reports.sensitive") and service.fresh_auth(session.admin_opened_at)
     target = pending_report_post(db, unit_ids=None, report_id=report_id, include_sensitive=allow_sensitive, media_id=media_id)
@@ -262,27 +262,27 @@ def report_image(report_id: UUID, media_id: UUID, session: UserSession = Depends
 
 @router.post("/reports/{report_id}/actions", status_code=204)
 def report_action(report_id: UUID, draft: ReportAction, session: UserSession = Depends(_limited_request),
-                  db: Session = Depends(get_db)):
+                  db: Session = db_session):
     info = _require(db, session, "reports", write=True)
     service.moderate(db, session.account_id, info, report_id, draft)
 
 
 @router.get("/roles")
-def roles(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def roles(session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require(db, session, "roles")
     return {"roles": {role: sorted(perms) for role, perms in ROLE_PERMISSIONS.items()}, "assignments": queries.role_rows(db)}
 
 
 @router.put("/roles/{account_id}", status_code=204)
 def set_role(account_id: UUID, draft: ChangeRole, session: UserSession = Depends(_limited_request),
-             db: Session = Depends(get_db)):
+             db: Session = db_session):
     _require(db, session, "roles", write=True)
     service.change_role(db, session.account_id, account_id, draft)
 
 
 @router.get("/audit")
 def audit(offset: int = OFFSET, limit: int = LIMIT, session: UserSession = Depends(get_current_session),
-          db: Session = Depends(get_db)):
+          db: Session = db_session):
     _require(db, session, "audit")
     items = [AuditItem.model_validate(row) for row in queries.audit_rows(db, offset=offset, limit=limit + 1)]
     return _page(items, limit, offset)
@@ -290,7 +290,7 @@ def audit(offset: int = OFFSET, limit: int = LIMIT, session: UserSession = Depen
 
 @router.get("/catalog")
 def catalog(q: str = TERM, offset: int = OFFSET, limit: int = LIMIT,
-            session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+            session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require(db, session, "catalog")
     return _page(_groups(db, _term(q), offset=offset, limit=limit + 1), limit, offset)
 
@@ -307,7 +307,7 @@ def _groups(db: Session, q: str, *, offset=0, limit=5):
 
 @router.post("/search")
 def search(data: SearchDraft, session: UserSession = Depends(_limited_request),
-           db: Session = Depends(get_db)):
+           db: Session = db_session):
     info = _require(db, session)
     q = data.q
     results = {}
@@ -327,7 +327,7 @@ def search(data: SearchDraft, session: UserSession = Depends(_limited_request),
 
 
 @router.get("/alerts")
-def alerts(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def alerts(session: UserSession = Depends(get_current_session), db: Session = db_session):
     info = _require(db, session)
     items = []
     if info.allows("verification"):
@@ -352,13 +352,13 @@ def alerts(session: UserSession = Depends(get_current_session), db: Session = De
 
 
 @router.get("/operations")
-def operations(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def operations(session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require(db, session, "operations")
     return {"postgres": check_database(), "redis": check_redis(), "registration_invite_only": settings.registration_invite_only}
 
 
 @router.get("/daily")
-def daily_schedule(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def daily_schedule(session: UserSession = Depends(get_current_session), db: Session = db_session):
     _require(db, session, "content.edit")
     rows = db.execute(select(DailyScripture.day, ScriptureReference).join(
         ScriptureReference, ScriptureReference.id == DailyScripture.reference_id,
@@ -368,7 +368,7 @@ def daily_schedule(session: UserSession = Depends(get_current_session), db: Sess
 
 @router.put("/daily/{day}", status_code=204)
 def schedule_daily(day: date, draft: ScheduleDaily, session: UserSession = Depends(_limited_request),
-                   db: Session = Depends(get_db)):
+                   db: Session = db_session):
     _require(db, session, "content.edit", write=True)
     if db.get(ScriptureReference, draft.reference_id) is None:
         raise HTTPException(404, "Referencia no disponible.")

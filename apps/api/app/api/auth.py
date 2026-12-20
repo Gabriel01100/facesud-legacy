@@ -23,7 +23,7 @@ from app.api.schemas.identity import (
     VerifyEmailRequest,
 )
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import db_session
 from app.identity.age import meets_minimum_age
 from app.identity.authentication import authenticate_local_account, resolve_login_email
 from app.identity.email import EmailDeliveryError, send_password_reset_email, send_verification_email
@@ -97,7 +97,7 @@ def _validate_birth_date(data: BirthDateRequest) -> None:
 
 @router.put("/me/birth-date", status_code=204)
 def declare_birth_date(
-    data: BirthDateRequest, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+    data: BirthDateRequest, session: UserSession = Depends(require_csrf), db: Session = db_session
 ) -> None:
     _validate_birth_date(data)
     account = db.scalar(select(Account).where(Account.id == session.account_id).with_for_update())
@@ -115,7 +115,7 @@ def register(
     data: RegisterRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
@@ -174,7 +174,7 @@ def resend_verification(
     data: ResendVerificationRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
@@ -214,7 +214,7 @@ def verify_email(
     data: VerifyEmailRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
@@ -230,7 +230,7 @@ def login(
     data: LoginRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> LoginResponse:
     require_allowed_origin(request)
     ip_address = identity_client_address(request)
@@ -283,7 +283,7 @@ def login(
 def me(
     response: Response,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> AuthenticatedAccount:
     response.headers["Cache-Control"] = "no-store"
     account = session.account
@@ -295,7 +295,7 @@ def refresh_csrf_token(
     request: Request,
     response: Response,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> CsrfTokenResponse:
     require_allowed_origin(request)
     raw_token = rotate_csrf_token(db, session)
@@ -308,7 +308,7 @@ def refresh_csrf_token(
 def logout(
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> Response:
     require_allowed_origin(request)
     raw_token = request.cookies.get(settings.session_cookie_name)
@@ -334,7 +334,7 @@ def request_password_reset(
     data: PasswordResetRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
@@ -378,7 +378,7 @@ def confirm_password_reset(
     data: PasswordResetConfirmRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> MessageResponse:
     require_allowed_origin(request)
     response.headers["Cache-Control"] = "no-store"
@@ -406,7 +406,7 @@ def change_password(
     request: Request,
     response: Response,
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> Response:
     response.headers["Cache-Control"] = "no-store"
     ip_address = identity_client_address(request)
