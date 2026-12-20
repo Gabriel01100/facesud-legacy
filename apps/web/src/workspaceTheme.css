@@ -186,12 +186,20 @@
   color: var(--nexud-warm);
   font-size: .8rem;
   font-weight: 700;
+  width: fit-content;
+  padding: .3rem .55rem;
+  border-radius: 100px;
+  background: rgb(220 239 242 / .13);
 }
 .workspace-theme .home-scripture h2 svg { color: var(--nexud-gold); }
 .workspace-theme .home-scripture .spiritual-day {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
   color: var(--nexud-warm);
   font-size: .78rem;
 }
+.workspace-theme .home-scripture .spiritual-day svg { width: 16px; height: 16px; }
 .workspace-theme .home-scripture-passage { grid-column: 1 / -1; }
 .workspace-theme .home-scripture-passage h3 {
   color: var(--nexud-white);
@@ -208,8 +216,10 @@
   border-inline-start: 2px solid var(--nexud-gold);
 }
 .workspace-theme .home-scripture blockquote {
-  display: block;
-  overflow: visible;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   color: var(--nexud-white);
   font-size: clamp(1.2rem, 2.4vw, 1.55rem);
   line-height: 1.28;
