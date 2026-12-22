@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "nexud",
+    "slug": "nexud-mobile",
+    "version": "0.1.0",
+    "platforms": ["android", "ios"],
+    "userInterfaceStyle": "light",
+    "icon": "./assets/nexud.png",
+    "ios": {
+      "bundleIdentifier": "app.nexud.mobile"
+    },
+    "android": {
+      "package": "app.nexud.mobile"
+    },
+    "plugins": [
+      ["expo-secure-store", { "faceIDPermission": false }]
+    ]
+  }
+}
