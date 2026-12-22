@@ -50,7 +50,7 @@ export default function HomeSidebar() {
         aria-controls="home-sidebar-content" onClick={() => setExpanded(!expanded)}>Resumen de Inicio</button>
       <div id="home-sidebar-content" className={`home-sidebar-content${expanded ? " is-expanded" : ""}`}>
         <section aria-labelledby="online-friends-heading">
-          <h2 id="online-friends-heading">Amigos conectados</h2>
+          <h2 id="online-friends-heading"><NavIcon name="amistades" /> Amigos conectados</h2>
           <SidebarList state={friends} empty="No hay amigos conectados ahora." error="No se pudo consultar quién está conectado.">
             {(items) => <ul>{items.map((friend) => (
               <li key={friend.id}><a className="home-sidebar-friend" href={`#perfil/friend/${friend.id}`}>
@@ -61,7 +61,7 @@ export default function HomeSidebar() {
           </SidebarList>
         </section>
         <section aria-labelledby="upcoming-events-heading">
-          <h2 id="upcoming-events-heading">Próximas actividades</h2>
+          <h2 id="upcoming-events-heading"><NavIcon name="calendario" /> Próximas actividades</h2>
           <SidebarList state={events.status === "ready" ? { ...events, items: upcoming } : events} empty="No hay actividades próximas." error="No se pudieron cargar las actividades.">
             {(items) => <ul>{items.map((event) => (
               <li key={event.id}><a href={eventCalendarUrl(event)}>
@@ -71,7 +71,7 @@ export default function HomeSidebar() {
           </SidebarList>
         </section>
         <section aria-labelledby="my-communities-heading">
-          <h2 id="my-communities-heading">Mis comunidades</h2>
+          <h2 id="my-communities-heading"><NavIcon name="comunidad" /> Mis comunidades</h2>
           <SidebarList state={units} empty={<>Todavía no tenés una vinculación aprobada. <a href="#comunidad">Ir a Comunidad</a></>}
             error="No se pudieron cargar tus comunidades.">
             {(items) => <ul>{items.map((unit) => (
@@ -84,7 +84,7 @@ export default function HomeSidebar() {
             if (event.pointerType === "mouse" && !event.currentTarget.querySelector(":focus-visible")) setHelpOpen(false);
           }}>
             <div className="home-sidebar-heading">
-              <h2 id="suggested-communities-heading">Comunidades sugeridas</h2>
+              <h2 id="suggested-communities-heading"><NavIcon name="comunidad" /> Comunidades sugeridas</h2>
               <button className="home-sidebar-info" type="button" aria-label="¿Qué es una comunidad?"
                 aria-expanded={helpOpen} aria-controls="suggested-communities-help"
                 onPointerEnter={(event) => { if (event.pointerType === "mouse") setHelpOpen(true); }}

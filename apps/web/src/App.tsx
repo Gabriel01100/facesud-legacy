@@ -373,6 +373,7 @@ export default function App() {
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
   const studyPath = "studyPath" in view ? view.studyPath : undefined;
+  const journalView = studyPath?.split("/")[0] === "diario";
   const statusText = {
     loading: "Comprobando conexión con el servidor…",
     connected: "Servicio disponible",
@@ -387,14 +388,15 @@ export default function App() {
   );
 
   return (
-    <main className={`page-shell${account ? " signed-in-shell" : ""}`}>
+    <main className={`page-shell${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}`}>
       <header className="topbar">
         <div className="topbar-content">
           <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? reloadHome : undefined} aria-label="nexud, inicio">
             <img src="/nexud-n.svg" alt="" width={38} height={38} />
             <span>nexud</span>
           </a>
-          <span className={`service-status ${apiState}`} role="status" aria-live="polite">
+          <span className={`service-status ${apiState}`} role="status" aria-live="polite"
+            aria-label={account?.username ? statusText : undefined}>
             <i aria-hidden="true" /><span>{statusText}</span>
           </span>
           {account?.username && <nav className="topbar-actions" aria-label="Accesos rápidos">
@@ -407,7 +409,11 @@ export default function App() {
               <NavIcon name="notificaciones" /><span>Notificaciones</span>
             </a>
             <QuickNote key={account.id} onSaved={() => setNotesRevision((value) => value + 1)} />
-            <AccountIdentity key={account.id} email={account.email} />
+            <a className="feed-action topbar-action topbar-journal" href="#mi-estudio/diario" aria-label="Mi diario"
+              aria-current={journalView ? "page" : undefined}>
+              <NavIcon name="mi-estudio" /><span>Mi diario</span>
+            </a>
+            <AccountIdentity key={account.id} email={account.email} onLogout={() => void logout()} signingOut={loading} />
           </nav>}
         </div>
       </header>
@@ -432,12 +438,14 @@ export default function App() {
             </nav>
           </aside>
 
-          <div className="workspace-main">
+          <div className={`workspace-main${journalView ? " workspace-main-journal" : ""}`}>
             <header className="workspace-header">
               <div>
                 <h1 className="workspace-title">{view.name}</h1>
               </div>
-              <div className="workspace-header-actions"><button className="text-button" type="button" onClick={logout} disabled={loading}>Cerrar sesión</button></div>
+              {!account.username && <div className="workspace-header-actions">
+                <button className="text-button" type="button" onClick={logout} disabled={loading}>Cerrar sesión</button>
+              </div>}
             </header>
 
             {error && <div className="feedback error" role="alert">{error}</div>}

@@ -11,6 +11,7 @@ import { getModerationAccess } from "../moderation/api";
 import ModerationQueue from "../moderation/ModerationQueue";
 import ReportControl from "../moderation/ReportControl";
 import PrivateImage from "../../components/PrivateImage";
+import NavIcon from "../../components/NavIcon";
 import { apiUrl, authenticatedFetch } from "../../api/client";
 import { latestComments, useLiveInteractions } from "./liveInteractions";
 import type { Comment, InteractionSummary, InteractionUpdate } from "./liveInteractions";
@@ -354,6 +355,7 @@ function Feed({
                     kind="post" contentId={post.id} isMine={post.is_mine} label={authorLabel(post.author)}
                   />
                   <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</time>
+                  {unitId && <span className="feed-post-audience"><NavIcon name="candado" /> Comunidad</span>}
                 </div>
                 {post.is_mine && <button className="feed-delete" type="button" onClick={() => void removePost(post.id)} aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>}
               </header>
@@ -383,7 +385,7 @@ function Feed({
                   disabled={Boolean(busyPosts[post.id])}
                   aria-pressed={post.is_reacted}
                 >
-                  {post.is_reacted ? "Te gusta" : "Me gusta"} · {post.reaction_count}
+                  <NavIcon name="corazon" /> {post.is_reacted ? "Te gusta" : "Me gusta"} · {post.reaction_count}
                 </button>
                 <button
                   className="feed-action"
@@ -391,7 +393,7 @@ function Feed({
                   onClick={() => void toggleComments(post.id)}
                   aria-expanded={Boolean(openComments[post.id])}
                 >
-                  Comentarios · {post.comment_count}
+                  <NavIcon name="mensajes" /> Comentarios · {post.comment_count}
                 </button>
                 <ReportControl kind="post" id={post.id} />
                 {!post.is_mine && <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
