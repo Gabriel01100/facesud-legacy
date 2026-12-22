@@ -1,4 +1,5 @@
-import AccountAdministration from "./AccountAdministration";
+import { adminAccess } from "../admin/api";
+import { panelUrl, useAdminQuery } from "../admin/AdminControls";
 import DeleteAccount from "./DeleteAccount";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -10,6 +11,7 @@ export default function SecurityWorkspace({ email, onPasswordChanged, onDeleted 
   onPasswordChanged: () => void;
   onDeleted: () => void;
 }) {
+  const admin = useAdminQuery("admin-link", adminAccess);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -54,7 +56,7 @@ export default function SecurityWorkspace({ email, onPasswordChanged, onDeleted 
         </form>
       </section>
       <BlockedAccounts />
-      <AccountAdministration />
+      {admin.data?.role && <a className="feed-action" href={panelUrl()}>Abrir panel interno</a>}
       <DeleteAccount onDeleted={onDeleted} />
     </div>
   );

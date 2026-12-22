@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import NavIcon from "../../components/NavIcon";
 import { getMyAvatarBlob, getMyProfile } from "./api";
 import { PROFILE_UPDATED_EVENT } from "./events";
 
-type Props = { email: string };
+type Props = { email: string; onLogout: () => void; signingOut: boolean };
 
-export default function AccountIdentity({ email }: Props) {
+export default function AccountIdentity({ email, onLogout, signingOut }: Props) {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  function close() {
+    if (menu.current) menu.current.open = false;
+  }
 
   useEffect(() => {
     let active = true;
@@ -45,13 +51,29 @@ export default function AccountIdentity({ email }: Props) {
   const initial = label.charAt(0).toLocaleUpperCase("es-AR");
 
   return (
-    <a className="workspace-sidebar-account" href="#mi-perfil" aria-label={`Abrir mi perfil, ${label}`}>
-      {avatarSrc ? (
-        <img className="account-avatar-image" src={avatarSrc} alt="" aria-hidden="true" />
-      ) : (
-        <span className="account-avatar" aria-hidden="true">{initial}</span>
-      )}
-      <span className="account-email" title={email}>{label}</span>
-    </a>
+    <details className="account-menu" ref={menu}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        close();
+        event.currentTarget.querySelector("summary")?.focus();
+      }}>
+      <summary className="topbar-account" aria-label={`Menú de usuario, ${label}`}>
+        {avatarSrc ? (
+          <img className="account-avatar-image" src={avatarSrc} alt="" aria-hidden="true" />
+        ) : (
+          <span className="account-avatar" aria-hidden="true">{initial}</span>
+        )}
+        <span className="account-email" title={email}>{label}</span>
+        <NavIcon name="desplegar" />
+      </summary>
+      <div className="account-menu-links">
+        <a href="#mi-perfil" onClick={close}>Mi perfil</a>
+        <a href="#mi-estudio/diario" onClick={close}>Mi diario</a>
+        <a href="#configuracion" onClick={close}>Configuración</a>
+        <a href="#seguridad" onClick={close}>Seguridad</a>
+        <button type="button" disabled={signingOut} onClick={onLogout}>Cerrar sesión</button>
+      </div>
+    </details>
   );
 }

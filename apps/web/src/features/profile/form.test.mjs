@@ -12,8 +12,8 @@ test("trims profile fields before sending them to the API", () => {
 
 test("converts empty optional fields to null", () => {
   assert.deepEqual(
-    toProfileUpdate({ displayName: "  ", username: " @ ", bio: "\n  " }),
-    { display_name: null, username: null, bio: null },
+    toProfileUpdate({ displayName: "  ", username: " @user_name ", bio: "\n  " }),
+    { display_name: null, username: "user_name", bio: null },
   );
 });
 

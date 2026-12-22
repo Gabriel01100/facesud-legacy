@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { apiUrl, authenticatedFetch } from "../../api/client";
+import NavIcon from "../../components/NavIcon";
 import type { Post } from "./types";
 
 export default function PostComposer({ unitId, sectorId, sectorName, onPublished, onDenied }: {
@@ -36,7 +37,7 @@ export default function PostComposer({ unitId, sectorId, sectorName, onPublished
         headers: hasImages ? undefined : { "Content-Type": "application/json", Accept: "application/json" },
         body: hasImages ? form : JSON.stringify(draft),
       });
-      if (response.status === 403) {
+      if (!isHome && response.status === 403) {
         onDenied?.();
         throw new Error("Necesitás una vinculación comunitaria aprobada para publicar.");
       }
@@ -71,36 +72,44 @@ export default function PostComposer({ unitId, sectorId, sectorName, onPublished
         placeholder={isHome ? "Escribí una publicación para los miembros de nexud…" : "Escribí una publicación para tu comunidad…"}
         disabled={posting}
       />
-      <label className="post-image-picker">
-        <span className="post-image-picker-action">Elegir fotos</span>
-        <small>Hasta 4 imágenes de 5 MB cada una</small>
-        <input
-          ref={imageInputRef}
-          className="sr-only"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          disabled={posting}
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files || []);
-            if (files.length > 4) {
-              setError("Podés adjuntar hasta 4 imágenes por publicación.");
-              event.currentTarget.value = "";
-              setSelectedImages([]);
-              return;
-            }
-            const oversized = files.some((file) => file.size > 5 * 1024 * 1024);
-            if (oversized) {
-              setError("Cada imagen debe pesar como máximo 5 MB.");
-              event.currentTarget.value = "";
-              setSelectedImages([]);
-              return;
-            }
-            setError("");
-            setSelectedImages(files);
-          }}
-        />
-      </label>
+      <div className="post-composer-controls">
+        <label className="post-image-picker">
+          <span className="post-image-picker-action"><NavIcon name="foto" /> Elegir fotos</span>
+          <small>Hasta 4 imágenes de 5 MB cada una</small>
+          <input
+            ref={imageInputRef}
+            className="sr-only"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            disabled={posting}
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files || []);
+              if (files.length > 4) {
+                setError("Podés adjuntar hasta 4 imágenes por publicación.");
+                event.currentTarget.value = "";
+                setSelectedImages([]);
+                return;
+              }
+              const oversized = files.some((file) => file.size > 5 * 1024 * 1024);
+              if (oversized) {
+                setError("Cada imagen debe pesar como máximo 5 MB.");
+                event.currentTarget.value = "";
+                setSelectedImages([]);
+                return;
+              }
+              setError("");
+              setSelectedImages(files);
+            }}
+          />
+        </label>
+        <div className="post-composer-footer">
+          <span>{body.length}/2000</span>
+          <button className="primary-button" type="submit" disabled={posting || (!body.trim() && selectedImages.length === 0)}>
+            {posting ? "Publicando…" : "Publicar"}
+          </button>
+        </div>
+      </div>
       {selectedImages.length > 0 && (
         <div className="post-image-choices">
           <p className="post-image-selection">{selectedImages.map((file) => file.name).join(" · ")}</p>
@@ -110,12 +119,6 @@ export default function PostComposer({ unitId, sectorId, sectorName, onPublished
           }}>Quitar fotos</button>
         </div>
       )}
-      <div className="post-composer-footer">
-        <span>{body.length}/2000</span>
-        <button className="primary-button" type="submit" disabled={posting || (!body.trim() && selectedImages.length === 0)}>
-          {posting ? "Publicando…" : "Publicar"}
-        </button>
-      </div>
     </form>
     {error && <p className="feedback error" role="alert">{error}</p>}
     {notice && <p className="feedback success" role="status">{notice}</p>}

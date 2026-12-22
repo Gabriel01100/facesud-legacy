@@ -1,11 +1,24 @@
-import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+from app.api.schemas.username import Username
 
 
 MemberLabel = Literal["member", "young_man", "jas", "mas"]
+
+
+def normalize_optional_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return " ".join(value.split()) or None
+
+
+DisplayName = Annotated[
+    Annotated[str, StringConstraints(min_length=2, max_length=60)] | None,
+    AfterValidator(normalize_optional_text),
+]
 
 
 class MissionDetails(BaseModel):
@@ -34,8 +47,8 @@ class PresentationFields(BaseModel):
 class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    display_name: str | None = Field(default=None, min_length=2, max_length=60)
-    username: str | None = Field(default=None, min_length=3, max_length=24)
+    display_name: DisplayName = None
+    username: Username | None = None
     bio: str | None = Field(default=None, max_length=280)
 
     calling: str | None = Field(default=None, max_length=100)
@@ -43,23 +56,17 @@ class ProfileUpdateRequest(BaseModel):
     mission: MissionDetails | None = None
     presentation: PresentationFields | None = None
 
-    @field_validator("display_name", "bio", "calling")
+    @field_validator("bio", "calling")
     @classmethod
-    def normalize_optional_text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        normalized = " ".join(value.split())
-        return normalized or None
+    def normalize_profile_text(cls, value: str | None) -> str | None:
+        return normalize_optional_text(value)
 
     @field_validator("username")
     @classmethod
-    def normalize_username(cls, value: str | None) -> str | None:
+    def prevent_removing_username(cls, value: str | None) -> str:
         if value is None:
-            return None
-        normalized = value.strip().removeprefix("@").lower()
-        if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
-            raise ValueError("Username must contain 3-24 lowercase letters, numbers or underscores.")
-        return normalized
+            raise ValueError("El nombre de usuario es obligatorio.")
+        return value
 
     @model_validator(mode="after")
     def require_at_least_one_field(self):

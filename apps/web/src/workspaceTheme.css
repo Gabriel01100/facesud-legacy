@@ -1,0 +1,386 @@
+.workspace-theme {
+  --nexud-navy: #16324f;
+  --nexud-teal: #126b82;
+  --nexud-teal-soft: #dceff2;
+  --nexud-teal-hover: #0d5669;
+  --nexud-gold: #d6a23a;
+  --nexud-background: #f5f7f8;
+  --nexud-warm: #fffdf8;
+  --nexud-muted: #647582;
+  --nexud-white: #ffffff;
+  --nexud-border: #e5eaed;
+  --nexud-serif: Georgia, "Times New Roman", serif;
+  --nexud-shadow: 0 8px 28px rgb(22 50 79 / .055);
+  --shell-width: min(1500px, 100%);
+  --shell-padding: clamp(16px, 2.75vw, 44px);
+}
+
+/* Keep the public forms and the journal on their existing tokens. */
+.workspace-theme :is(.topbar, .workspace-sidebar, .workspace-main:not(.workspace-main-journal)) {
+  --fs-color-navy: var(--nexud-navy);
+  --fs-color-primary: var(--nexud-teal);
+  --fs-color-primary-hover: var(--nexud-teal-hover);
+  --fs-color-primary-soft: var(--nexud-teal-soft);
+  --fs-color-action: var(--nexud-teal);
+  --fs-color-action-hover: var(--nexud-teal-hover);
+  --fs-color-action-pressed: var(--nexud-navy);
+  --fs-color-background: var(--nexud-background);
+  --fs-color-surface: var(--nexud-white);
+  --fs-color-text-secondary: var(--nexud-muted);
+  --fs-color-text-muted: var(--nexud-muted);
+  --fs-color-border: var(--nexud-border);
+  --fs-shadow-surface: var(--nexud-shadow);
+}
+
+.workspace-theme .topbar {
+  background: var(--nexud-warm);
+  box-shadow: 0 2px 16px rgb(22 50 79 / .045);
+}
+.workspace-theme .topbar-content { gap: clamp(.5rem, 1.5vw, 1.25rem); }
+.workspace-theme .brand { text-decoration: none; }
+.workspace-theme .service-status { white-space: nowrap; }
+.workspace-theme .service-status i { box-shadow: 0 0 0 3px var(--nexud-background); }
+.workspace-theme .topbar-action { min-height: 40px; background: transparent; }
+.workspace-theme .topbar-action:hover,
+.workspace-theme .topbar-action[aria-current="page"] { background: var(--nexud-teal-soft); }
+
+.account-menu { position: relative; }
+.account-menu summary { cursor: pointer; list-style: none; min-height: 44px; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu summary > svg { width: 13px; height: 13px; color: var(--nexud-muted); }
+.account-menu[open] summary, .account-menu summary:hover { background: var(--nexud-teal-soft); }
+.account-menu-links {
+  position: absolute;
+  inset: calc(100% + .55rem) 0 auto auto;
+  display: grid;
+  min-width: 11.5rem;
+  padding: .35rem;
+  border: 1px solid var(--nexud-border);
+  border-radius: var(--fs-radius-lg);
+  background: var(--nexud-warm);
+  box-shadow: 0 12px 26px rgb(22 50 79 / .12);
+}
+.account-menu-links :is(a, button) {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--fs-radius-md);
+  padding: .45rem .7rem;
+  background: transparent;
+  color: var(--nexud-navy);
+  font: 650 .86rem var(--fs-font-family);
+  text-decoration: none;
+}
+.account-menu-links :is(a, button):hover { background: var(--nexud-teal-soft); }
+.account-menu-links button { border-top: 1px solid var(--nexud-border); color: var(--fs-color-danger); }
+
+.workspace-theme .workspace-shell {
+  margin-top: 21px;
+  gap: clamp(.85rem, 2.25vw, 2rem);
+  overflow: visible;
+  background: transparent;
+  border: 0;
+}
+
+.workspace-theme .workspace-sidebar {
+  padding: .7rem .5rem;
+  background: var(--nexud-navy);
+  border: 0;
+  border-radius: var(--fs-radius-xl);
+  box-shadow: 0 10px 25px rgb(22 50 79 / .12);
+}
+.workspace-theme .workspace-nav-item { color: var(--nexud-teal-soft); text-decoration: none; }
+.workspace-theme .workspace-nav-item:hover {
+  color: var(--nexud-white);
+  background: rgb(255 255 255 / .09);
+}
+.workspace-theme .workspace-sidebar .workspace-nav-item[aria-current="page"] {
+  background: var(--nexud-teal);
+  color: var(--nexud-white);
+  border-color: transparent;
+}
+.workspace-theme .workspace-nav-item[aria-current="page"]::before {
+  position: absolute;
+  inset-block: 28%;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 5px;
+  background: var(--nexud-gold);
+  content: "";
+}
+.workspace-theme .workspace-nav-item:focus-visible {
+  outline-color: var(--nexud-white);
+  outline-offset: -3px;
+}
+.workspace-theme .workspace-nav-tooltip { background: var(--nexud-navy); }
+.workspace-theme .workspace-main:not(.workspace-main-journal) { padding: 0 0 2rem; }
+.workspace-theme .workspace-main:not(.workspace-main-journal) .workspace-header {
+  margin: 0 0 1.35rem;
+  padding: .45rem 0 .8rem;
+  border-bottom: 1px solid var(--nexud-border);
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) .workspace-title {
+  margin: 0;
+  color: var(--nexud-navy);
+  font: 500 clamp(2rem, 3.6vw, 3.15rem)/1.1 var(--nexud-serif);
+  letter-spacing: -.045em;
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) .workspace-title::after {
+  display: block;
+  width: 2rem;
+  height: 3px;
+  margin-top: .55rem;
+  border-radius: 3px;
+  background: var(--nexud-gold);
+  content: "";
+}
+
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel, .post-composer, .feed-post, .unit-spaces, .event-card, .spiritual-card) {
+  border-color: var(--nexud-border);
+  border-radius: var(--fs-radius-lg);
+  background: var(--nexud-warm);
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel h2, .feed-heading h2, .event-card h3, .profile-summary h2) {
+  font-family: var(--nexud-serif);
+  font-weight: 500;
+  letter-spacing: -.027em;
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel h2, .profile-summary h2) {
+  font-size: clamp(1.3rem, 2.4vw, 1.8rem);
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel-copy, .feed-state, .event-meta) {
+  line-height: 1.55;
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel-copy, .feed-state) { font-size: .9rem; }
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.community-sections, .study-more-links) { background: var(--nexud-warm); }
+
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(input, textarea, select):not([type="checkbox"], [type="file"], [type="radio"]) {
+  background: var(--nexud-white);
+  font-size: .9rem;
+}
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--nexud-teal);
+  outline-offset: 2px;
+}
+
+.workspace-theme .home-scripture {
+  position: relative;
+  isolation: isolate;
+  gap: .7rem 1.15rem;
+  min-height: 14rem;
+  margin-bottom: 1.6rem;
+  padding: clamp(1.05rem, 3vw, 1.65rem);
+  border: 0;
+  border-radius: var(--fs-radius-xl);
+  background:
+    linear-gradient(90deg, #122b43 2%, rgb(18 43 67 / .96) 24%, rgb(18 43 67 / .82) 64%, rgb(18 43 67 / .5) 100%),
+    var(--nexud-navy) url("./features/spiritual/daily-scripture-cover.webp") center 52% / cover no-repeat;
+  color: var(--nexud-warm);
+  box-shadow: var(--nexud-shadow);
+}
+.workspace-theme .home-scripture h2 {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: var(--nexud-warm);
+  font-size: .8rem;
+  font-weight: 700;
+  width: fit-content;
+  padding: .3rem .55rem;
+  border-radius: 100px;
+  background: rgb(220 239 242 / .13);
+}
+.workspace-theme .home-scripture h2 svg { color: var(--nexud-gold); }
+.workspace-theme .home-scripture .spiritual-day {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--nexud-warm);
+  font-size: .78rem;
+}
+.workspace-theme .home-scripture .spiritual-day svg { width: 16px; height: 16px; }
+.workspace-theme .home-scripture-passage { grid-column: 1 / -1; }
+.workspace-theme .home-scripture-passage h3 {
+  color: var(--nexud-white);
+  font: 500 clamp(1.8rem, 3.65vw, 2.95rem)/1.05 var(--nexud-serif);
+}
+.workspace-theme .home-scripture-passage p, .workspace-theme .home-scripture figcaption {
+  color: var(--nexud-teal-soft);
+}
+.workspace-theme .home-scripture .daily-verse {
+  max-width: 36rem;
+  margin: 0;
+  padding: .1rem 0 .35rem .7rem;
+  border: 0;
+  border-inline-start: 2px solid var(--nexud-gold);
+}
+.workspace-theme .home-scripture blockquote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--nexud-white);
+  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+  line-height: 1.28;
+  white-space: pre-line;
+}
+.workspace-theme .home-scripture :is(.home-scripture-actions, .home-scripture-actions > *) { gap: .45rem; }
+.workspace-theme .home-scripture .home-scripture-actions { margin-top: .3rem; }
+.workspace-theme .home-scripture > .feed-action,
+.workspace-theme .home-scripture-actions > .feed-action {
+  border-color: rgb(229 234 237 / .55);
+  color: var(--nexud-white);
+  background: rgb(22 50 79 / .8);
+}
+.workspace-theme .home-scripture .home-scripture-actions .feed-action:is(:hover, [aria-pressed="true"]) {
+  color: var(--nexud-navy);
+  background: var(--nexud-teal-soft);
+}
+.workspace-theme .home-scripture :is(.home-scripture-actions .primary-button, .home-scripture-actions .feed-action) {
+  width: auto;
+  min-height: 42px;
+  margin: 0;
+  padding: .5rem .72rem;
+  display: inline-flex;
+  align-items: center;
+}
+.workspace-theme .home-scripture-actions .primary-button { background: var(--nexud-teal-hover); border-color: var(--nexud-teal-soft); }
+.workspace-theme .home-scripture .spiritual-form {
+  padding: .9rem;
+  border: 1px solid var(--nexud-border);
+  border-radius: var(--fs-radius-lg);
+  color: var(--nexud-navy);
+  background: var(--nexud-warm);
+}
+.workspace-theme .home-scripture :is(a, button):focus-visible { outline-color: var(--nexud-white); }
+.workspace-theme .home-scripture .spiritual-form :is(a, button):focus-visible { outline-color: var(--nexud-teal); }
+
+.workspace-theme .feed-heading h2 { font-size: clamp(1.65rem, 3vw, 2.2rem); }
+.workspace-theme .feed-heading p { margin-top: .35rem; font-size: .9rem; line-height: 1.5; }
+.workspace-theme .post-composer { padding: clamp(.85rem, 2.4vw, 1.3rem); }
+.workspace-theme .post-composer > label:first-child { font-size: .96rem; color: var(--nexud-navy); }
+.workspace-theme .post-composer textarea { min-height: 5.1rem; line-height: 1.55; }
+.workspace-theme .post-composer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  margin-top: .65rem;
+}
+.workspace-theme .post-composer-footer { margin: 0 0 0 auto; gap: .7rem; }
+.workspace-theme .post-composer label.post-image-picker {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.workspace-theme .post-image-picker-action { display: inline-flex; align-items: center; gap: .4rem; }
+.workspace-theme .post-image-choices { margin-top: .65rem; }
+.workspace-theme .feed-list { gap: 1rem; }
+.workspace-theme .feed-post { padding: clamp(.9rem, 2.8vw, 1.5rem); }
+.workspace-theme .feed-post-header { gap: .7rem; }
+.workspace-theme .feed-author :is(a, strong) { font-size: .96rem; color: var(--nexud-navy); }
+.workspace-theme .feed-author time { font-size: .78rem; }
+.workspace-theme .feed-post-audience {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  color: var(--nexud-muted);
+  font-size: .76rem;
+}
+.workspace-theme .feed-post-audience svg { width: 13px; height: 13px; }
+.workspace-theme .feed-post-body { font-size: 1rem; line-height: 1.6; }
+.workspace-theme .feed-post-image { border-radius: var(--fs-radius-md); }
+.workspace-theme .feed-interactions .feed-action { gap: .35rem; }
+.workspace-theme .feed-interactions .feed-action svg { width: 17px; height: 17px; }
+
+.workspace-theme .conversation-messages {
+  padding: .6rem .8rem;
+  border: 1px solid var(--nexud-border);
+  border-radius: var(--fs-radius-lg);
+  background: var(--nexud-warm);
+}
+.workspace-theme .conversation-messages .conversation-own { background: var(--nexud-teal-soft); }
+
+.workspace-theme .home-sidebar-content section {
+  padding: .85rem 1rem 1rem;
+  background: var(--nexud-warm);
+  box-shadow: var(--nexud-shadow);
+}
+.workspace-theme .home-sidebar h2 {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font: 500 1.16rem/1.2 var(--nexud-serif);
+}
+.workspace-theme .home-sidebar h2 svg {
+  box-sizing: content-box;
+  width: 17px;
+  height: 17px;
+  padding: .26rem;
+  color: var(--nexud-teal-hover);
+  background: var(--nexud-teal-soft);
+  border-radius: var(--fs-radius-sm);
+}
+.workspace-theme .home-sidebar :is(p, small) { font-size: .8rem; line-height: 1.45; }
+.workspace-theme .home-sidebar li a { padding-block: .68rem; }
+
+@media (min-width: 761px) and (max-width: 1040px) {
+  .workspace-theme .workspace-shell:not(.navigation-compact) { grid-template-columns: 158px minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .workspace-theme .service-status > span { display: none; }
+}
+
+@media (max-width: 760px) {
+  .workspace-theme { --shell-padding: clamp(11px, 3vw, 24px); }
+  .workspace-theme .workspace-shell { margin-top: 12px; gap: 0; }
+  .workspace-theme .workspace-sidebar {
+    border-radius: var(--fs-radius-lg) var(--fs-radius-lg) 0 0;
+    padding: .3rem var(--shell-padding) calc(.3rem + env(safe-area-inset-bottom));
+  }
+  .workspace-theme .workspace-nav-caption {
+    font-size: .7rem;
+    text-align: center;
+    line-height: 1.15;
+    white-space: normal;
+    overflow: visible;
+  }
+  .workspace-theme .workspace-nav-item[aria-current="page"]::before {
+    inset: auto 33% 0;
+    width: auto;
+    height: 2px;
+  }
+  .workspace-theme .topbar-actions .topbar-action { min-width: 42px; }
+  .workspace-theme .account-menu summary > svg { display: none; }
+  .workspace-theme .home-scripture {
+    background-position: center, 61% 50%;
+    background-image: linear-gradient(90deg, #122b43, rgb(18 43 67 / .88) 62%, rgb(18 43 67 / .62)),
+      url("./features/spiritual/daily-scripture-cover.webp");
+  }
+}
+
+@media (max-width: 460px) {
+  .workspace-theme .topbar-actions .topbar-journal { display: none; }
+  .workspace-theme .workspace-navigation { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .workspace-theme .workspace-shell ~ footer { padding-bottom: calc(115px + env(safe-area-inset-bottom)); }
+  .workspace-theme .navigation-compact ~ footer { padding-bottom: calc(106px + env(safe-area-inset-bottom)); }
+  .workspace-theme .post-composer-footer { margin-inline-start: auto; }
+  .workspace-theme .post-composer-footer .primary-button { min-width: 6rem; }
+  .workspace-theme .home-scripture :is(.home-scripture-actions .primary-button, .home-scripture-actions .feed-action) {
+    padding-inline: .55rem;
+    font-size: .77rem;
+  }
+}
+
+@media (max-width: 370px) {
+  .workspace-theme .workspace-shell:not(.navigation-compact) .workspace-navigation {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .workspace-theme .workspace-shell:not(.navigation-compact) ~ footer {
+    padding-bottom: calc(164px + env(safe-area-inset-bottom));
+  }
+}

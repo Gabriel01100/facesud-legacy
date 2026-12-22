@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator, model_validator
 
 EntryKind = Literal["journal", "note", "question"]
 GoalStatus = Literal["active", "paused", "completed"]
@@ -37,8 +37,8 @@ class EntryDraft(StudySchema):
     def validate_kind(self):
         if len(set(self.reference_ids)) != len(self.reference_ids) or len(set(self.collection_ids)) != len(self.collection_ids):
             raise ValueError("Las referencias y colecciones deben ser únicas.")
-        if self.kind == "note" and len(self.reference_ids) != 1:
-            raise ValueError("Elegí una escritura para la nota.")
+        if self.kind == "note" and len(self.reference_ids) > 1:
+            raise ValueError("Podés elegir hasta una escritura para la nota.")
         if self.kind == "question":
             if self.question_status is None:
                 self.question_status = "pending"
@@ -147,3 +147,55 @@ class Summary(StudySchema):
     questions: list[EntryItem]
     goals: list[GoalItem]
     activity: list[ActivityItem]
+
+
+class TalkScripture(BaseModel):
+    kind: Literal["scripture"]
+    reference_id: int = Field(gt=0, le=2_147_483_647)
+    note: Annotated[str, StringConstraints(max_length=2000)] = ""
+
+
+class TalkResource(BaseModel):
+    kind: Literal["resource"]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    url: HttpUrl
+    note: Annotated[str, StringConstraints(max_length=2000)] = ""
+
+    @field_validator("url")
+    @classmethod
+    def church_url(cls, url):
+        domain = "churchofjesuschrist.org"
+        if (url.scheme != "https" or url.username or url.password or url.port != 443
+                or not (url.host == domain or (url.host or "").endswith("." + domain))):
+            raise ValueError("Usá un enlace HTTPS oficial de la Iglesia.")
+        return url
+
+
+class TalkDraft(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    talk_date: date | None = None
+    thoughts: Annotated[str, StringConstraints(max_length=12000)] = ""
+    body: Annotated[str, StringConstraints(max_length=30000)] = ""
+    sources: list[Annotated[TalkScripture | TalkResource, Field(discriminator="kind")]] = Field(
+        default_factory=list, max_length=40,
+    )
+
+    @field_validator("title", "thoughts", "body")
+    @classmethod
+    def valid_text(cls, value):
+        if "\x00" in value:
+            raise ValueError("Texto inválido.")
+        return value
+
+
+class TalkItem(TalkDraft):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+
+
+
+class TalkSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    title: str
+    talk_date: date | None

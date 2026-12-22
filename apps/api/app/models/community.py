@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint, Uuid, func, text
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -76,6 +76,9 @@ class UnitMembership(Base):
         Enum(MembershipStatus, native_enum=False, length=16, values_callable=lambda members: [item.value for item in members]), nullable=False, default=MembershipStatus.PENDING
     )
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    review_stage: Mapped[str | None] = mapped_column(String(16))
+    follow_up: Mapped[str | None] = mapped_column(String(500))
+    follow_up_reply: Mapped[str | None] = mapped_column(String(500))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reviewer_account_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("identity_accounts.id", ondelete="SET NULL"), nullable=True
@@ -99,3 +102,22 @@ class CommunitySector(Base):
     name: Mapped[str] = mapped_column(String(80))
     name_key: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(String(300))
+
+
+class SectorClassMember(Base):
+    __tablename__ = "community_sector_class_members"
+
+    sector_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("community_sectors.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class SectorClassTopic(Base):
+    __tablename__ = "community_sector_class_topics"
+    __table_args__ = (Index("ix_sector_class_topics_date", "sector_id", "class_date", "id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sector_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("community_sectors.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    class_date: Mapped[date] = mapped_column(Date)
+    body: Mapped[str] = mapped_column(Text)

@@ -12,9 +12,7 @@ const weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado
 export default function PlanForm({ plan, references, onSave, onCancel }: {
   plan?: Plan; references: Scripture[]; onSave: (plan: Plan) => void; onCancel: () => void;
 }) {
-  const [items, setItems] = useState<DraftMilestone[]>(() => (plan?.milestones ?? [
-    { title: "", description: "", reference_ids: [], day_offset: 0 },
-  ]).map((item, index) => ({ ...item, key: index })));
+  const [items, setItems] = useState<DraftMilestone[]>(() => (plan?.milestones ?? []).map((item, index) => ({ ...item, key: index })));
   const nextKey = useRef(items.length);
   const [frequency, setFrequency] = useState<Frequency>(plan?.frequency ?? "daily");
   const [busy, setBusy] = useState(false);
@@ -62,9 +60,9 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
   return <form className="profile-form study-form reading-form" onSubmit={submit}>
     <fieldset className="reading-fields" disabled={busy}>
       <legend>Datos del plan</legend>
-      <label>Título <input name="title" defaultValue={plan?.title} maxLength={120} required /></label>
+      <label>Título <input name="title" placeholder="Ej. Una semana de estudio sobre la fe" defaultValue={plan?.title} maxLength={120} required /></label>
       <label>Descripción <textarea name="description" maxLength={2000} defaultValue={plan?.description} /></label>
-      <label>Objetivo <input name="objective" maxLength={300} defaultValue={plan?.objective} /></label>
+      <label>Objetivo <input name="objective" placeholder="Ej. Entender cómo practicar la fe cada día" maxLength={300} defaultValue={plan?.objective} /></label>
       <label>Duración estimada en días <input name="estimated_days" type="number" min={1} max={3650} defaultValue={plan?.estimated_days ?? 7} required /></label>
       <label>Fecha de inicio sugerida (opcional) <input name="preferred_start" type="date" defaultValue={plan?.preferred_start ?? ""} /></label>
       <label>Frecuencia <select value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>
@@ -77,9 +75,10 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
       </fieldset>}
     </fieldset>
     <div className="spiritual-list">
+      <p className="workspace-panel-copy">Los hitos son opcionales al guardar. Para iniciar el plan, agregá al menos un paso de lectura con título y escrituras.</p>
       {items.map((item, index) => <fieldset className="reading-fields" key={item.key} disabled={busy}>
         <legend>Hito {index + 1}</legend>
-        <label>Título del hito <input value={item.title} onChange={(event) => edit(item.key, { title: event.target.value })} maxLength={120} required /></label>
+        <label>Título del hito <input placeholder="Ej. La fe al tomar decisiones" value={item.title} onChange={(event) => edit(item.key, { title: event.target.value })} maxLength={120} required /></label>
         <label>Descripción del hito <textarea value={item.description} maxLength={1000}
           onChange={(event) => edit(item.key, { description: event.target.value })} /></label>
         {frequency === "custom" && <label>Día del plan (el inicio es el día 1)
@@ -97,7 +96,7 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
         <div className="spiritual-actions">
           <button className="feed-action" type="button" disabled={index === 0} onClick={() => move(index, -1)}>Subir</button>
           <button className="feed-action" type="button" disabled={index === items.length - 1} onClick={() => move(index, 1)}>Bajar</button>
-          <button className="feed-action" type="button" disabled={items.length === 1}
+          <button className="feed-action" type="button"
             onClick={() => setItems((current) => current.filter((value) => value.key !== item.key))}>Quitar hito</button>
         </div>
       </fieldset>)}
@@ -106,9 +105,9 @@ export default function PlanForm({ plan, references, onSave, onCancel }: {
     <div className="spiritual-actions">
       <button type="button" className="feed-action" disabled={busy || items.length >= 60} onClick={() => {
         const key = nextKey.current++;
-        setItems((current) => [...current, { key, title: "", description: "", reference_ids: [], day_offset: current.at(-1)!.day_offset + 1 }]);
+        setItems((current) => [...current, { key, title: "", description: "", reference_ids: [], day_offset: (current.at(-1)?.day_offset ?? -1) + 1 }]);
       }}>Agregar hito</button>
-      <button className="primary-button" disabled={busy || !references.length}>{busy ? "Guardando…" : "Guardar plan"}</button>
+      <button className="primary-button" disabled={busy}>{busy ? "Guardando…" : "Guardar plan"}</button>
       {onCancel && <button type="button" className="feed-action" disabled={busy} onClick={onCancel}>Cancelar</button>}
     </div>
   </form>;

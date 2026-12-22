@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import PrivateImage from "../../components/PrivateImage";
+import ReportControl from "../moderation/ReportControl";
 import PostComposer from "../social/PostComposer";
 import ProfileContactActions from "./ProfileContactActions";
 import ProfileActivity from "./ProfileActivity";
@@ -36,7 +37,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
         <header className="profile-summary">
           {profile.avatar_url && (
             <div className="community-profile-avatar">
-              <PrivateImage url={profile.avatar_url} alt="" width={72} height={72} />
+              <PrivateImage url={profile.avatar_url} alt="Foto de perfil" width={72} height={72} zoomable />
             </div>
           )}
           <div>
@@ -66,12 +67,13 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
             </div>
           )}
         </dl>
-        {target && <ProfileContactActions target={target} />}
+        {target && <>
+          <ProfileContactActions target={target} />
+          <ReportControl kind="account" source={target.kind} id={target.id} />
+        </>}
       </section>
       {!target && <div className="profile-composer">
-        {"community_unit" in profile && profile.community_unit
-          ? <PostComposer onPublished={(post) => setLatestPost(post.id)} />
-          : <p className="workspace-panel-copy">Para publicar necesitás una <a href="#comunidad">vinculación comunitaria aprobada</a>.</p>}
+        <PostComposer onPublished={(post) => setLatestPost(post.id)} />
       </div>}
       <ProfileActivity key={latestPost ?? "activity"} target={target} />
     </>

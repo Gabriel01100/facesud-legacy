@@ -1,20 +1,36 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
+import NavIcon from "../../components/NavIcon";
 import { getCollections, getReferences } from "../spiritual/api";
 import { passageLabel } from "../spiritual/references";
 import { activityLabels, getHistory, getSummary, pageSize, recordScripture } from "./api";
 import type { Activity, Entry, EntryKind } from "./api";
 import StudyEntries, { entryTitle } from "./StudyEntries";
 import type { Library } from "./StudyEntries";
+import StudyJournal from "./StudyJournal";
 import StudyGoals from "./StudyGoals";
 import StudyReminders from "./StudyReminders";
+import StudyTalks from "./StudyTalks";
 import { Pagination, QueryState, studyDate, useStudyQuery } from "./StudyControls";
 
 const sections = {
-  resumen: "Resumen", diario: "Diario espiritual", notas: "Mis notas", preguntas: "Mis preguntas",
+  resumen: "Resumen", diario: "Diario espiritual", notas: "Mis notas", discursos: "Discursos", preguntas: "Mis preguntas",
   historial: "Historial", objetivos: "Mis objetivos", recordatorios: "Recordatorios",
 } as const;
-const entryKinds = { diario: "journal", notas: "note", preguntas: "question" } as const;
+const primarySections = ["discursos", "diario", "preguntas", "lectura", "notas"] as const;
+const moreSections = ["resumen", "historial", "objetivos", "recordatorios"] as const;
+
+const sectionHelp: Record<keyof typeof sections, string> = {
+  resumen: "Retomá tus entradas, notas y preguntas pendientes, y revisá el avance de tus objetivos.",
+  diario: "Anotá en privado lo que aprendiste, sentiste o querés recordar de tu estudio. Podés vincular escrituras o colecciones.",
+  notas: "Guardá ideas y reflexiones breves. Si la nota se relaciona con una escritura, podés vincularla a ese pasaje.",
+  preguntas: "Guardá en privado las dudas que querés investigar. Cuando llegues a una conclusión, anotala y marcá la pregunta como investigada o respondida.",
+  discursos: "Prepará tus discursos en privado y reuní las fuentes que querés citar.",
+  historial: "Volvé a las lecturas y registros de tu actividad. Podés filtrar por fechas o tipo de actividad.",
+  objetivos: "Definí una meta de estudio y registrá tus avances. Por ejemplo, completar cinco sesiones de lectura.",
+  recordatorios: "Programá avisos dentro de nexud para retomar tu estudio. Elegí la fecha, la hora y si querés repetirlos.",
+};
+const entryKinds = { notas: "note", preguntas: "question" } as const;
 const entrySections = { journal: "diario", note: "notas", question: "preguntas" } as const;
 
 async function loadLibrary(signal: AbortSignal): Promise<Library> {
@@ -60,11 +76,11 @@ function ActivityList({ items, library }: { items: Activity[]; library: Library 
   </li>)}</ul>;
 }
 
-function History({ library }: { library: Library }) {
+function History({ library, notesRevision }: { library: Library; notesRevision: number }) {
   const [filters, setFilters] = useState({ kind: "", start: "", end: "", offset: 0 });
   const [error, setError] = useState("");
   const load = useCallback((signal: AbortSignal) => getHistory(filters, signal), [filters]);
-  const result = useStudyQuery(load);
+  const result = useStudyQuery(load, notesRevision);
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,8 +110,8 @@ function History({ library }: { library: Library }) {
   </>;
 }
 
-function Summary({ library }: { library: Library }) {
-  const result = useStudyQuery(getSummary);
+function Summary({ library, notesRevision }: { library: Library; notesRevision: number }) {
+  const result = useStudyQuery(getSummary, notesRevision);
   const groups: { key: "journal" | "notes" | "questions"; title: string }[] = [
     { key: "journal", title: "Últimas entradas del diario" },
     { key: "notes", title: "Notas recientes" },
@@ -120,28 +136,52 @@ function Summary({ library }: { library: Library }) {
   </>}</QueryState>;
 }
 
-export default function StudyWorkspace({ path, onRemindersChange }: { path: string; onRemindersChange: () => void }) {
+export default function StudyWorkspace({ path, notesRevision, onRemindersChange }: {
+  path: string; notesRevision: number; onRemindersChange: () => void;
+}) {
   const [page, id] = path.split("/");
-  const section = Object.hasOwn(sections, page) ? page as keyof typeof sections : "resumen";
+  const section = Object.hasOwn(sections, page) ? page as keyof typeof sections : "discursos";
   const kind = Object.hasOwn(entryKinds, section) ? entryKinds[section as keyof typeof entryKinds] : undefined;
   const recordId = /^[0-9a-f-]{36}$/i.test(id ?? "") ? id : undefined;
   const referenceId = section === "notas" && /^[1-9][0-9]{0,9}$/.test(id ?? "") && Number(id) <= 2_147_483_647
     ? Number(id) : undefined;
   const library = useStudyQuery(loadLibrary);
+  function studyLink(key: keyof typeof sections) {
+    return <a className="feed-action" key={key} aria-current={key === section ? "page" : undefined}
+      href={`#mi-estudio/${key}`}>{sections[key]}</a>;
+  }
+
   return <>
-    <nav className="community-sections study-sections" aria-label="Secciones de Mi estudio">
-      <a className="feed-action" href="#mi-estudio/lectura">Planes de lectura</a>
-      {Object.entries(sections).map(([key, label]) => <a className="feed-action" key={key}
-        aria-current={key === section ? "page" : undefined} href={`#mi-estudio/${key}`}>{label}</a>)}
+    <nav className="community-sections study-sections study-navigation" aria-label="Secciones de Mi estudio">
+      {primarySections.map((key) => key === "lectura" ? (
+        <a className="feed-action" key={key} href="#mi-estudio/lectura" target="_blank" rel="noopener"
+          title="Abre en una pestaña nueva">
+          Planes de lectura <NavIcon name="abrir-pestana" />
+          <span className="sr-only"> (abre en una pestaña nueva)</span>
+        </a>
+      ) : studyLink(key))}
+      <details className="study-more" onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}>
+        <summary className="feed-action"><NavIcon name="menu" /> Más</summary>
+        <div className="study-more-links">{moreSections.map(studyLink)}</div>
+      </details>
     </nav>
-    <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title">
+    {section === "diario" ? <QueryState result={library}>{(data) =>
+      <StudyJournal library={data} initialEntryId={recordId} />
+    }</QueryState> : <section className="workspace-panel spiritual-panel" aria-labelledby="personal-study-title" aria-describedby="study-section-help">
       <h2 id="personal-study-title">{sections[section]}</h2>
+      <p id="study-section-help" className="workspace-panel-copy">{sectionHelp[section]}</p>
+      {section === "discursos" && <StudyTalks selection={id === "nuevo" ? id : recordId} />}
       {section === "objetivos" && <StudyGoals initialGoalId={recordId} />}
       {section === "recordatorios" && <StudyReminders onChange={onRemindersChange} />}
       {(kind || section === "resumen" || section === "historial") && <QueryState result={library}>{(data) =>
-        kind ? <StudyEntries kind={kind} library={data} initialEntryId={recordId} referenceId={referenceId} />
-          : section === "historial" ? <History library={data} /> : <Summary library={data} />
+        kind ? <StudyEntries kind={kind} library={data} initialEntryId={recordId} referenceId={referenceId} notesRevision={notesRevision} />
+          : section === "historial" ? <History library={data} notesRevision={notesRevision} /> : <Summary library={data} notesRevision={notesRevision} />
       }</QueryState>}
-    </section>
+    </section>}
   </>;
 }

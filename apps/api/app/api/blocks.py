@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
-from app.core.database import get_db
+from app.core.database import db_session
 from app.models.identity import UserSession
 from app.safety.service import BlockOwnAccount, block_from_content, list_blocks, remove_block
 from app.social.content import TargetKind
@@ -34,7 +34,7 @@ class BlockPage(BaseModel):
 
 @router.post("", status_code=204)
 def create_block(
-    data: BlockCreate, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+    data: BlockCreate, session: UserSession = Depends(require_csrf), db: Session = db_session
 ) -> None:
     try:
         block_from_content(db, owner_id=session.account_id, kind=data.target_kind, target_id=data.target_id)
@@ -47,7 +47,7 @@ def create_block(
 @router.get("", response_model=BlockPage)
 def get_blocks(
     after: UUID | None = None, limit: int = Query(default=25, ge=1, le=50),
-    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    session: UserSession = Depends(get_current_session), db: Session = db_session,
 ) -> BlockPage:
     rows = list_blocks(db, owner_id=session.account_id, after=after, limit=limit + 1)
     items = [BlockItem(id=block_id, display_name=name, username=username) for block_id, name, username in rows[:limit]]
@@ -56,6 +56,6 @@ def get_blocks(
 
 @router.delete("/{block_id}", status_code=204)
 def delete_block(
-    block_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+    block_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session
 ) -> None:
     remove_block(db, owner_id=session.account_id, block_id=block_id)

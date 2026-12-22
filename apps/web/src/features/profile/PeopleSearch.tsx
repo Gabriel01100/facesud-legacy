@@ -76,9 +76,10 @@ export default function PeopleSearch() {
       <label htmlFor="person-search">Nombre o @usuario</label>
       <div className="people-search-fields">
         <input id="person-search" type="search" value={draft} onChange={(event) => setDraft(event.target.value)}
-          placeholder="Escribí un nombre o @usuario" maxLength={60} required />
+          placeholder="Ej. Ana Pérez o @ana_perez" maxLength={60} aria-describedby="people-search-hint" required />
         <button type="submit" className="primary-button" disabled={loading}>Buscar</button>
       </div>
+      <p id="people-search-hint" className="profile-field-hint">Podés buscar por nombre, apellido o @usuario.</p>
     </form>
     {history.length > 0 && <section aria-labelledby="people-history-title" className="people-history">
       <h2 id="people-history-title">Búsquedas recientes</h2>

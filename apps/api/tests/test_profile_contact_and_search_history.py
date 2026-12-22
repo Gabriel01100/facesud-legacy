@@ -38,9 +38,10 @@ def test_profile_contact_uses_consent_and_existing_age_and_block_rules(community
         for id_ in ids[:2]:
             db.get(Account, id_).birth_date = date(1995, 1, 1)
         db.get(Account, ids[2]).birth_date = date(2012, 1, 1)
-        db.commit()
         profile = db.query(UserProfile).filter_by(account_id=ids[1]).one()
+        profile.username = "contact_author"
         profile_id = str(profile.id)
+        db.commit()
     target = {"kind": "person", "source_id": profile_id}
     assert reader.get(CONTACT, params=target).json() == {
         "friendship": "none", "messaging": "none", "conversation_id": None,

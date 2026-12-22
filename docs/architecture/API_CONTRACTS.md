@@ -18,7 +18,7 @@ Comprueba PostgreSQL mediante SELECT 1 y Redis mediante PING. Respuesta HTTP 200
 ## Identity
 
 ### POST /api/v1/auth/register
-Requiere Origin permitido. Recibe email válido y password de al menos 12 caracteres. Crea cuenta PENDING_EMAIL y envía enlace. HTTP 202 genérico. SMTP no configurado: HTTP 503 sin crear cuenta.
+Requiere Origin permitido. Recibe `email`, `username`, `birth_date` y `password` de al menos 12 caracteres. Admite `display_name` opcional como nombre visible y buscable. Crea una cuenta pendiente y reserva su usuario único en la misma transacción en la que se envía la verificación. Devuelve HTTP 202 genérico, HTTP 409 para un usuario ocupado y HTTP 503 si falla el envío. En caso de error se conserva la invitación.
 
 ### POST /api/v1/auth/email-verification/verify
 Requiere Origin permitido. Token válido, no vencido y no usado activa la cuenta. HTTP 200; no inicia sesión. Token inválido/vencido/usado: HTTP 400 genérico.
@@ -27,14 +27,14 @@ Requiere Origin permitido. Token válido, no vencido y no usado activa la cuenta
 Requiere Origin permitido. Recibe email; invalida tokens anteriores y envía uno nuevo solo para cuentas pendientes. HTTP 202 genérico.
 
 ### POST /api/v1/auth/login
-Requiere Origin permitido. Autentica cuenta activa por correo/contraseña.
+Requiere Origin permitido. Autentica una cuenta activa mediante el correo o el usuario, y la contraseña. El usuario admite un @ inicial y se normaliza a minúsculas.
 
-Request: {"email":"persona@example.com","password":"contraseña"}
+El cuerpo usa `identifier` y `password`. El campo anterior `email` se acepta por compatibilidad.
 
-Respuesta HTTP 200: {"id":"uuid","email":"persona@example.com","csrf_token":"token-aleatorio"}.
+Respuesta HTTP 200: {"id":"uuid","email":"persona@example.com","username":"persona","csrf_token":"token-aleatorio"}.
 
 Límite inicial:
-- Máximo 5 intentos en 15 minutos por combinación IP + correo.
+- Máximo 5 intentos en 15 minutos por combinación de IP y cuenta. El correo y el usuario de la misma cuenta comparten el límite. Los identificadores sin cuenta tienen su propio límite.
 - Máximo 30 intentos en 15 minutos por IP.
 - Exceso: HTTP 429 y encabezado Retry-After.
 - Un login exitoso limpia los buckets IP+correo e IP.
@@ -62,7 +62,7 @@ Requiere Origin permitido. Recibe token y new_password (mínimo 12 caracteres). 
 Requiere sesión válida, Origin permitido, CSRF y contraseña actual. Recibe current_password y new_password (mínimo 12 caracteres). Límite: 5 intentos/15 minutos por IP+correo y 20/15 minutos por IP. Actualiza la credencial, invalida tokens de recuperación pendientes y revoca todas las sesiones; devuelve HTTP 204 y elimina la cookie actual.
 
 ### GET /api/v1/auth/me
-Requiere sesión válida; devuelve UUID y correo normalizado. last_seen_at se persiste como máximo una vez por minuto.
+Requiere sesión válida. Devuelve UUID, correo normalizado y `username`, que puede ser `null` para cuentas anteriores al cambio.
 
 ### POST /api/v1/auth/csrf
 Requiere sesión y Origin permitido. Rota el token CSRF y devuelve el valor nuevo. Cache-Control: no-store.
@@ -79,7 +79,7 @@ Requiere sesión válida. Devuelve el perfil propio o valores vacíos si todaví
 
 Campos de respuesta permitidos:
 - display_name: nombre visible o null.
-- username: identificador normalizado sin @ o null.
+- username: identificador normalizado sin @. Puede ser `null` en cuentas creadas antes de que fuera obligatorio.
 - bio: biografía o null.
 - account_created_at: fecha de creación derivada de Identity.Account; solo lectura.
 - avatar_url: ruta relativa autenticada `/api/v1/profile/me/avatar` cuando existe fotografía; null cuando no existe. No es una URL pública.
@@ -92,7 +92,7 @@ Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Admite `displ
 
 Validaciones:
 - display_name: 2 a 60 caracteres después de normalizar espacios; null permite dejarlo sin configurar.
-- username: 3 a 24 caracteres ASCII entre letras, números y guion bajo; se normaliza a minúsculas y se acepta un @ inicial opcional. Debe ser único; conflicto: HTTP 409 genérico.
+- username: 3 a 24 caracteres ASCII entre letras, números y guion bajo; se normaliza a minúsculas y se acepta un @ inicial opcional. Debe ser único. Si se envía el campo, debe contener un valor válido. Un conflicto devuelve HTTP 409.
 - bio: máximo 280 caracteres; null permite limpiarla.
 - Debe enviarse al menos un campo.
 - No se aceptan avatar_url, account_created_at, community_unit, account_id ni campos internos.
@@ -144,7 +144,7 @@ La asignación de revisores se controla por configuración de entorno, nunca por
 
 ## Social
 
-Las rutas sociales aplican `Cache-Control: no-store` y `Vary: Cookie`. La elegibilidad se valida en backend: la cuenta debe estar activa y tener una vinculación comunitaria aprobada.
+Las rutas sociales aplican `Cache-Control: no-store` y `Vary: Cookie`. El backend exige una cuenta activa. Para una publicación comunitaria también valida el acceso vigente a su unidad.
 
 ### GET /api/v1/social/feed
 Requiere sesión y vinculación aprobada. Por defecto, devuelve publicaciones cronológicas descendentes de la unidad vinculada del lector. Query: `limit` (1-50, default 20), `before` y `before_id` (cursor compuesto, ambos obligatorios si se pagina). La consulta excluye autores inactivos o que hayan perdido acceso a la unidad de la publicación. La respuesta solo expone UUID de publicación, texto, fecha, nombre visible/username opcionales y `is_mine`; nunca correo ni UUID de cuenta del autor. HTTP 403 cuando no existe vinculación aprobada. Respuesta privada no cacheable.
@@ -172,12 +172,12 @@ Requiere sesión, Origin permitido y CSRF. Elimina la reacción de la cuenta aut
 
 ### GET /api/v1/social/interactions
 
-Requiere sesión activa. Recibe entre 1 y 50 valores `post_ids` y devuelve un mapa de publicaciones visibles a sus conteos y la reacción del lector. Omite publicaciones inaccesibles. Devuelve 403 si el lector carece de vinculación aprobada. El endpoint de comentarios acepta `latest=true` para devolver el tramo más reciente en orden cronológico. Las consultas de resúmenes y los comentarios con `background=true` no renuevan la inactividad.
+Requiere sesión activa. Recibe entre 1 y 50 valores `post_ids` y devuelve un mapa de publicaciones visibles a sus conteos y la reacción del lector. Omite publicaciones inaccesibles. El endpoint de comentarios acepta `latest=true` para devolver el tramo más reciente en orden cronológico. Las consultas de resúmenes y los comentarios con `background=true` no renuevan la inactividad.
 
 El feed incluye comment_count, reaction_count e is_reacted. No se ofrece un listado de personas que reaccionaron. Todos los endpoints de comentarios y reacciones respetan D-025 y aplican Cache-Control: no-store y Vary: Cookie.
 
 ### POST /api/v1/social/posts/{post_id}/media
-Requiere sesión, Origin permitido y CSRF. Recibe un archivo multipart `file`. Solo el autor de la publicación puede adjuntar imágenes y debe conservar cuenta activa y vinculación aprobada. Máximo 4 imágenes por publicación; máximo 5 MiB por archivo. Se aceptan JPEG, PNG y WebP estáticos; GIF animado, SVG y otros formatos se rechazan. El servidor decodifica y vuelve a codificar a WebP, elimina metadatos EXIF y limita la resolución a 20 megapíxeles. Devuelve metadatos y una ruta relativa de la API, nunca una URL directa del almacenamiento. HTTP 201; archivo inválido HTTP 422; tamaño excedido HTTP 413; límite de adjuntos HTTP 409.
+Requiere sesión, Origin permitido y CSRF. Recibe un archivo multipart `file`. Solo el autor con cuenta activa puede adjuntar imágenes. Para una publicación comunitaria también debe conservar el acceso a la unidad. Máximo 4 imágenes por publicación; máximo 5 MiB por archivo. Se aceptan JPEG, PNG y WebP estáticos; GIF animado, SVG y otros formatos se rechazan. El servidor decodifica y vuelve a codificar a WebP, elimina metadatos EXIF y limita la resolución a 20 megapíxeles. Devuelve metadatos y una ruta relativa de la API, nunca una URL directa del almacenamiento. HTTP 201; archivo inválido HTTP 422; tamaño excedido HTTP 413; límite de adjuntos HTTP 409.
 
 ### GET /api/v1/social/media/{media_id}
 Requiere sesión válida y acceso a la publicación. El autor debe conservar cuenta activa y acceso a la unidad de origen. Una imagen inexistente o no visible responde HTTP 404. Devuelve bytes WebP con `Cache-Control: private, no-store`, `Vary: Cookie` y `X-Content-Type-Options: nosniff`. No hay URL pública ni URL presignada.
@@ -228,7 +228,7 @@ La elegibilidad comunitaria por cédula de miembro es independiente de la autent
 Las respuestas usan `Cache-Control: no-store` y `Vary: Cookie`. Todas las rutas requieren sesión activa y los POST también validan origen y CSRF.
 
 - `GET /api/v1/moderation/access` devuelve `can_review`. Para moderar se requiere una vinculación aprobada a una unidad activa y una asignación explícita a esa unidad.
-- `POST /api/v1/moderation/reports` recibe `target_kind` (`post` o `comment`), `target_id`, `reason` (`spam`, `harassment`, `inappropriate`, `other`) y `note` opcional de hasta 500 caracteres. Devuelve 204 y conserva un reporte por cuenta y contenido. Devuelve 404 si el contenido no es visible para esa cuenta.
+- `POST /api/v1/moderation/reports` recibe `target_kind` (`post` o `comment`), `target_id`, `reason` (`spam`, `harassment`, `inappropriate`, `other`) y `note` opcional de hasta 500 caracteres. Devuelve 204. Los reportes ordinarios se deduplican por cuenta y contenido. Un aviso de riesgo para menores abre un nuevo caso si el anterior se cerró, o eleva la prioridad del caso abierto. Devuelve 404 si el contenido no es visible para esa cuenta.
 - `GET /api/v1/moderation/queue` devuelve hasta 50 reportes pendientes de la unidad, del más antiguo al más reciente. Incluye el texto actual y las rutas privadas de imágenes de la publicación reportada. Si el autor eliminó el contenido, `body` es nulo. La respuesta omite la identidad de quien reportó.
 - `GET /api/v1/moderation/queue/{report_id}/media/{media_id}` sirve una imagen WebP cuando pertenece a la publicación de ese reporte pendiente y el moderador está autorizado en la unidad.
 - `POST /api/v1/moderation/queue/{report_id}/resolve` recibe `decision` (`dismiss` o `hide`) y `note` obligatoria de 1 a 500 caracteres. Devuelve 204 al resolver o al repetir la misma resolución con la misma cuenta y nota. Devuelve 409 si hay una resolución incompatible o si se intenta ocultar contenido eliminado. La resolución registra moderador, fecha, acción y motivo.
@@ -245,23 +245,27 @@ Las rutas bajo `/api/v1/safety/blocks` requieren sesión activa y responden con 
 
 Mientras exista un bloqueo, ambas cuentas dejan de ver las publicaciones y los comentarios de la otra. Los conteos de interacciones reflejan lo visible para cada cuenta, y los endpoints de imágenes, comentarios y reacciones aplican la misma regla. La cola de moderación conserva su autorización específica y puede tramitar reportes previos.
 
-## Notificaciones de comentarios
+## Notificaciones internas
 
-La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Cookie`. El autor de una publicación recibe un aviso por cada comentario de otra cuenta. La respuesta contiene identificadores de aviso y publicación, fecha y estado de lectura.
+La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Cookie`. Cada aviso devuelve `id`, `kind`, `created_at`, `read` y los campos opcionales de destino `post_id`, `conversation_id` y `unit_name`.
+
+- `comment` avisa al autor de una publicación cuando comenta otra cuenta e incluye `post_id`.
+- `community_request` avisa a los revisores autorizados al crear la solicitud, salvo a su autor. `community_accepted` avisa al solicitante al aprobar la vinculación. Ambos incluyen `unit_name`.
+- `message_request` y `friend_request` avisan al destinatario. `message_accepted` y `friend_accepted` avisan a quien envió la solicitud. `message_accepted` incluye `conversation_id`.
 
 - `GET /api/v1/notifications` lista avisos del titular, del más reciente al más antiguo. Acepta `limit` de 1 a 50 y el par `before` (fecha con zona horaria) y `before_id`. Devuelve el siguiente par en `next_before` y `next_before_id` si hay más resultados.
 - `PUT /api/v1/notifications/{id}/read` valida origen y CSRF. Devuelve 204 al marcar el aviso como leído o repetir la operación. Devuelve 404 para avisos ajenos o cuyo contenido ya no es visible.
 - `GET /api/v1/social/posts/{post_id}` devuelve una publicación con el mismo formato y reglas de visibilidad que el feed. Devuelve 404 si queda fuera de alcance.
 
-La bandeja omite avisos asociados con contenido eliminado u oculto, bloqueos y vinculaciones inactivas o revocadas. Abrir un aviso en la web lo marca como leído y lleva a la publicación.
+La bandeja omite avisos de solicitudes que dejaron de estar pendientes o cuyo destino pierde visibilidad. Para mensajes aplica los requisitos vigentes de edad, comunidad compartida y bloqueos. Para revisar vinculaciones vuelve a comprobar el permiso de revisión. Abrir un aviso en la web lo marca como leído y lleva a la publicación, la sección de solicitudes, la conversación o la vinculación correspondiente.
 
 ## Selección de comunidad y amistades
 
 - `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
 - `GET /api/v1/community/units/me` devuelve todas las unidades con vinculación aprobada y sus unidades superiores activas, sin duplicados.
 - `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones personales propias y de amistades aceptadas. Una publicación personal carece de unidad comunitaria. Las actualizaciones en segundo plano verifican nuevamente la visibilidad de los identificadores solicitados.
-- `GET /api/v1/social/home-feed` devuelve publicaciones personales visibles en el orden personalizado y `can_publish`, que indica si el lector tiene una vinculación vigente. Para continuar, el cliente envía los cuatro campos de `next_cursor` como parámetros de consulta (`as_of`, `before_score`, `before`, `before_id`). Las publicaciones y las señales creadas después del corte se incorporan cuando se abre un nuevo feed. Los permisos y bloqueos se comprueban en cada solicitud.
-- `POST /api/v1/social/posts` acepta `audience: "members"` sin unidad para publicar en Inicio, `audience: "friends"` sin unidad para compatibilidad con clientes anteriores o `audience: "community"` con una unidad accesible. Si se omite la audiencia se conserva el comportamiento comunitario. Los comentarios, medios, perfiles desde contenido y avisos verifican la unidad de la publicación.
+- `GET /api/v1/social/home-feed` devuelve publicaciones personales visibles en el orden personalizado y `can_publish: true` para la sesión activa, por compatibilidad con clientes anteriores. Para continuar, el cliente envía los cuatro campos de `next_cursor` como parámetros de consulta (`as_of`, `before_score`, `before`, `before_id`). Las publicaciones y las señales creadas después del corte se incorporan cuando se abre un nuevo feed. Los permisos y bloqueos se comprueban en cada solicitud.
+- `POST /api/v1/social/posts` acepta `audience: "members"` sin unidad para publicar en Inicio con una cuenta activa, `audience: "friends"` sin unidad para compatibilidad con clientes anteriores o `audience: "community"` con una unidad accesible. Si se omite la audiencia se conserva el comportamiento comunitario. Los comentarios, medios, perfiles desde contenido y avisos respetan la visibilidad de la publicación. La audiencia `members` es visible para cuentas activas y respeta los bloqueos, el contenido oculto y el alcance de interacciones históricas.
 - `GET /api/v1/friends` lista amistades y solicitudes de la sesión. Admite cursor `after` y devuelve `next_after`.
 - `POST /api/v1/friends` crea una solicitud mediante `kind` y `content_id` de una publicación o comentario visible. Solo el destinatario puede aceptarla mediante `PUT /api/v1/friends/{id}/accept`. Cualquiera de los participantes puede cancelar, rechazar o quitar la relación con `DELETE /api/v1/friends/{id}`.
 
@@ -289,7 +293,7 @@ La lectura de conversaciones admite `before` para historial y `after` para recup
 
 - `GET /api/v1/community/units/{unit_id}/events` lista los próximos eventos de la unidad y de sus superiores activos. Requiere acceso vigente a la unidad seleccionada; cada elemento incluye la unidad de origen y las preferencias del solicitante.
 - `POST /api/v1/community/units/{unit_id}/events` requiere CSRF, permiso de revisión comunitaria y acceso vigente a la unidad. Recibe `title`, `event_type`, `starts_at` (fecha futura ISO 8601 con zona horaria) y `presiding_authority`. El evento se almacena una vez y aparece en las agendas descendientes activas.
-- `PUT /api/v1/community/events/{event_id}/response` requiere CSRF y acceso al evento vigente. Guarda `attendance` (`accepted`, `declined` o `null`) y `reminder_enabled` (booleano, independiente de la asistencia). La preferencia es privada y única por cuenta y evento.
+- `PUT /api/v1/community/events/{event_id}/response` requiere CSRF y acceso al evento vigente. Guarda `attendance` (`accepted`, `declined` o `null`) y `reminder_enabled` (booleano, independiente de la asistencia). La preferencia es única por cuenta y evento. Solo se comparte la asistencia aceptada con autorización explícita.
 - `GET /api/v1/community/events/reminders` devuelve los eventos todavía accesibles que empiezan en las próximas 24 horas y cuyo recordatorio activó la cuenta. La consulta no renueva la inactividad de la sesión. El recordatorio se muestra dentro de la aplicación.
 
 ### Espiritualidad
@@ -331,7 +335,7 @@ Las rutas bajo `/api/v1/spiritual/study` requieren una sesión válida. Usan `Ca
 | `GET /reminders`, `POST /reminders`, `PUT /reminders/{id}`, `DELETE /reminders/{id}` | Gestionan título, fecha de inicio (`start_date`), hora local (`at_time`), frecuencia (`once`, `daily`, `weekly`) y activación (`enabled`). |
 | `GET /reminders/due` | Avisos propios activos dentro de su ventana de una hora. La consulta es pasiva y no renueva la inactividad. |
 
-El contenido y la conclusión de cada entrada admiten hasta 12.000 caracteres cada uno. Una entrada acepta hasta 20 escrituras y 10 colecciones. Las notas admiten exactamente una escritura. La actividad guarda el tipo, fecha, hora y un identificador de destino, sin títulos ni textos privados.
+El contenido y la conclusión de cada entrada admiten hasta 12.000 caracteres cada uno. Una entrada acepta hasta 20 escrituras y 10 colecciones. Las notas admiten hasta una escritura. Si una entrada de diario no tiene título, usa su fecha de creación en Buenos Aires. La actividad guarda el tipo, fecha, hora y un identificador de destino, sin títulos ni textos privados.
 
 ### Planes de lectura
 
@@ -340,7 +344,7 @@ Las rutas de `/api/v1/spiritual/reading` requieren sesión y responden con `Cach
 | Método y ruta relativa | Operación |
 | --- | --- |
 | `GET /plans`, `GET /plans/{id}` | Explorar catálogo o consultar un plan visible. El listado acepta `mine`, `limit` y `offset`. Incluye categoría, fuentes si corresponde e hitos ordenados. |
-| `POST /plans`, `PUT /plans/{id}`, `DELETE /plans/{id}` | Crear y gestionar borradores personales con `title`, `description`, `objective`, `estimated_days`, `preferred_start`, `frequency`, `weekdays` y `milestones`. Cada hito tiene `title`, `description`, `day_offset` desde cero y `reference_ids`. El orden del arreglo es el orden del recorrido. |
+| `POST /plans`, `PUT /plans/{id}`, `DELETE /plans/{id}` | Crear y gestionar borradores personales con `title`, `description`, `objective`, `estimated_days`, `preferred_start`, `frequency`, `weekdays` y `milestones`. Cada hito tiene `title`, `description`, `day_offset` desde cero y `reference_ids`. El arreglo de hitos puede estar vacío al guardar un borrador. Para iniciar un intento se requiere al menos un hito. El orden del arreglo es el orden del recorrido. |
 | `POST /plans/{id}/start` | Crea o abre el intento existente. Acepta `start_date` opcional. |
 | `GET /runs`, `GET /runs/{id}`, `GET /steps/{id}/run` | Consultar intentos propios, sus hitos, progreso derivado, fechas, objetivo y recordatorio. El listado acepta `status`, `limit` y `offset`. |
 | `POST /runs/{id}/actions` | Solicita `pause`, `resume`, `cancel` o confirma `complete` sobre un intento finalizado por sus hitos. |
@@ -354,7 +358,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 ### Administración de cuentas
 
 - `DELETE /api/v1/auth/me` recibe `current_password`, confirma la credencial con el límite de intentos de cambio de contraseña, elimina la cuenta y sus datos vinculados, y cierra las sesiones. Devuelve 204 y limpia la cookie de sesión.
-- `GET /api/v1/auth/admin/access` informa `can_manage_accounts` según `ACCOUNT_ADMIN_EMAILS`.
+- `GET /api/v1/auth/admin/access` informa `can_manage_accounts` según `ACCOUNT_ADMIN_EMAILS` y `can_manage_invites` para administradores cuando el registro por invitación está habilitado.
 - `GET /api/v1/auth/admin/accounts` requiere administración global. Acepta `q`, `offset` y `limit`. Devuelve correo, UUID, estado y capacidad de administrar cada cuenta.
 - `POST /api/v1/auth/admin/accounts/{id}/actions` requiere administración global, origen permitido y CSRF. Recibe `action` como `suspend`, `reactivate` o `delete`. Suspender revoca sesiones y tokens de recuperación existentes. Reactivar una cuenta suspendida exige iniciar sesión de nuevo. Las cuentas de administración global están protegidas frente a acciones de este panel.
 
@@ -383,6 +387,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `GET /api/v1/friends/online` devuelve hasta seis amistades aceptadas conectadas por defecto. Aplica bloqueos bilaterales y omite sesiones revocadas, vencidas o inactivas. Cada elemento contiene solo el identificador de amistad y el nombre y usuario visibles.
 - `GET /api/v1/community/events/upcoming` devuelve hasta cinco eventos futuros por defecto, en orden de inicio, de las unidades y sectores accesibles. Cada evento aparece una vez. La interfaz también quita los eventos cuando llega su hora de inicio, incluso si queda abierta entre consultas.
 - El panel reutiliza `GET /api/v1/community/units/me` para las vinculaciones vigentes y sus unidades superiores activas. Las consultas periódicas de presencia y eventos son pasivas y no renuevan la sesión.
+- `GET /api/v1/community/units/suggested` requiere sesión activa y devuelve hasta cinco unidades del directorio. Excluye las comunidades a las que ya se tiene acceso y las solicitudes pendientes de la cuenta. Ordena por cantidad de amistades activas con acceso aprobado directo o heredado, y después por nombre e ID. Respeta bloqueos en ambos sentidos y devuelve únicamente los datos públicos de las unidades.
 
 ### Actividad de perfiles
 
@@ -393,7 +398,7 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 ### Edición de publicaciones y búsqueda de personas
 
 - `PATCH /api/v1/social/posts/{post_id}` usa `multipart/form-data`. Recibe `body`, `version` con el valor de `updated_at`, los identificadores repetidos `keep_image_ids` de las fotos que se conservan y las nuevas partes `images`. Requiere autoría, acceso vigente y CSRF. Devuelve 409 si la versión cambió y 422 si se intenta dejar sin contenido la publicación. Se conservan la audiencia, la referencia de escritura y las interacciones.
-- `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre o @usuario y pagina con `offset` y `next_offset`. Requiere vinculación aprobada y CSRF. Devuelve identidad de perfil visible de cuentas activas con vinculación vigente, con exclusión de bloqueos bilaterales.
+- `POST /api/v1/profile/people/search` recibe `term` en el cuerpo, acepta nombre, apellido o @usuario. La búsqueda por nombre ignora mayúsculas y diacríticos del español. Pagina con `offset` y `next_offset`. Requiere sesión activa y CSRF. Devuelve nombre visible, usuario y foto de cuentas activas con nombre de usuario, con exclusión de bloqueos bilaterales. Los detalles del perfil se conceden según las reglas de amistad y comunidad compartida.
 - `GET /api/v1/profile/from-directory/{profile_id}` y su ruta `/avatar` aplican los mismos permisos de búsqueda. Los detalles adicionales requieren una amistad o comunidad compartida. La actividad de perfil admite `kind=person` y el identificador de perfil.
 
 ### Búsquedas recientes y contacto desde perfiles
@@ -401,3 +406,28 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `GET /api/v1/profile/people/history` devuelve las cinco búsquedas más recientes de la sesión. Una búsqueda válida de primera página actualiza el historial, sin duplicados por mayúsculas o prefijo @. `DELETE` en la misma ruta permite borrarlo y requiere CSRF.
 - `GET /api/v1/profile/contact` recibe el origen autorizado del perfil (`kind`, `source_id`) y devuelve los estados de amistad y conversación. `POST` acepta el mismo origen y una acción (`friendship`, `accept_friendship`, `message`). Reutiliza los permisos de amistad, aceptación, edad y comunidad compartida.
 - `GET /api/v1/messaging/requests/{id}` permite abrir una conversación aceptada cuando el lector conserva acceso.
+
+## Invitaciones de registro del piloto
+
+Con `REGISTRATION_INVITE_ONLY=true`, `POST /api/v1/auth/register` requiere un `invitation_token` para abrir una cuenta. Los correos de `ACCOUNT_ADMIN_EMAILS` pueden registrarse sin enlace para iniciar la administración. El alta crea una cuenta pendiente de verificación y consume el enlace en la misma transacción. Si falla el envío o el correo ya tiene cuenta, la invitación permanece disponible. Un enlace inválido, revocado, vencido o usado devuelve HTTP 400.
+
+- `POST /api/v1/auth/admin/invitations` devuelve HTTP 201 con ID, fecha de creación, fecha de vencimiento y el enlace. Requiere administración global, origen permitido y CSRF.
+- `GET /api/v1/auth/admin/invitations` lista las invitaciones pendientes para administradores globales. La lista contiene ID y fechas.
+- `DELETE /api/v1/auth/admin/invitations/{id}` revoca una invitación pendiente. Requiere administración global, origen permitido y CSRF. Devuelve HTTP 204 al revocar y 404 cuando ya no está disponible.
+
+Los enlaces vencen a los 7 días. La URL lleva el token en el fragmento y PostgreSQL almacena su hash. El comando de limpieza de identidad elimina las invitaciones una semana después de su vencimiento.
+
+## Panel interno
+
+Las operaciones bajo `/api/v1/admin` reutilizan la sesión y la protección CSRF de Identity. `GET /access` entrega capacidades sin datos de terceros. El resto declara un permiso específico en backend. Las mutaciones exigen confirmación de contraseña reciente mediante `POST /session`; ante una autorización vencida devuelven 403. La búsqueda global y la de cuentas aplican CSRF y toman los términos en el cuerpo. Las listas usan `offset`, `limit` y `next_offset`.
+
+`POST /api/v1/profile/report/{kind}/{source_id}` reporta un perfil ya visible desde su fuente autorizada. El endpoint de reportes admite además `image` (imagen de una publicación accesible) y `sector` (sector de una unidad del usuario). `minor_safety` genera prioridad sensible. `POST /api/v1/community/membership-requests/{id}/reply` acepta un mensaje breve exclusivamente del solicitante cuando el caso requiere información adicional. `GET /api/v1/notifications/warnings` devuelve advertencias del titular sin datos de operadores.
+
+El inventario de rutas, permisos y alcance figura en [Panel interno](../product/ADMIN_PANEL.md).
+
+### Temas de clase, actividades y discursos
+
+- `GET` y `POST /api/v1/community/units/{unit_id}/sectors/{sector_id}/classes` listan y comparten temas por sector. Requieren acceso vigente a la unidad y una asignación al espacio de clase de ese sector. Cada tema tiene título, fecha de clase y texto opcional. `DELETE /classes/{topic_id}` requiere autoría. La asignación a otro sector no habilita estos temas.
+- Los revisores con acceso vigente a la unidad administran asignaciones en `GET` y `POST /classes/members` y `DELETE /classes/members/{account_id}`. El alta usa un @usuario con acceso a la unidad. El permiso de revisión habilita la gestión de accesos. Para leer temas, también se requiere una asignación explícita.
+- La agenda conserva las rutas `/events`. La respuesta a una actividad admite `share_attendance`, falso por defecto. Solo las confirmaciones compartidas exponen el nombre visible o @usuario en la agenda, sujeto al acceso vigente y los bloqueos. Los recordatorios siguen siendo privados.
+- `GET` y `POST /api/v1/spiritual/study/talks` listan y crean discursos privados. `GET`, `PUT` y `DELETE /talks/{id}` operan exclusivamente sobre discursos del titular. Se guardan el título, la fecha opcional, pensamientos, el texto y las fuentes en orden. Cada fuente admite una nota propia y apunta a una escritura del catálogo o a un enlace HTTPS oficial.

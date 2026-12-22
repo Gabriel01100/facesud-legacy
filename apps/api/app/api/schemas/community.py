@@ -1,8 +1,9 @@
 import re
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.models.community import MembershipStatus, UnitType
 
@@ -70,7 +71,14 @@ class MembershipReviewRequest(BaseModel):
         return value
 
 
+class MembershipReply(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]*$")]
+
+
 class MembershipResponse(BaseModel):
+    review_stage: str | None = None
+    follow_up: str | None = None
     id: uuid.UUID
     unit: UnitResponse
     status: MembershipStatus

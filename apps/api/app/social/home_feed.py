@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import case, func, select, tuple_
+from sqlalchemy import case, func, select, text, tuple_
 from sqlalchemy.orm import Session
 
-from app.friends.policy import are_friends
+from app.friends.policy import accepted_friend_ids
 from app.models.comment import Comment
 from app.models.post import Post
 from app.models.profile import UserProfile
@@ -24,7 +24,7 @@ def _affinity(viewer_id: UUID, as_of: datetime):
         ),
     )
     return (
-        visible_posts(viewer_id)
+        visible_posts(viewer_id, personal_only=True)
         .with_only_columns(Post.author_account_id.label("author_id"), func.count().label("interactions"))
         .where(Post.id.in_(interacted), Post.author_account_id != viewer_id)
         .group_by(Post.author_account_id)
@@ -43,7 +43,7 @@ def list_home_feed(
     )
     relationship_points = case(
         (Post.author_account_id == viewer_id, 5),
-        (are_friends(viewer_id, Post.author_account_id, as_of=as_of), 5),
+        (Post.author_account_id.in_(accepted_friend_ids(viewer_id, as_of=as_of)), 5),
         else_=0,
     )
     freshness_points = case(
@@ -54,12 +54,15 @@ def list_home_feed(
     )
     score = (freshness_points + relationship_points + affinity_points).label("score")
     query = (
-        visible_posts(viewer_id)
+        visible_posts(viewer_id, personal_only=True)
         .add_columns(UserProfile, score)
         .outerjoin(UserProfile, UserProfile.account_id == Post.author_account_id)
         .outerjoin(affinity, affinity.c.author_id == Post.author_account_id)
-        .where(Post.unit_id.is_(None), Post.created_at <= as_of)
+        .where(Post.created_at <= as_of)
     )
     if before is not None:
         query = query.where(tuple_(score, Post.created_at, Post.id) < before)
+    if db.get_bind().dialect.name == "postgresql":
+        # PostgreSQL can spend longer compiling the personalized sort than executing it.
+        db.execute(text("SET LOCAL jit = off"))
     return list(db.execute(query.order_by(score.desc(), Post.created_at.desc(), Post.id.desc()).limit(limit)))

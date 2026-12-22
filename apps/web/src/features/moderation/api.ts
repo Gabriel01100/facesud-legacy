@@ -3,6 +3,8 @@ import { apiUrl, authenticatedFetch } from "../../api/client";
 
 export const reportReasons = {
   spam: "Spam",
+  minor_safety: "Riesgo para una persona menor de edad",
+  impersonation: "Suplantación",
   harassment: "Acoso",
   inappropriate: "Contenido inapropiado",
   other: "Otro motivo",
@@ -10,6 +12,7 @@ export const reportReasons = {
 
 export type ReportReason = keyof typeof reportReasons;
 export type TargetKind = "post" | "comment";
+export type ReportTarget = TargetKind | "image" | "sector";
 export type Decision = "dismiss" | "hide";
 
 export type ReviewItem = {
@@ -33,10 +36,17 @@ function post(path: string, data: object) {
   });
 }
 
-export async function sendReport(targetKind: TargetKind, targetId: string, reason: ReportReason, note: string) {
+export async function sendReport(targetKind: ReportTarget, targetId: string, reason: ReportReason, note: string) {
   const response = await post("/reports", { target_kind: targetKind, target_id: targetId, reason, note });
   if (response.status === 404) throw new Error("El contenido ya no está disponible.");
   if (!response.ok) throw new Error("No se pudo enviar el reporte.");
+}
+
+export async function reportProfile(kind: string, id: string, reason: ReportReason, note: string) {
+  const response = await authenticatedFetch(apiUrl(`/api/v1/profile/report/${kind}/${id}`), {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, note }),
+  });
+  if (!response.ok) throw new Error("No se pudo reportar este perfil.");
 }
 
 export async function getModerationAccess(): Promise<boolean> {

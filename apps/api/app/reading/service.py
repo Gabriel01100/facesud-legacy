@@ -13,7 +13,7 @@ from app.reading.schemas import GoalLink, MilestoneDraft, PlanDraft, PlanItem, R
 from app.spiritual.catalog import local_day
 from app.study.activity import record_activity
 from app.study.schemas import GoalAction
-from app.study.service import InvalidStudyReference, StudyConflict, StudyNotFound, apply_goal_action, owned_record
+from app.study.service import InvalidStudyReference, StudyConflict, StudyNotFound, apply_goal_action, as_utc, owned_record
 
 OPEN_STATES = ("active", "paused")
 
@@ -126,6 +126,8 @@ def start_run(db: Session, account_id: UUID, plan: ReadingPlan, start_date: date
             return previous
     instant = datetime.now(UTC)
     first = start_date or (plan.preferred_start if restart is None else None) or local_day(instant)
+    if not plan.milestones:
+        raise StudyConflict("Agregá al menos un hito para iniciar el plan.")
     dates = schedule(plan, first)
     run = ReadingRun(account_id=account_id, plan_id=plan.id, plan=plan,
                      restart_of=restart.id if restart else None, status="active", start_date=first, created_at=instant)
@@ -258,7 +260,8 @@ def run_item(run: ReadingRun, *, detail: bool = False, reminder: StudyReminder |
         id=step.id, position=step.milestone.position, title=step.milestone.title, description=step.milestone.description,
         reference_ids=[item.reference_id for item in step.milestone.references],
         studied_ids=[item.reference_id for item in step.studied], status=step.status, scheduled_date=step.scheduled_date,
-        started_at=step.started_at, completed_at=step.completed_at,
+        started_at=as_utc(step.started_at) if step.started_at is not None else None,
+        completed_at=as_utc(step.completed_at) if step.completed_at is not None else None,
         overdue=run.status == "active" and step.status != "completed" and step.scheduled_date < today, note=step.note,
     ) for step in steps]
     pending = sorted((item for item in items if item.status != "completed"), key=lambda item: (item.scheduled_date, item.position))

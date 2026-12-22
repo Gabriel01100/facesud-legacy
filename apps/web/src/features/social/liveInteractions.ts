@@ -72,6 +72,8 @@ export function useLiveInteractions(
     if (!postKey) return;
     const controller = new AbortController();
     let inFlight = false;
+    let failures = 0;
+    let timer: number;
 
     async function refresh() {
       if (inFlight || document.hidden || state.current.pending > 0) return;
@@ -81,21 +83,30 @@ export function useLiveInteractions(
         const update = await pollInteractions(
           postKey.split(","), new Set(openKey ? openKey.split(",") : []), controller.signal,
         );
+        failures = 0;
         if (!controller.signal.aborted && state.current.revision === revision && state.current.pending === 0) {
           applyUpdate(update);
         }
       } catch {
-        // The feed stays usable while the connection recovers.
+        failures = Math.min(failures + 1, 3);
       } finally {
         inFlight = false;
       }
     }
 
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
+    function schedule() {
+      const delay = REFRESH_MS * 2 ** failures * (0.8 + Math.random() * 0.4);
+      timer = window.setTimeout(async () => {
+        await refresh();
+        if (!controller.signal.aborted) schedule();
+      }, delay);
+    }
+
+    schedule();
     document.addEventListener("visibilitychange", refresh);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [postKey, openKey, applyUpdate]);

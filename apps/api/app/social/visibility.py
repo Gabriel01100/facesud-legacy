@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, or_, select
 
-from app.community.access import has_active_membership, has_unit_access
+from app.community.access import has_unit_access
 from app.friends.policy import are_friends
 from app.models.comment import Comment
 from app.models.identity import Account, AccountStatus
@@ -18,18 +18,18 @@ def original_personal_audience(account_id):
     return or_(Post.author_account_id == account_id, are_friends(account_id, Post.author_account_id))
 
 
+def personal_post_audience(account_id, *, friend=None):
+    if friend is None:
+        friend = are_friends(account_id, Post.author_account_id)
+    return or_(Post.members_since.is_not(None), Post.author_account_id == account_id, friend)
+
+
 def can_access_post_scope(account_id):
     return or_(
         and_(Post.unit_id.is_not(None), has_unit_access(account_id, Post.unit_id)),
         and_(
             Post.unit_id.is_(None),
-            or_(
-                Post.author_account_id == account_id,
-                and_(or_(Post.members_since.is_(None), Post.created_at < Post.members_since),
-                     are_friends(account_id, Post.author_account_id)),
-                and_(Post.members_since.is_not(None), has_active_membership(account_id),
-                     has_active_membership(Post.author_account_id)),
-            ),
+            personal_post_audience(account_id),
             accounts_can_interact(account_id, Post.author_account_id),
         ),
     )

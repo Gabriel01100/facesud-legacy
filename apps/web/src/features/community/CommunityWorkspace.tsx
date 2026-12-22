@@ -7,7 +7,7 @@ import { unitLabel } from "./api";
 import type { Unit } from "./api";
 import { authenticatedFetch, apiUrl } from "../../api/client";
 
-type Membership = { id: string; unit: Unit; status: "pending" | "approved" | "rejected" | "revoked"; requested_at: string; reviewed_at: string | null; provisional: boolean };
+type Membership = { id: string; unit: Unit; status: "pending" | "approved" | "rejected" | "revoked"; requested_at: string; reviewed_at: string | null; review_stage: string | null; follow_up: string | null; provisional: boolean };
 type ReviewItem = { id: string; unit: Unit; status: "pending"; requested_at: string; account_reference: string };
 
 const statusLabel: Record<Membership["status"], string> = {
@@ -19,16 +19,17 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, onEventPreferencesChange }: {
-  initialUnit?: string; initialSector?: string; showEvents: boolean; onEventPreferencesChange: () => void;
+export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, initialMembershipUnit, showAdministration, onEventPreferencesChange }: {
+  initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; initialMembershipUnit?: string;
+  showAdministration: boolean; onEventPreferencesChange: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "memberships" | "directory" | "admin">(showEvents ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "classes" | "memberships" | "directory" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
   const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
-  const [selectedUnit, setSelectedUnit] = useState("");
+  const [selectedUnit, setSelectedUnit] = useState(initialMembershipUnit ?? "");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,9 +72,14 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
       .then(async (response) => {
         if (response.ok && (await response.json() as { can_review: boolean }).can_review === true) {
           await refreshReviews();
+        } else {
+          setSection((current) => current === "admin" ? "feed" : current);
         }
       })
-      .catch(() => setReviewerMode(false));
+      .catch(() => {
+        setReviewerMode(false);
+        setSection((current) => current === "admin" ? "feed" : current);
+      });
   }, [refresh, refreshReviews]);
 
   async function perform(action: () => Promise<Response>, success: string | ((response: Response) => Promise<string>)) {
@@ -87,6 +93,14 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Ocurrió un error inesperado.");
     } finally { setBusy(false); }
+  }
+
+  function replyToRequest(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void perform(() => authenticatedFetch(apiUrl(`/api/v1/community/membership-requests/${id}/reply`), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: form.get("message") }),
+    }), "Respuesta enviada para revisión.");
   }
 
   function requestLink() {
@@ -116,18 +130,20 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
     }), decision === "approved" ? "Vinculación aprobada administrativamente." : "Solicitud rechazada.");
   }
 
+  const selectedUnitAvailable = units.some((unit) => unit.id === selectedUnit);
   return (
     <>
       <nav className="community-sections" aria-label="Secciones de Comunidad">
         <button className="feed-action" type="button" aria-pressed={section === "feed"} onClick={() => setSection("feed")}>Publicaciones</button>
-        <button className="feed-action" type="button" aria-pressed={section === "events"} onClick={() => setSection("events")}>Eventos</button>
+        <button className="feed-action" type="button" aria-pressed={section === "events"} onClick={() => setSection("events")}>Actividades</button>
+        <button className="feed-action" type="button" aria-pressed={section === "classes"} onClick={() => setSection("classes")}>Temas de clase</button>
         <button className="feed-action" type="button" aria-pressed={section === "memberships"} onClick={() => setSection("memberships")}>Mis vinculaciones</button>
         <button className="feed-action" type="button" aria-pressed={section === "directory"} onClick={() => setSection("directory")}>Ver miembros</button>
         {reviewerMode && <button className="feed-action" type="button" aria-pressed={section === "admin"} onClick={() => setSection("admin")}>Administración</button>}
       </nav>
       {error && <div className="feedback error" role="alert">{error}</div>}
       {notice && <div className="feedback success" role="status">{notice}</div>}
-      {(section === "feed" || section === "events") && (!accessibleUnits ? (!error && <p className="workspace-panel-copy" role="status">Cargando comunidades…</p>)
+      {(section === "feed" || section === "events" || section === "classes") && (!accessibleUnits ? (!error && <p className="workspace-panel-copy" role="status">Cargando comunidades…</p>)
         : accessibleUnits.some((unit) => unit.id === feedUnit) ? (
         <section className="community-feed-picker" aria-label="Comunidad seleccionada">
           <label htmlFor="community-feed-unit">Elegí qué comunidad querés ver</label>
@@ -148,18 +164,25 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
 
           <div className="community-request">
             <label htmlFor="community-unit">Unidad comunitaria</label>
-            <select id="community-unit" value={selectedUnit} onChange={(event) => setSelectedUnit(event.target.value)}>
+            <select id="community-unit" value={selectedUnitAvailable ? selectedUnit : ""} onChange={(event) => setSelectedUnit(event.target.value)}>
               <option value="">Seleccioná una rama, barrio o estaca</option>
               {units.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}{unit.locality ? ` — ${unit.locality}` : ""}</option>)}
             </select>
-            <button className="primary-button" type="button" onClick={requestLink} disabled={busy || !selectedUnit || memberships.some((item) => item.unit.id === selectedUnit && (item.status === "pending" || item.status === "approved"))}>Solicitar vinculación</button>
+            <button className="primary-button" type="button" onClick={requestLink} disabled={busy || !selectedUnitAvailable || memberships.some((item) => item.unit.id === selectedUnit && (item.status === "pending" || item.status === "approved"))}>Solicitar vinculación</button>
           </div>
 
           <div className="community-memberships">
             <h3>Estado de tus solicitudes</h3>
             {memberships.length === 0 ? <p className="workspace-panel-copy">Todavía no tenés solicitudes de vinculación.</p> : memberships.map((item) => (
               <article className="community-membership-item" key={item.id}>
-                <div><strong>{unitLabel[item.unit.unit_type]} · {item.unit.name}</strong><span>{statusLabel[item.status]}</span></div>
+                <div><strong>{unitLabel[item.unit.unit_type]} · {item.unit.name}</strong><span>{item.review_stage === "needs_info" ? "Se necesita información adicional" : item.review_stage === "in_review" ? "En revisión" : statusLabel[item.status]}</span></div>
+                {item.follow_up && <p>{item.follow_up}</p>}
+                {item.review_stage === "needs_info" && <form className="profile-form" onSubmit={(event) => replyToRequest(event, item.id)}>
+                  <label htmlFor={`membership-reply-${item.id}`}>Respuesta para el equipo de vinculación</label>
+                  <textarea id={`membership-reply-${item.id}`} name="message" required rows={3} maxLength={500}
+                    placeholder="Evitá incluir documentos o números de miembro" />
+                  <button className="feed-action" disabled={busy}>Enviar respuesta</button>
+                </form>}
                 <small>{new Date(item.requested_at).toLocaleDateString("es-AR")}</small>
               </article>
             ))}

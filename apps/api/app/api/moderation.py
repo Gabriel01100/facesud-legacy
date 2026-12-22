@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.schemas.moderation import ModerationAccess, ReportCreate, ReviewItem, ReviewResolution
 from app.api.schemas.scripture import ScriptureItem
-from app.core.database import get_db
+from app.core.database import db_session
 from app.media.service import MediaRuleError, read_image_for_review
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
 from app.models.identity import UserSession
@@ -26,14 +26,14 @@ def _require_moderator(db: Session, account_id: UUID) -> list[UUID | None]:
 
 @router.get("/access", response_model=ModerationAccess)
 def get_access(
-    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)
+    session: UserSession = Depends(get_current_session), db: Session = db_session
 ) -> ModerationAccess:
     return ModerationAccess(can_review=bool(moderator_units(db, session.account_id)))
 
 
 @router.post("/reports", status_code=204)
 def create_report(
-    data: ReportCreate, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)
+    data: ReportCreate, session: UserSession = Depends(require_csrf), db: Session = db_session
 ) -> None:
     try:
         submit_report(
@@ -46,7 +46,7 @@ def create_report(
 
 @router.get("/queue", response_model=list[ReviewItem], response_model_exclude_unset=True)
 def get_queue(
-    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)
+    session: UserSession = Depends(get_current_session), db: Session = db_session
 ) -> list[ReviewItem]:
     unit_ids = _require_moderator(db, session.account_id)
     return [
@@ -63,7 +63,7 @@ def get_queue(
 @router.post("/queue/{report_id}/resolve", status_code=204)
 def review_report(
     report_id: UUID, data: ReviewResolution, session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> None:
     unit_ids = _require_moderator(db, session.account_id)
     try:
@@ -78,7 +78,7 @@ def review_report(
 @router.get("/queue/{report_id}/media/{media_id}")
 def review_image(
     report_id: UUID, media_id: UUID, session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db), storage: MediaStorage = Depends(get_media_storage),
+    db: Session = db_session, storage: MediaStorage = Depends(get_media_storage),
 ) -> Response:
     unit_ids = _require_moderator(db, session.account_id)
     target = pending_report_post(db, unit_ids=unit_ids, report_id=report_id)
