@@ -1,5 +1,5 @@
 import HomeScripture from "../spiritual/HomeScripture";
-import ScriptureCitation from "../spiritual/ScriptureCitation";
+import PostContent from "./PostContent";
 import PostComposer from "./PostComposer";
 import PostEditor from "./PostEditor";
 import type { Author, Post } from "./types";
@@ -359,25 +359,17 @@ function Feed({
                 </div>
                 {post.is_mine && <button className="feed-delete" type="button" onClick={() => void removePost(post.id)} aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>}
               </header>
-              {post.scripture && <ScriptureCitation scripture={post.scripture} />}
-              {post.body && <>
-                {post.scripture && <h3 className="reflection-label">Reflexión personal</h3>}
-                <p className="feed-post-body">{post.body}</p>
-              </>}
-              {post.images.length > 0 && (
-                <div className="feed-post-images">
-                  {post.images.map((image, index) => <div className="feed-image-item" key={image.id}>
-                    <PrivateImage {...image} alt={`Foto ${index + 1} de la publicación`} zoomable />
-                    {!post.is_mine && <ReportControl kind="image" id={image.id} />}
-                  </div>)}
-                </div>
-              )}
-              {post.is_mine && <PostEditor post={post} onSaved={(updated) => {
-                setItems((current) => current.map((item) => item.id === updated.id ? {
-                  ...item, body: updated.body, images: updated.images, updated_at: updated.updated_at,
-                } : item));
-              }} />}
-              <div className="feed-interactions">
+              <PostContent post={post}>
+                {post.images.length > 0 && (
+                  <div className="feed-post-images">
+                    {post.images.map((image, index) => <div className="feed-image-item" key={image.id}>
+                      <PrivateImage {...image} alt={`Foto ${index + 1} de la publicación`} zoomable />
+                      {!post.is_mine && <ReportControl kind="image" id={image.id} />}
+                    </div>)}
+                  </div>
+                )}
+              </PostContent>
+              <footer className="feed-interactions feed-post-footer">
                 <button
                   className={post.is_reacted ? "feed-action is-active" : "feed-action"}
                   type="button"
@@ -396,8 +388,12 @@ function Feed({
                   <NavIcon name="mensajes" /> Comentarios · {post.comment_count}
                 </button>
                 <ReportControl kind="post" id={post.id} />
-                {!post.is_mine && <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
-              </div>
+                {post.is_mine ? <PostEditor post={post} onSaved={(updated) => {
+                  setItems((current) => current.map((item) => item.id === updated.id ? {
+                    ...item, body: updated.body, images: updated.images, updated_at: updated.updated_at,
+                  } : item));
+                }} /> : <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
+              </footer>
               {openComments[post.id] && (
                 <div className="feed-comments">
                   <div className="feed-comment-list">

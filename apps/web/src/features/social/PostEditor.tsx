@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { apiUrl, authenticatedFetch } from "../../api/client";
+import NavIcon from "../../components/NavIcon";
 import PrivateImage from "../../components/PrivateImage";
 import type { Post } from "./types";
 
@@ -72,8 +73,10 @@ export default function PostEditor({ post, onSaved }: { post: Post; onSaved: (po
   }
 
   if (draft === undefined) return <>
-    <button className="feed-action" type="button" onClick={open}>Editar publicación</button>
-    {notice && <p className="workspace-panel-copy" role="status">{notice}</p>}
+    <button className="feed-action post-edit-trigger" type="button" onClick={open}>
+      <NavIcon name="escribir" /> Editar publicación
+    </button>
+    {notice && <p className="workspace-panel-copy post-edit-status" role="status">{notice}</p>}
   </>;
 
   return (
