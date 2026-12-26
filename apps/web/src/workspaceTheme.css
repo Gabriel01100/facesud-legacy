@@ -302,7 +302,7 @@
 .workspace-theme .feed-interactions .feed-action { gap: .35rem; }
 .workspace-theme .feed-interactions .feed-action svg { width: 17px; height: 17px; }
 .workspace-theme .feed-post-footer { gap: .45rem; }
-.workspace-theme .feed-post-footer .feed-action { min-height: 42px; }
+.workspace-theme .feed-post-footer .feed-action { min-height: 44px; }
 .workspace-theme .feed-post-footer .post-edit-trigger { background: var(--fs-color-surface-subtle); }
 .workspace-theme .feed-post-footer .post-edit-trigger:hover:not(:disabled) { background: var(--nexud-teal-soft); }
 
@@ -347,6 +347,7 @@
 
 @media (max-width: 760px) {
   .workspace-theme { --shell-padding: clamp(11px, 3vw, 24px); }
+  .workspace-theme .feed-post-footer .feed-action { padding-inline: .55rem; }
   .workspace-theme .workspace-shell { margin-top: 12px; gap: 0; }
   .workspace-theme .workspace-sidebar {
     border-radius: var(--fs-radius-lg) var(--fs-radius-lg) 0 0;
