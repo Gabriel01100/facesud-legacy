@@ -136,7 +136,7 @@
   content: "";
 }
 
-.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel, .post-composer, .feed-post, .unit-spaces, .event-card, .spiritual-card) {
+.workspace-theme .workspace-main:not(.workspace-main-journal) :is(.workspace-panel, .post-composer, .unit-spaces, .event-card, .spiritual-card) {
   border-color: var(--nexud-border);
   border-radius: var(--fs-radius-lg);
   background: var(--nexud-warm);
@@ -278,11 +278,17 @@
 }
 .workspace-theme .post-image-picker-action { display: inline-flex; align-items: center; gap: .4rem; }
 .workspace-theme .post-image-choices { margin-top: .65rem; }
-.workspace-theme .feed-list { gap: 1rem; }
-.workspace-theme .feed-post { padding: clamp(.9rem, 2.8vw, 1.5rem); }
+.workspace-theme .feed-list { gap: clamp(1rem, 2.4vw, 1.4rem); }
+.workspace-theme .feed-post {
+  padding: clamp(1rem, 2.8vw, 1.6rem);
+  border-color: var(--nexud-border);
+  border-radius: var(--fs-radius-xl);
+  background: var(--nexud-warm);
+}
 .workspace-theme .feed-post-header { gap: .7rem; }
 .workspace-theme .feed-author :is(a, strong) { font-size: .96rem; color: var(--nexud-navy); }
-.workspace-theme .feed-author time { font-size: .78rem; }
+.workspace-theme .feed-post :is(.feed-author time, .feed-post-date) { font-size: .82rem; line-height: 1.4; }
+.workspace-theme .feed-author { gap: .22rem; }
 .workspace-theme .feed-post-audience {
   display: inline-flex;
   align-items: center;
@@ -295,6 +301,10 @@
 .workspace-theme .feed-post-image { border-radius: var(--fs-radius-md); }
 .workspace-theme .feed-interactions .feed-action { gap: .35rem; }
 .workspace-theme .feed-interactions .feed-action svg { width: 17px; height: 17px; }
+.workspace-theme .feed-post-footer { gap: .45rem; }
+.workspace-theme .feed-post-footer .feed-action { min-height: 44px; }
+.workspace-theme .feed-post-footer .post-edit-trigger { background: var(--fs-color-surface-subtle); }
+.workspace-theme .feed-post-footer .post-edit-trigger:hover:not(:disabled) { background: var(--nexud-teal-soft); }
 
 .workspace-theme .conversation-messages {
   padding: .6rem .8rem;
@@ -337,6 +347,7 @@
 
 @media (max-width: 760px) {
   .workspace-theme { --shell-padding: clamp(11px, 3vw, 24px); }
+  .workspace-theme .feed-post-footer .feed-action { padding-inline: .55rem; }
   .workspace-theme .workspace-shell { margin-top: 12px; gap: 0; }
   .workspace-theme .workspace-sidebar {
     border-radius: var(--fs-radius-lg) var(--fs-radius-lg) 0 0;

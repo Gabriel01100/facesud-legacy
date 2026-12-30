@@ -1,3 +1,4 @@
+import PostContent from "../social/PostContent";
 import { recordScripture } from "../study/api";
 import { useEffect, useState } from "react";
 import {
@@ -57,10 +58,11 @@ function MySpiritualPosts() {
         : page.items.length === 0 ? <p className="workspace-panel-copy">Todavía no compartiste escrituras.</p>
         : <div className="spiritual-list">
           {page.items.map((post) => (
-            <article key={post.id} className="spiritual-card">
-              <ScriptureCitation scripture={post.scripture} />
-              {post.body && <><h3 className="reflection-label">Reflexión personal</h3><p className="feed-post-body">{post.body}</p></>}
-              <a href={`#inicio/publicacion/${post.id}`}>Ver publicación</a>
+            <article key={post.id} className="feed-post">
+              <PostContent post={post} />
+              <footer className="feed-interactions feed-post-footer">
+                <a className="feed-action" href={`#inicio/publicacion/${post.id}`}>Ver publicación</a>
+              </footer>
             </article>
           ))}
           {page.next_before && <button className="feed-action" disabled={busy} onClick={() => void loadMore()}>
