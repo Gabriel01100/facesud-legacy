@@ -531,7 +531,7 @@ export default function App() {
                     <input id="login-identifier" type="text" autoComplete="username" autoCapitalize="none"
                       autoCorrect="off" spellCheck={false} value={loginIdentifier} maxLength={320}
                       onChange={(event) => setLoginIdentifier(event.target.value)}
-                      placeholder="Ej. nombre@correo.com o @tu_usuario" required />
+                      placeholder="Correo o @usuario" required />
                   </>}
                   {["register", "reset-request"].includes(mode) && (
                     <>
