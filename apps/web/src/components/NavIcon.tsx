@@ -1,4 +1,7 @@
 const icons = {
+  atras: "M19 12H5 M11 6l-6 6 6 6",
+  cerrar: "M6 6l12 12 M18 6 6 18",
+  compactar: "M3 5h18v14H3z M12 11h6v5h-6z",
   desplegar: "M6 9l6 6 6-6",
   derecha: "M9 6l6 6-6 6",
   calendario: "M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16",

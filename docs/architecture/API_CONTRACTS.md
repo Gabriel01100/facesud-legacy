@@ -280,6 +280,8 @@ El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras
 
 La bandeja aplica acceso comunitario vigente, bloqueos y compatibilidad de edades. Indica solo al titular si debe completar su fecha con `needs_birth_date`. Tras aceptar la solicitud, `GET /api/v1/messaging/requests/{id}/messages` lista mensajes paginados y `POST` envía texto de hasta 2.000 caracteres. La API vuelve a comprobar el acceso al listar, aceptar, leer y enviar. Una conversación inaccesible devuelve 404.
 
+La bandeja y el detalle de conversación incluyen `avatar_url` cuando la conversación está aceptada y el interlocutor tiene foto. `GET /api/v1/messaging/requests/{id}/avatar` verifica la sesión y las mismas reglas de acceso que el chat antes de servir la foto privada, sin renovar la sesión.
+
 El registro requiere `birth_date` en formato `AAAA-MM-DD` y una edad declarada de al menos 12 años. Cuentas anteriores pueden completar el dato una vez con `PUT /api/v1/auth/me/birth-date`, con sesión y CSRF. La fecha se usa internamente y no se devuelve en sesión, perfiles, solicitudes ni conversaciones. La edad se calcula al consultar, con el día UTC.
 
 Los nombres de unidad se reservan por tipo después de normalizar espacios, mayúsculas y variantes Unicode. Un duplicado nuevo devuelve 409. La migración conserva unidades históricas duplicadas y reserva el nombre de la unidad más antigua de cada conjunto.

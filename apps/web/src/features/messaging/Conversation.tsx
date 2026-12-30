@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getMessages, markMessagesRead, sendMessage } from "./api";
 import type { Message, MessageRequest } from "./api";
+import { conversationName } from "./ConversationIdentity";
+
+const hourFormat = new Intl.DateTimeFormat("es-AR", { timeStyle: "short" });
+const dayFormat = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
+
+function MessageTime({ value }: { value: string }) {
+  const date = new Date(value);
+  return <span className="conversation-timestamp">
+    <time dateTime={value}><span className="sr-only">{dayFormat.format(date)}, </span>{hourFormat.format(date)}</time>
+    <span className="conversation-date" aria-hidden="true">{dayFormat.format(date)}</span>
+  </span>;
+}
 
 function sortableDate(value: string) {
   // The API sends UTC. Ensure second-aligned dates sort before fractional dates.
@@ -14,9 +26,10 @@ function mergeMessages(current: Message[], received: Message[]) {
   return [...rows.values()].sort((left, right) => sortableDate(left.created_at).localeCompare(sortableDate(right.created_at)) || left.id.localeCompare(right.id));
 }
 
-export default function Conversation({ request, onClose }: {
-  request: MessageRequest; onClose: () => void;
+export default function Conversation({ request, compact, onUnavailable }: {
+  request: MessageRequest; compact: boolean; onUnavailable: () => void;
 }) {
+  const inputId = useId();
   const [seenId, setSeenId] = useState<string | null>(null);
   const messageList = useRef<HTMLOListElement>(null);
   const followBottom = useRef(true);
@@ -27,16 +40,14 @@ export default function Conversation({ request, onClose }: {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [olderLoading, setOlderLoading] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
   const accessLost = useRef(false);
   const [error, setError] = useState("");
-  const title = request.display_name || (request.username ? `@${request.username}` : "Miembro de la comunidad");
+  const title = conversationName(request);
 
   const markUnavailable = useCallback(() => {
     accessLost.current = true;
-    setItems([]);
-    setUnavailable(true);
-  }, []);
+    onUnavailable();
+  }, [onUnavailable]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -103,7 +114,7 @@ export default function Conversation({ request, onClose }: {
     } else if (followBottom.current) {
       list.scrollTop = list.scrollHeight;
     }
-  }, [items.length]);
+  }, [items.length, compact]);
 
   const readController = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -115,7 +126,7 @@ export default function Conversation({ request, onClose }: {
   useEffect(() => {
     const list = messageList.current;
     const controller = readController.current;
-    if (!list || !controller || unavailable) return;
+    if (!list || !controller) return;
     const observer = new IntersectionObserver((entries) => {
       if (document.hidden || controller.signal.aborted || accessLost.current) return;
       const ids = entries.flatMap((entry) => {
@@ -134,7 +145,7 @@ export default function Conversation({ request, onClose }: {
     }, { threshold: 0.1 });
     for (const item of list.querySelectorAll("[data-unread]")) observer.observe(item);
     return () => observer.disconnect();
-  }, [items, request.id, unavailable, markUnavailable]);
+  }, [items, request.id, compact, markUnavailable]);
 
   async function loadOlder() {
     if (!before) return;
@@ -183,42 +194,34 @@ export default function Conversation({ request, onClose }: {
   }
 
   return (
-    <section className="feed-section" aria-labelledby="conversation-title">
-      <header className="feed-heading">
-        <h2 id="conversation-title">{title}</h2>
-        <button type="button" className="feed-action" onClick={onClose}>Volver a Mensajes</button>
-      </header>
-      {unavailable ? <p role="alert">La conversación ya no está disponible.</p> : (
-        <>
-          {error && <p role="alert" className="feedback error">{error}</p>}
-          {before && (
-            <button className="feed-action" type="button" disabled={olderLoading} onClick={() => void loadOlder()}>
-              Ver mensajes anteriores
-            </button>
-          )}
-          <ol ref={messageList} className="conversation-messages" aria-label="Mensajes de la conversación"
-            onScroll={(event) => {
-              const list = event.currentTarget;
-              followBottom.current = list.scrollHeight - list.clientHeight - list.scrollTop <= 24;
-            }}>
-            {items.map((item) => (
-              <li key={item.id} data-unread={!item.is_mine && !item.is_read ? item.id : undefined} className={item.is_mine ? "conversation-own" : undefined}>
-                <span className="sr-only">{item.is_mine ? "Vos" : title}</span>
-                <p>{item.body}</p>
-                <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString("es-AR", {
-                  dateStyle: "short", timeStyle: "short",
-                })}</time>
-                {item.is_mine && item.id === seenId && <span className="conversation-seen">Visto</span>}
-              </li>
-            ))}
-          </ol>
-          <form className="feed-comment-form" onSubmit={(event) => void submit(event)}>
-            <label className="sr-only" htmlFor="conversation-message">Escribí un mensaje</label>
-            <input id="conversation-message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} required />
-            <button type="submit" disabled={busy || !draft.trim()}>Enviar</button>
-          </form>
-        </>
+    <div className="conversation-body">
+      {error && <p role="alert" className="feedback error">{error}</p>}
+      {before && (
+        <button className="feed-action conversation-older" type="button" disabled={olderLoading} onClick={() => void loadOlder()}>
+          Ver mensajes anteriores
+        </button>
       )}
-    </section>
+      <ol ref={messageList} className="conversation-messages" aria-label="Mensajes de la conversación"
+        onScroll={(event) => {
+          const list = event.currentTarget;
+          followBottom.current = list.scrollHeight - list.clientHeight - list.scrollTop <= 24;
+        }}>
+        {items.map((item) => (
+          <li key={item.id} data-unread={!item.is_mine && !item.is_read ? item.id : undefined}
+            className={item.is_mine ? "conversation-own" : undefined}>
+            <span className="sr-only">{item.is_mine ? "Vos" : title}</span>
+            <p>{item.body}</p>
+            <MessageTime value={item.created_at} />
+            {item.is_mine && item.id === seenId && <span className="conversation-seen">Visto</span>}
+          </li>
+        ))}
+      </ol>
+      <form className="feed-comment-form" onSubmit={(event) => void submit(event)}>
+        <label className="sr-only" htmlFor={inputId}>Escribí un mensaje</label>
+        <input id={inputId} placeholder="Escribí un mensaje…" value={draft}
+          onChange={(event) => setDraft(event.target.value)} maxLength={2000} required />
+        <button type="submit" disabled={busy || !draft.trim()}>Enviar</button>
+      </form>
+    </div>
   );
 }

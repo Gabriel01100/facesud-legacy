@@ -6,6 +6,7 @@ export type MessageRequest = {
   id: string;
   display_name: string | null;
   username: string | null;
+  avatar_url: string | null;
   state: "incoming" | "outgoing" | "accepted";
 };
 

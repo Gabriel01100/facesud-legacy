@@ -1,5 +1,7 @@
 import BirthDateForm from "./BirthDateForm";
-import Conversation from "./Conversation";
+import ConversationIdentity from "./ConversationIdentity";
+import { conversationPath } from "./ConversationRoute";
+import NavIcon from "../../components/NavIcon";
 import { useEffect, useState } from "react";
 import { decideMessageRequest, listMessageRequests } from "./api";
 import type { MessageRequest, MessageSection } from "./api";
@@ -7,10 +9,12 @@ import type { MessageRequest, MessageSection } from "./api";
 const status = { incoming: "Recibida", outgoing: "Enviada", accepted: "Aceptada" };
 const removeLabel = { incoming: "Rechazar", outgoing: "Cancelar", accepted: "Retirar permiso" };
 
-export default function MessageRequests({ initialSection = "conversations" }: { initialSection?: MessageSection }) {
+export default function MessageRequests({ initialSection = "conversations", onConversationRemoved }: {
+  initialSection?: MessageSection;
+  onConversationRemoved: (id: string) => void;
+}) {
   const [section, setSection] = useState<MessageSection>(initialSection);
   const [needsBirthDate, setNeedsBirthDate] = useState(false);
-  const [conversation, setConversation] = useState<MessageRequest>();
   const [items, setItems] = useState<MessageRequest[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -56,7 +60,10 @@ export default function MessageRequests({ initialSection = "conversations" }: { 
     try {
       await decideMessageRequest(id, accept);
       if (accept) changeSection("conversations");
-      else setItems((current) => current.filter((item) => item.id !== id));
+      else {
+        setItems((current) => current.filter((item) => item.id !== id));
+        if (item.state === "accepted") onConversationRemoved(id);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo actualizar la solicitud.");
     } finally {
@@ -80,12 +87,8 @@ export default function MessageRequests({ initialSection = "conversations" }: { 
     }} />;
   }
 
-  if (conversation) {
-    return <Conversation key={conversation.id} request={conversation} onClose={() => setConversation(undefined)} />;
-  }
-
   return (
-    <section className="feed-section" aria-labelledby="message-requests-title">
+    <section className={section === "conversations" ? "feed-section message-inbox" : "feed-section"} aria-labelledby="message-requests-title">
       <nav className="community-sections" aria-label="Secciones de Mensajes">
         <button type="button" className="feed-action" aria-pressed={section === "conversations"} disabled={busy}
           onClick={() => { if (section !== "conversations") changeSection("conversations"); }}>Conversaciones</button>
@@ -105,23 +108,25 @@ export default function MessageRequests({ initialSection = "conversations" }: { 
       {error && <p className="feedback error" role="alert">{error}</p>}
       {loading && <p role="status">Cargando mensajes…</p>}
       {!loading && !error && items.length === 0 && <p>{section === "conversations" ? "No tenés conversaciones." : "No tenés solicitudes pendientes."}</p>}
-      <ul className="notification-list">
+      <ul className="conversation-list">
         {items.map((item) => (
-          <li className="feed-post" key={item.id}>
-            <strong>{item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}</strong>
-            {item.display_name && item.username && <span> · @{item.username}</span>}
-            {section === "requests" && <p>{status[item.state]}</p>}
-            {item.state === "incoming" && (
-              <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item, true)}>Aceptar</button>
-            )}
-            {item.state === "accepted" && (
-              <button className="feed-action" type="button" disabled={busy || loading} onClick={() => setConversation(item)}>
-                Abrir conversación
-              </button>
-            )}
-            <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item, false)}>
-              {removeLabel[item.state]}
-            </button>
+          <li className="conversation-list-item" key={item.id}>
+            <ConversationIdentity request={item} />
+            {section === "requests" && <p className="conversation-request-status">{status[item.state]}</p>}
+            <div className="conversation-list-actions">
+              {item.state === "incoming" && (
+                <button className="feed-action" type="button" disabled={busy || loading} onClick={() => void decide(item, true)}>Aceptar</button>
+              )}
+              {item.state === "accepted" && (
+                <button className="feed-action" type="button" disabled={busy || loading} onClick={() => {
+                  window.location.hash = conversationPath(item.id);
+                }}>
+                  <NavIcon name="mensajes" /> Abrir conversación
+                </button>
+              )}
+              <button className="feed-action conversation-permission" type="button" disabled={busy || loading}
+                onClick={() => void decide(item, false)}>{removeLabel[item.state]}</button>
+            </div>
           </li>
         ))}
       </ul>

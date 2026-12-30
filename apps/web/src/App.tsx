@@ -12,7 +12,7 @@ import PeopleSearch from "./features/profile/PeopleSearch";
 import ProfileView from "./features/profile/ProfileView";
 import type { ProfileTarget } from "./features/profile/types";
 import { birthDateLimit } from "./features/accountAge";
-import ConversationRoute from "./features/messaging/ConversationRoute";
+import ConversationRoute, { conversationPath } from "./features/messaging/ConversationRoute";
 import MessageRequests from "./features/messaging/MessageRequests";
 import SecurityWorkspace from "./features/security/SecurityWorkspace";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -96,6 +96,8 @@ function reloadHome(event: MouseEvent<HTMLAnchorElement>) {
 
 export default function App() {
   const [view, setView] = useState(currentWorkspaceView);
+  const [compactChat, setCompactChat] = useState<{ id: string; accountId: string }>();
+  const [homeRevision, setHomeRevision] = useState(0);
   const [navigationCompact, setNavigationCompact] = useState(() => window.scrollY >= NAVIGATION_COMPACT_SCROLL);
   const [reminderRevision, setReminderRevision] = useState(0);
   const [notesRevision, setNotesRevision] = useState(0);
@@ -103,7 +105,9 @@ export default function App() {
 
   useEffect(() => {
     const updateView = () => {
-      setView(currentWorkspaceView());
+      const next = currentWorkspaceView();
+      setView(next);
+      if ("conversationId" in next || next.id === "interno") setCompactChat(undefined);
       window.scrollTo({ top: 0 });
       setNavigationCompact(false);
     };
@@ -149,6 +153,7 @@ export default function App() {
     setUnauthorizedHandler(() => {
       if (!accountRef.current) return;
       accountRef.current = null;
+      setCompactChat(undefined);
       setAccount(null);
       setCsrfToken(null);
       setPassword("");
@@ -328,6 +333,7 @@ export default function App() {
       const response = await authenticatedFetch(`${AUTH_URL}/logout`, { method: "POST" });
       if (!response.ok) throw new Error("No se pudo cerrar la sesión.");
       setCsrfToken(null);
+      setCompactChat(undefined);
       setAccount(null);
       setMode("login");
       setNotice("Cerraste la sesión correctamente.");
@@ -340,6 +346,7 @@ export default function App() {
 
   function passwordChanged() {
     setCsrfToken(null);
+    setCompactChat(undefined);
     setAccount(null);
     setMode("login");
     setError("");
@@ -348,6 +355,7 @@ export default function App() {
 
   function accountDeleted() {
     setCsrfToken(null);
+    setCompactChat(undefined);
     setAccount(null);
     setMode("login");
     setPassword("");
@@ -367,6 +375,20 @@ export default function App() {
   }
 
   useVisibleRefresh(reportPresence, 30_000, Boolean(account?.username));
+
+  const fullChatId = "conversationId" in view ? view.conversationId : undefined;
+  const compactChatId = account && compactChat?.accountId === account.id ? compactChat.id : undefined;
+  const chatId = fullChatId ?? compactChatId;
+
+  function openHome(event: MouseEvent<HTMLAnchorElement>) {
+    if (!compactChatId) {
+      reloadHome(event);
+      return;
+    }
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setHomeRevision((revision) => revision + 1);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   const viaInvitation = mode === "register" && window.location.pathname === "/invite";
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
@@ -391,7 +413,7 @@ export default function App() {
     <main className={`page-shell${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}`}>
       <header className="topbar">
         <div className="topbar-content">
-          <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? reloadHome : undefined} aria-label="nexud, inicio">
+          <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? openHome : undefined} aria-label="nexud, inicio">
             <img src="/nexud-n.svg" alt="" width={38} height={38} />
             <span>nexud</span>
           </a>
@@ -428,7 +450,7 @@ export default function App() {
             <nav className="workspace-navigation" aria-label="Navegación principal">
               {workspaceViews.map((item) => (
                 <a className="workspace-nav-item" key={item.id} href={item.id === "inicio" ? "/#inicio" : `#${item.id}`}
-                  onClick={item.id === "inicio" ? reloadHome : undefined}
+                  onClick={item.id === "inicio" ? openHome : undefined}
                   aria-label={item.name} aria-current={item.id === view.id ? "page" : undefined}>
                   <NavIcon name={item.id} />
                   <span className="workspace-nav-caption" aria-hidden="true">{item.name}</span>
@@ -459,7 +481,7 @@ export default function App() {
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && ("postId" in view
               ? <CommunityFeed key={view.postId} initialPostId={view.postId} />
-              : <div className="home-layout">
+              : <div className="home-layout" key={homeRevision}>
                   <HomeSidebar />
                   <div className="home-feed-content"><CommunityFeed /></div>
                 </div>)}
@@ -481,10 +503,25 @@ export default function App() {
               initialMembershipUnit={"membershipUnit" in view ? view.membershipUnit : undefined}
               showAdministration={"showAdministration" in view && view.showAdministration === true}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
-            {view.id === "mensajes" && ("conversationId" in view && view.conversationId
-              ? <ConversationRoute key={view.conversationId} id={view.conversationId} />
-              : <MessageRequests key={"incomingRequests" in view ? "requests" : "messages"}
-                  initialSection={"incomingRequests" in view ? "requests" : "conversations"} />)}
+            {view.id === "mensajes" && !fullChatId &&
+              <MessageRequests key={"incomingRequests" in view ? "requests" : "messages"}
+                initialSection={"incomingRequests" in view ? "requests" : "conversations"}
+                onConversationRemoved={(id) => {
+                  if (compactChatId === id) setCompactChat(undefined);
+                }} />}
+            {chatId && <ConversationRoute key={`${account.id}/${chatId}`} id={chatId} compact={!fullChatId}
+              onClose={() => {
+                setCompactChat(undefined);
+                if (fullChatId) window.location.hash = "#mensajes";
+              }}
+              onToggleLayout={() => {
+                if (fullChatId) {
+                  setCompactChat({ id: fullChatId, accountId: account.id });
+                  window.location.hash = "#mensajes";
+                } else {
+                  window.location.hash = conversationPath(chatId);
+                }
+              }} />}
             {view.id === "configuracion" && <ProfileEditor />}
             {view.id === "seguridad" && <SecurityWorkspace email={account.email} onPasswordChanged={passwordChanged} onDeleted={accountDeleted} />}
           </div>

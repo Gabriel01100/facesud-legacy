@@ -1,11 +1,26 @@
-import { useEffect, useState } from "react";
+import "./messaging.css";
+import { useCallback, useEffect, useId, useState } from "react";
+import NavIcon from "../../components/NavIcon";
 import Conversation from "./Conversation";
+import ConversationIdentity from "./ConversationIdentity";
 import { getConversation } from "./api";
 import type { MessageRequest } from "./api";
 
-export default function ConversationRoute({ id }: { id: string }) {
+export const conversationPath = (id: string) => `#mensajes/conversacion/${id}`;
+
+export default function ConversationRoute({ id, compact, onToggleLayout, onClose }: {
+  id: string;
+  compact: boolean;
+  onToggleLayout: () => void;
+  onClose: () => void;
+}) {
+  const titleId = useId();
   const [conversation, setConversation] = useState<MessageRequest>();
   const [error, setError] = useState("");
+  const markUnavailable = useCallback(() => {
+    setConversation(undefined);
+    setError("La conversación ya no está disponible.");
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -17,7 +32,22 @@ export default function ConversationRoute({ id }: { id: string }) {
     return () => controller.abort();
   }, [id]);
 
-  if (error) return <><p role="alert" className="feedback error">{error}</p><a href="#mensajes">Volver a Mensajes</a></>;
-  if (!conversation) return <p role="status">Cargando conversación…</p>;
-  return <Conversation request={conversation} onClose={() => { window.location.hash = "#mensajes"; }} />;
+  return (
+    <section className={compact ? "conversation-window is-compact" : "conversation-window"} aria-labelledby={titleId}>
+      <header className="conversation-header">
+        {conversation ? <ConversationIdentity request={conversation} headingId={titleId} /> : <h2 id={titleId}>Conversación</h2>}
+        <div className="conversation-header-actions">
+          <button type="button" className="feed-action" onClick={onClose}>
+            {compact ? <><NavIcon name="cerrar" /> Cerrar chat</> : <><NavIcon name="atras" /> Volver a Mensajes</>}
+          </button>
+          {(compact || conversation) && <button type="button" className="feed-action" onClick={onToggleLayout}>
+            <NavIcon name={compact ? "abrir-pestana" : "compactar"} /> {compact ? "Ampliar chat" : "Ventana pequeña"}
+          </button>}
+        </div>
+      </header>
+      {error ? <p role="alert" className="feedback error">{error}</p> : conversation
+        ? <Conversation request={conversation} compact={compact} onUnavailable={markUnavailable} />
+        : <p role="status">Cargando conversación…</p>}
+    </section>
+  );
 }

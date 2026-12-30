@@ -8,6 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.avatar_response import avatar_response
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.post_responses import feed_items
 from app.api.schemas.moderation import ReportReasonDraft
@@ -37,7 +38,6 @@ from app.profiles.avatar_service import (
     accounts_with_avatar,
     delete_profile_avatar,
     get_profile_avatar,
-    read_profile_avatar,
     replace_profile_avatar,
 )
 from app.profiles.service import (
@@ -162,26 +162,7 @@ def get_my_avatar(
     db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
-    return _avatar_response(db, storage, session.account_id)
-
-
-def _avatar_response(db: Session, storage, account_id: UUID) -> Response:
-    try:
-        avatar, content = read_profile_avatar(db, storage, account_id=account_id)
-    except AvatarRuleError:
-        raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
-    except MediaStorageError:
-        raise HTTPException(status_code=503, detail="Media storage is temporarily unavailable.") from None
-    return Response(
-        content=content,
-        media_type="image/webp",
-        headers={
-            "Cache-Control": "private, no-store",
-            "Vary": "Cookie",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'inline; filename="{avatar.id}.webp"',
-        },
-    )
+    return avatar_response(db, storage, session.account_id)
 
 
 @router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
@@ -228,7 +209,7 @@ def get_community_avatar(
         )
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
-    return _avatar_response(db, storage, author_id)
+    return avatar_response(db, storage, author_id)
 
 def _require_friend(db: Session, viewer_id: UUID, friendship_id: UUID) -> UUID:
     author_id = accepted_friend_account(db, viewer_id=viewer_id, friendship_id=friendship_id)
@@ -253,7 +234,7 @@ def get_friend_avatar(
     friendship_id: UUID, session: UserSession = Depends(get_current_session),
     db: Session = db_session, storage=Depends(get_media_storage),
 ) -> Response:
-    return _avatar_response(db, storage, _require_friend(db, session.account_id, friendship_id))
+    return avatar_response(db, storage, _require_friend(db, session.account_id, friendship_id))
 
 
 def _activity_target(
@@ -393,7 +374,7 @@ def get_directory_avatar(
     storage=Depends(get_media_storage),
 ):
     profile = _require_directory_profile(db, session.account_id, profile_id)
-    return _avatar_response(db, storage, profile.account_id)
+    return avatar_response(db, storage, profile.account_id)
 
 @router.get("/people/history", response_model=list[str])
 def get_people_history(session: UserSession = Depends(get_current_session), db: Session = db_session):
