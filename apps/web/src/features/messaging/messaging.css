@@ -80,13 +80,18 @@
   max-height: calc(100dvh - var(--topbar-height) - var(--chat-bottom) - .5rem);
   margin: 0;
   padding: .85rem;
-  overflow-y: auto;
+  overflow: clip;
   border: 1px solid var(--fs-color-border-strong);
   border-radius: var(--fs-radius-xl);
   background: var(--nexud-warm, var(--fs-color-surface));
   box-shadow: var(--fs-shadow-card);
 }
-.is-compact .conversation-header-actions { width: 100%; justify-content: space-between; }
+.is-compact .conversation-header { flex: none; flex-wrap: nowrap; gap: .5rem; }
+.is-compact .conversation-header-actions { flex: none; flex-wrap: nowrap; gap: .25rem; margin-inline-start: auto; }
+.is-compact .conversation-header-actions .feed-action { width: 44px; padding: 0; }
+.is-compact .conversation-name :is(h2, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-compact .conversation-body > :not(.conversation-messages) { flex-shrink: 0; }
+.is-compact .conversation-body > .feed-comment-form { flex-direction: row; padding-top: .6rem; }
 .is-compact .conversation-messages { min-height: 0; max-height: min(30dvh, 18rem); overscroll-behavior: contain; }
 
 @media (max-width: 760px) {

@@ -37,11 +37,13 @@ export default function ConversationRoute({ id, compact, onToggleLayout, onClose
       <header className="conversation-header">
         {conversation ? <ConversationIdentity request={conversation} headingId={titleId} /> : <h2 id={titleId}>Conversación</h2>}
         <div className="conversation-header-actions">
-          <button type="button" className="feed-action" onClick={onClose}>
-            {compact ? <><NavIcon name="cerrar" /> Cerrar chat</> : <><NavIcon name="atras" /> Volver a Mensajes</>}
+          <button type="button" className="feed-action" onClick={onClose}
+            aria-label={compact ? "Cerrar chat" : undefined} title={compact ? "Cerrar chat" : undefined}>
+            <NavIcon name={compact ? "cerrar" : "atras"} />{!compact && "Volver a Mensajes"}
           </button>
-          {(compact || conversation) && <button type="button" className="feed-action" onClick={onToggleLayout}>
-            <NavIcon name={compact ? "abrir-pestana" : "compactar"} /> {compact ? "Ampliar chat" : "Ventana pequeña"}
+          {(compact || conversation) && <button type="button" className="feed-action" onClick={onToggleLayout}
+            aria-label={compact ? "Ampliar chat" : undefined} title={compact ? "Ampliar chat" : undefined}>
+            <NavIcon name={compact ? "abrir-pestana" : "compactar"} />{!compact && "Ventana pequeña"}
           </button>}
         </div>
       </header>
