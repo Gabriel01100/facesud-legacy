@@ -1,3 +1,4 @@
+import "./features/identity/loginBackground.css";
 import ReadingWorkspace from "./features/reading/ReadingWorkspace";
 import QuickNote from "./features/study/QuickNote";
 import StudyWorkspace from "./features/study/StudyWorkspace";
@@ -390,6 +391,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
+  const showLoginBackground = !account && sessionCheck === "ready" && mode === "login";
   const viaInvitation = mode === "register" && window.location.pathname === "/invite";
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
@@ -410,7 +412,7 @@ export default function App() {
   );
 
   return (
-    <main className={`page-shell${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}`}>
+    <main className={`page-shell${showLoginBackground ? " login-page" : ""}${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}`}>
       <header className="topbar">
         <div className="topbar-content">
           <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? openHome : undefined} aria-label="nexud, inicio">
