@@ -1,0 +1,104 @@
+.message-inbox { max-width: 430px; }
+.conversation-list { display: grid; gap: .75rem; padding: 0; list-style: none; }
+.conversation-list-item {
+  display: grid;
+  gap: .85rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-lg);
+  background: var(--nexud-warm, var(--fs-color-surface));
+}
+.conversation-identity { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.conversation-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--fs-color-primary-soft);
+  color: var(--fs-color-primary-hover);
+  font-weight: 750;
+}
+.conversation-avatar .feed-image-frame { position: absolute; inset: 0; }
+.conversation-avatar .feed-post-image { height: 100%; object-fit: cover; }
+.conversation-avatar .feed-image-loading { display: none; }
+.conversation-name { min-width: 0; overflow-wrap: anywhere; }
+.conversation-name > span, .conversation-request-status {
+  display: block;
+  margin: 0;
+  color: var(--fs-color-text-secondary);
+  font-size: .8rem;
+}
+.conversation-name h2, .conversation-header > h2 { margin: 0; font-size: 1.25rem; }
+.conversation-list-actions, .conversation-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+.conversation-list-actions { border-top: 1px solid var(--fs-color-border); padding-top: .75rem; }
+.conversation-list-actions .feed-action, .conversation-header-actions .feed-action { gap: .35rem; min-height: 44px; }
+.conversation-list-actions button.conversation-permission { background: transparent; }
+.conversation-window { display: flex; flex-direction: column; gap: .75rem; width: min(100%, 860px); margin-block: 1.5rem; }
+.conversation-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.conversation-body { display: flex; flex-direction: column; gap: .65rem; min-height: 0; }
+.conversation-body > .feed-comment-form, .conversation-body > .conversation-messages { margin: 0; }
+.conversation-body .feed-comment-form > input { min-width: 0; }
+.conversation-older { align-self: flex-start; }
+.conversation-timestamp { position: relative; display: inline-block; }
+.conversation-date {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto calc(100% + .2rem) 0;
+  width: max-content;
+  padding: .2rem .45rem;
+  border-radius: var(--fs-radius-sm);
+  background: var(--fs-color-navy);
+  color: var(--fs-color-surface);
+  font-size: .75rem;
+  visibility: hidden;
+  pointer-events: none;
+}
+.conversation-own .conversation-date { inset-inline: auto 0; }
+
+@media (hover: hover) {
+  .conversation-messages li:hover .conversation-date {
+    visibility: visible;
+    transition: visibility 0s 1s;
+  }
+}
+
+.conversation-window.is-compact {
+  --chat-bottom: 1rem;
+  position: fixed;
+  z-index: 11;
+  inset: auto 1rem var(--chat-bottom) auto;
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--topbar-height) - var(--chat-bottom) - .5rem);
+  margin: 0;
+  padding: .85rem;
+  overflow-y: auto;
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: var(--fs-radius-xl);
+  background: var(--nexud-warm, var(--fs-color-surface));
+  box-shadow: var(--fs-shadow-card);
+}
+.is-compact .conversation-header-actions { width: 100%; justify-content: space-between; }
+.is-compact .conversation-messages { min-height: 0; max-height: min(30dvh, 18rem); overscroll-behavior: contain; }
+
+@media (max-width: 760px) {
+  .conversation-window.is-compact { --chat-bottom: calc(116px + env(safe-area-inset-bottom)); }
+  .navigation-compact .conversation-window.is-compact { --chat-bottom: calc(66px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 460px) {
+  .conversation-window.is-compact { right: .5rem; width: calc(100% - 1rem); }
+  .navigation-compact .conversation-window.is-compact { --chat-bottom: calc(116px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 370px) {
+  .workspace-shell:not(.navigation-compact) .conversation-window.is-compact {
+    --chat-bottom: calc(166px + env(safe-area-inset-bottom));
+  }
+}

@@ -2,12 +2,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.orm import Session
 
+from app.api.avatar_response import avatar_response
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.core.database import db_session
+from app.media.storage import MediaStorage, get_media_storage
 from app.messaging.service import (
     accept_request, conversation_details, latest_seen_message, list_messages, list_requests, mark_messages_read, needs_birth_date,
     remove_request, request_contact, send_message,
@@ -30,6 +32,11 @@ class RequestItem(BaseModel):
     display_name: str | None
     username: str | None
     state: Literal["incoming", "outgoing", "accepted"]
+    avatar_url: str | None = None
+
+
+def _avatar_url(request_id: UUID, has_avatar: bool) -> str | None:
+    return f"/api/v1/messaging/requests/{request_id}/avatar" if has_avatar else None
 
 
 class RequestPage(BaseModel):
@@ -50,10 +57,10 @@ def get_requests(
     )
     items = [
         RequestItem(
-            id=record.id, display_name=name, username=username,
+            id=record.id, display_name=name, username=username, avatar_url=_avatar_url(record.id, has_avatar),
             state="accepted" if record.accepted_at else "outgoing" if record.sender_id == session.account_id else "incoming",
         )
-        for record, name, username in rows[:limit]
+        for record, name, username, _, has_avatar in rows[:limit]
     ]
     return RequestPage(
         items=items, next_after=items[-1].id if len(rows) > limit else None,
@@ -68,8 +75,23 @@ def get_conversation(
     row = conversation_details(db, session.account_id, request_id)
     if row is None:
         raise HTTPException(404, "Conversation not found.")
-    record, name, username = row
-    return RequestItem(id=record.id, display_name=name, username=username, state="accepted")
+    record, name, username, _, has_avatar = row
+    return RequestItem(
+        id=record.id, display_name=name, username=username, state="accepted",
+        avatar_url=_avatar_url(record.id, has_avatar),
+    )
+
+
+@router.get("/{request_id}/avatar")
+def get_conversation_avatar(
+    request_id: UUID, session: UserSession = Depends(get_passive_session), db: Session = db_session,
+    storage: MediaStorage = Depends(get_media_storage),
+) -> Response:
+    row = conversation_details(db, session.account_id, request_id)
+    if row is None:
+        raise HTTPException(404, "Conversation not found.")
+    _, _, _, other_id, _ = row
+    return avatar_response(db, storage, other_id)
 
 
 @router.post("", status_code=204)

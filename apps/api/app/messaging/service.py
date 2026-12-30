@@ -12,6 +12,7 @@ from app.models.identity import Account, AccountStatus
 from app.models.message_request import MessageRequest
 from app.models.private_message import PrivateMessage
 from app.models.profile import UserProfile
+from app.models.profile_avatar import ProfileAvatar
 from app.models.request_notification import RequestNoticeKind, RequestNotification
 from app.safety.policy import accounts_can_interact
 from app.social.content import TargetKind, visible_content_author
@@ -89,20 +90,23 @@ def message_request_between(db: Session, viewer_id: UUID, other_id: UUID) -> Mes
     ))
 
 
-def conversation_details(db: Session, account_id: UUID, request_id: UUID):
-    return db.execute(visible_requests(account_id)
-        .add_columns(UserProfile.display_name, UserProfile.username)
+def _request_details(account_id: UUID):
+    return (
+        visible_requests(account_id)
+        .add_columns(UserProfile.display_name, UserProfile.username, Account.id, ProfileAvatar.id.is_not(None))
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
-        .where(MessageRequest.id == request_id, MessageRequest.accepted_at.is_not(None))).one_or_none()
+        .outerjoin(ProfileAvatar, and_(ProfileAvatar.account_id == Account.id, MessageRequest.accepted_at.is_not(None)))
+    )
+
+
+def conversation_details(db: Session, account_id: UUID, request_id: UUID):
+    return db.execute(_request_details(account_id).where(
+        MessageRequest.id == request_id, MessageRequest.accepted_at.is_not(None)
+    )).one_or_none()
 
 
 def list_requests(db: Session, *, account_id: UUID, after: UUID | None, limit: int, accepted: bool | None = None):
-    query = (
-        visible_requests(account_id)
-        .add_columns(UserProfile.display_name, UserProfile.username)
-        .outerjoin(UserProfile, UserProfile.account_id == Account.id)
-        .order_by(MessageRequest.id)
-    )
+    query = _request_details(account_id).order_by(MessageRequest.id)
     if accepted is not None:
         query = query.where(MessageRequest.accepted_at.is_not(None) if accepted else MessageRequest.accepted_at.is_(None))
     if after is not None:
