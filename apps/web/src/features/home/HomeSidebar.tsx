@@ -17,7 +17,7 @@ function useSidebarList<T>(request: (signal: AbortSignal) => Promise<T[]>, inter
       const items = await request(signal);
       if (!signal.aborted) setState({ status: "ready", items });
     } catch {
-      if (!signal.aborted) setState({ status: "unavailable" });
+      if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "unavailable" });
     }
   }, [request]);
   useVisibleRefresh(refresh, interval);
@@ -36,7 +36,7 @@ function friendName(friend: ConnectedFriend) {
 }
 
 export default function HomeSidebar() {
-  const friends = useSidebarList(getConnectedFriends, 30_000);
+  const friends = useSidebarList(getConnectedFriends, 20_000);
   const events = useSidebarList(getUpcomingEvents, 60_000);
   const upcoming = useUpcomingEvents(events.status === "ready" ? events.items : undefined);
   const units = useSidebarList(getMyUnits);

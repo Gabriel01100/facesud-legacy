@@ -18,9 +18,10 @@ export type Notice = {
 type Cursor = { before: string; before_id: string };
 type NoticePage = { items: Notice[]; next_before: string | null; next_before_id: string | null };
 
-export async function listNotices(cursor?: Cursor): Promise<NoticePage> {
-  const suffix = cursor ? `?${new URLSearchParams(cursor)}` : "";
-  const response = await authenticatedFetch(apiUrl(path + suffix));
+export async function listNotices(cursor?: Cursor, signal?: AbortSignal): Promise<NoticePage> {
+  const params = new URLSearchParams(cursor);
+  if (signal) params.set("passive", "true");
+  const response = await authenticatedFetch(apiUrl(`${path}?${params}`), { signal });
   if (!response.ok) throw new Error("No se pudieron cargar las notificaciones.");
   return response.json() as Promise<NoticePage>;
 }
@@ -47,8 +48,8 @@ export async function markNoticesRead(ids: string[]): Promise<void> {
 }
 
 export type Warning = { id: string; message: string; created_at: string };
-export async function listWarnings(): Promise<Warning[]> {
-  const response = await authenticatedFetch(apiUrl(`${path}/warnings`));
+export async function listWarnings(signal?: AbortSignal): Promise<Warning[]> {
+  const response = await authenticatedFetch(apiUrl(`${path}/warnings${signal ? "?passive=true" : ""}`), { signal });
   if (!response.ok) throw new Error("No se pudieron cargar las advertencias.");
   return response.json() as Promise<Warning[]>;
 }

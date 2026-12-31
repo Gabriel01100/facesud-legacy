@@ -7,7 +7,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import (
-    get_current_session, get_passive_session, require_allowed_origin, require_csrf,
+    get_passive_session, get_refreshable_session, require_allowed_origin, require_csrf,
 )
 from app.core.database import db_session
 from app.friends.presence import record_presence
@@ -42,7 +42,7 @@ class ConnectionPage(BaseModel):
 @router.get("", response_model=ConnectionPage)
 def get_connections(
     after: UUID | None = None, limit: int = Query(default=25, ge=1, le=50),
-    session: UserSession = Depends(get_current_session), db: Session = db_session,
+    session: UserSession = Depends(get_refreshable_session), db: Session = db_session,
 ) -> ConnectionPage:
     rows = list_connections(db, session.account_id, after, limit + 1)
     items = [

@@ -169,6 +169,25 @@ def test_workspace_summary_of_unread_messages_is_private_and_passive(dated_commu
     assert recipient.get(summary_url).json()["unread_messages"] is False
 
 
+def test_inbox_refreshes_do_not_extend_the_session(dated_community):
+    (client, _, _), _, engine, ids = dated_community
+    with Session(engine) as db:
+        session = db.scalar(select(UserSession).where(UserSession.account_id == ids[0]))
+        session.last_seen_at = datetime.now(UTC) - timedelta(minutes=5)
+        db.commit()
+        session_id, last_seen = session.id, session.last_seen_at
+
+    for path in (INBOX, f"{INBOX}/warnings", FRIENDS, REQUESTS):
+        response = client.get(path, params={"passive": "true"})
+        assert response.status_code == 200, path
+        assert "no-store" in response.headers["cache-control"]
+        with Session(engine) as db:
+            assert db.get(UserSession, session_id).last_seen_at == last_seen, path
+
+    assert client.get(INBOX).status_code == 200
+    with Session(engine) as db:
+        assert db.get(UserSession, session_id).last_seen_at > last_seen
+
 
 def test_notification_read_batch_keeps_new_and_other_accounts_notices_unread(dated_community):
     (sender, recipient, neighbor), (sender_headers, recipient_headers, neighbor_headers), _, _ = dated_community

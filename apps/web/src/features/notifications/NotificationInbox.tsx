@@ -1,8 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useLiveInbox } from "../home/useLiveInbox";
+import { useVisibleRefresh } from "../home/useVisibleRefresh";
 import { listNotices, listWarnings, markNoticeRead } from "./api";
 import type { Notice, Warning } from "./api";
 
 type Cursor = { before: string; before_id: string };
+
+async function loadNotices(cursor?: Cursor, signal?: AbortSignal) {
+  const page = await listNotices(cursor, signal);
+  const next = page.next_before && page.next_before_id
+    ? { before: page.next_before, before_id: page.next_before_id }
+    : null;
+  return { items: page.items, next };
+}
 
 function noticeAction(item: Notice): { label: string; action: string; hash: string } {
   switch (item.kind) {
@@ -34,59 +44,37 @@ export default function NotificationInbox({ onClose, onActivityChanged, onNotice
 }) {
   const [warnings, setWarnings] = useState<Warning[]>([]);
   const [warningsError, setWarningsError] = useState(false);
-  const [items, setItems] = useState<Notice[]>([]);
-  const [cursor, setCursor] = useState<Cursor>();
-  const [request, setRequest] = useState<{ cursor?: Cursor }>({});
-  const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState<string | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let current = true;
-    if (!request.cursor) {
+  const [actionError, setActionError] = useState("");
+  const { items, next, error, loading, loadingMore, loadMore, refresh, updateItems } =
+    useLiveInbox("notifications", loadNotices, opening !== null, onNoticesLoaded);
+  const loadWarnings = useCallback(async (signal: AbortSignal) => {
+    try {
+      const rows = await listWarnings(signal);
+      if (signal.aborted) return;
+      setWarnings(rows);
       setWarningsError(false);
-      void listWarnings().then((rows) => { if (current) setWarnings(rows); })
-        .catch(() => { if (current) setWarningsError(true); });
+    } catch {
+      if (!signal.aborted) setWarningsError(true);
     }
-    void listNotices(request.cursor).then((page) => {
-      if (!current) return;
-      onNoticesLoaded(page.items);
-      setItems((previous) => request.cursor ? [...previous, ...page.items] : page.items);
-      setCursor(page.next_before && page.next_before_id
-        ? { before: page.next_before, before_id: page.next_before_id }
-        : undefined);
-    }).catch((cause: unknown) => {
-      if (current) setError(cause instanceof Error ? cause.message : "No se pudieron cargar las notificaciones.");
-    }).finally(() => {
-      if (current) setLoading(false);
-    });
-    return () => { current = false; };
-  }, [request, onNoticesLoaded]);
-
-  function loadPage(next?: Cursor) {
-    setError("");
-    setLoading(true);
-    if (!next) {
-      setItems([]);
-      setCursor(undefined);
-    }
-    setRequest({ cursor: next });
-  }
+  }, []);
+  useVisibleRefresh(loadWarnings, 30_000);
+  const busy = loading || loadingMore || opening !== null;
 
   async function open(id: string, hash: string) {
     setOpening(id);
-    setError("");
+    setActionError("");
     try {
       const available = await markNoticeRead(id);
       onActivityChanged();
       if (available) {
         window.location.hash = hash;
       } else {
-        setItems((previous) => previous.filter((notice) => notice.id !== id));
-        setError("La notificación ya no está disponible.");
+        updateItems((previous) => previous.filter((notice) => notice.id !== id));
+        setActionError("La notificación ya no está disponible.");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo abrir la notificación.");
+      setActionError(cause instanceof Error ? cause.message : "No se pudo abrir la notificación.");
     } finally {
       setOpening(null);
     }
@@ -98,10 +86,10 @@ export default function NotificationInbox({ onClose, onActivityChanged, onNotice
         <h2 id="notifications-title">Notificaciones</h2>
         <button className="feed-action" type="button" onClick={onClose} disabled={opening !== null}>Volver al feed</button>
       </header>
-      <button className="feed-action" type="button" disabled={loading || opening !== null} onClick={() => loadPage()}>
+      <button className="feed-action" type="button" disabled={busy} onClick={() => { setActionError(""); refresh(); }}>
         Actualizar notificaciones
       </button>
-      {error && <p className="feedback error" role="alert">{error}</p>}
+      {(actionError || error) && <p className="feedback error" role="alert">{actionError || error}</p>}
       {warningsError && <p className="feedback error" role="alert">No se pudieron consultar las advertencias.</p>}
       {warnings.length > 0 && <section className="activity-warnings" aria-labelledby="notification-warnings-title">
         <h3 id="notification-warnings-title">Advertencias de moderación</h3>
@@ -122,7 +110,7 @@ export default function NotificationInbox({ onClose, onActivityChanged, onNotice
                 <time dateTime={item.created_at}>
                   {new Date(item.created_at).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}
                 </time>
-                <button className="feed-action" type="button" onClick={() => void open(item.id, hash)} disabled={loading || opening !== null}>
+                <button className="feed-action" type="button" onClick={() => void open(item.id, hash)} disabled={busy}>
                   {opening === item.id ? "Abriendo…" : action}
                 </button>
               </li>
@@ -130,8 +118,8 @@ export default function NotificationInbox({ onClose, onActivityChanged, onNotice
           })}
         </ul>
       )}
-      {cursor && (
-        <button className="feed-more-button" type="button" disabled={loading || opening !== null} onClick={() => loadPage(cursor)}>
+      {next && (
+        <button className="feed-more-button" type="button" disabled={busy} onClick={() => void loadMore()}>
           Ver notificaciones anteriores
         </button>
       )}
