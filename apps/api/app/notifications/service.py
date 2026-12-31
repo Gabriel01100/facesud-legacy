@@ -128,28 +128,10 @@ def _visible_post_activity(recipient_id: UUID):
     )
 
 
-def _visible_messages(recipient_id: UUID):
-    chat = visible_requests(recipient_id).where(MessageRequest.accepted_at.is_not(None)).subquery()
-    return (
-        select(
-            PrivateMessage.id, PrivateMessage.created_at,
-            func.coalesce(PrivateMessage.read_at, PrivateMessage.notice_read_at).label("read_at"),
-            literal("message").label("kind"), cast(null(), Uuid).label("post_id"),
-            PrivateMessage.request_id.label("conversation_id"), cast(null(), String).label("unit_name"),
-        )
-        .select_from(PrivateMessage)
-        .join(chat, chat.c.id == PrivateMessage.request_id)
-        .where(PrivateMessage.sender_id != recipient_id)
-    )
-
-
 def workspace_activity(db: Session, *, recipient_id: UUID, can_review_community: bool):
     comments = _visible_comments(recipient_id).where(CommentNotification.read_at.is_(None)).exists()
     requests = _visible_requests(recipient_id, can_review_community).where(RequestNotification.read_at.is_(None)).exists()
     posts = _visible_post_activity(recipient_id).where(PostNotification.read_at.is_(None)).exists()
-    message_notices = _visible_messages(recipient_id).where(
-        PrivateMessage.read_at.is_(None), PrivateMessage.notice_read_at.is_(None),
-    ).exists()
     friendship_requests = visible_connections(recipient_id).where(
         Friendship.accepted_at.is_(None), Friendship.requester_id != recipient_id,
     ).exists()
@@ -159,7 +141,7 @@ def workspace_activity(db: Session, *, recipient_id: UUID, can_review_community:
     ).exists()
     messages = visible_requests(recipient_id).where(MessageRequest.accepted_at.is_not(None), unread_message).exists()
     return db.execute(select(
-        or_(comments, requests, posts, message_notices).label("unread_notifications"),
+        or_(comments, requests, posts).label("unread_notifications"),
         friendship_requests.label("pending_friend_requests"),
         messages.label("unread_messages"),
     )).mappings().one()
@@ -171,7 +153,7 @@ def list_notifications(
 ):
     inbox = union_all(
         _visible_comments(recipient_id), _visible_requests(recipient_id, can_review_community),
-        _visible_post_activity(recipient_id), _visible_messages(recipient_id),
+        _visible_post_activity(recipient_id),
     ).subquery()
     query = select(inbox)
     if before is not None and before_id is not None:
@@ -188,17 +170,16 @@ def mark_read(
     requests = _visible_requests(recipient_id, can_review_community)
     comments = _visible_comments(recipient_id)
     matched = False
-    for model, query, read_field in (
-        (CommentNotification, comments, CommentNotification.read_at),
-        (RequestNotification, requests, RequestNotification.read_at),
-        (PostNotification, _visible_post_activity(recipient_id), PostNotification.read_at),
-        (PrivateMessage, _visible_messages(recipient_id), PrivateMessage.notice_read_at),
+    for model, query in (
+        (CommentNotification, comments),
+        (RequestNotification, requests),
+        (PostNotification, _visible_post_activity(recipient_id)),
     ):
         visible = query.with_only_columns(model.id)
         result = db.execute(
             update(model)
             .where(model.id.in_(notification_ids), model.id.in_(visible))
-            .values({read_field: func.coalesce(read_field, func.now())})
+            .values(read_at=func.coalesce(model.read_at, func.now()))
             .returning(model.id)
         )
         matched = bool(result.scalars().all()) or matched

@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
 
 class NotificationItem(BaseModel):
     id: UUID
-    kind: Literal["comment", "reaction", "community_post", "message"] | RequestNoticeKind
+    kind: Literal["comment", "reaction", "community_post"] | RequestNoticeKind
     post_id: UUID | None
     conversation_id: UUID | None
     unit_name: str | None

@@ -88,7 +88,7 @@ def test_opt_in_is_per_unit_and_leaving_revokes_inherited_access(community):
     assert fresh.status_code == 201, fresh.text
 
 
-def test_message_notice_respects_visibility_without_marking_chat_seen(dated_community):
+def test_new_messages_update_chat_indicator_without_notifications(dated_community):
     (sender, recipient, neighbor), (send_headers, receive_headers, _), _, _ = dated_community
     post = make_post(recipient, receive_headers, "Publicación")
     assert sender.post(REQUESTS, json={"kind": "post", "content_id": post}, headers=send_headers).status_code == 204
@@ -96,15 +96,15 @@ def test_message_notice_respects_visibility_without_marking_chat_seen(dated_comm
     assert recipient.put(f"{chat}/accept", headers=receive_headers).status_code == 204
     sent = sender.post(f"{chat}/messages", json={"body": "Mensaje de prueba"}, headers=send_headers)
     assert sent.status_code == 201
-    incoming, = inbox(recipient)
-    assert incoming["kind"] == "message"
-    assert incoming["id"] == sent.json()["id"] and incoming["conversation_id"] == chat.rsplit("/", 1)[1]
-    assert not incoming["read"] and inbox(neighbor) == []
-    assert recipient.put(f"{INBOX}/{incoming['id']}/read", headers=receive_headers).status_code == 204
-    assert inbox(recipient)[0]["read"]
+    assert inbox(recipient) == inbox(neighbor) == []
+    message_id = sent.json()["id"]
+    assert recipient.put(f"{INBOX}/{message_id}/read", headers=receive_headers).status_code == 404
     assert recipient.get(f"{INBOX}/summary").json() == {
         "unread_notifications": False, "pending_friend_requests": False, "unread_messages": True,
     }
     assert sender.get(f"{chat}/messages").json()["seen_message_id"] is None
-    assert create_block(sender, send_headers, post).status_code == 204
+    assert recipient.put(f"{chat}/messages/read", json={"message_ids": [message_id]},
+                         headers=receive_headers).status_code == 204
+    assert sender.get(f"{chat}/messages").json()["seen_message_id"] == message_id
+    assert recipient.get(f"{INBOX}/summary").json()["unread_messages"] is False
     assert inbox(recipient) == []
