@@ -40,6 +40,7 @@ body:has(.registration-page),
 
 .page-shell.registration-page { --topbar-height: clamp(56px, 9vh, 72px); }
 .registration-page .auth-layout { padding-block: clamp(.75rem, 2.4vh, 1.5rem); }
+.registration-page .intro-note { display: none; }
 .registration-page .auth-card { padding: clamp(1rem, 3vw, 1.65rem); }
 .registration-page .card-heading { margin-bottom: .5rem; }
 .registration-page .card-heading h2 { margin: 0; }

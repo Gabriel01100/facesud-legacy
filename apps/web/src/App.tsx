@@ -621,7 +621,7 @@ export default function App() {
                         }}>Olvidé mi contraseña</button>}
                         {registering && <p className="password-hint" id="registration-password-hint">Mínimo 12 caracteres.</p>}
                       </div>
-                      <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : "Mínimo 12 caracteres"} aria-describedby={registering ? "registration-password-hint" : undefined} minLength={mode === "login" ? 1 : 12} required />
+                      <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : mode === "reset-confirm" ? "Mínimo 12 caracteres" : undefined} aria-describedby={registering ? "registration-password-hint" : undefined} minLength={mode === "login" ? 1 : 12} required />
                     </>
                   )}
                   {["verify", "reset-confirm"].includes(mode) && (
