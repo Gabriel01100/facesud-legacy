@@ -1,4 +1,4 @@
-import "./features/identity/loginBackground.css";
+import "./features/identity/templeAuth.css";
 import ReadingWorkspace from "./features/reading/ReadingWorkspace";
 import QuickNote from "./features/study/QuickNote";
 import StudyWorkspace from "./features/study/StudyWorkspace";
@@ -398,8 +398,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  const showLoginBackground = !account && sessionCheck === "ready" && mode === "login";
-  const viaInvitation = mode === "register" && window.location.pathname === "/invite";
+  const registering = mode === "register";
+  const showTempleBackground = !account && sessionCheck === "ready" && (mode === "login" || registering);
   const publicRoute = "publicCollections" in view ? view.publicCollections : undefined;
   const collectionId = "collectionId" in view ? view.collectionId : undefined;
   const readingPath = "readingPath" in view ? view.readingPath : undefined;
@@ -419,7 +419,7 @@ export default function App() {
   );
 
   return (
-    <main className={`page-shell${showLoginBackground ? " login-page" : ""}${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}${account?.username && view.id === "inicio" ? " home-view" : ""}`}>
+    <main className={`page-shell${showTempleBackground ? " temple-auth-page" : ""}${showTempleBackground && registering ? " registration-page" : ""}${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}${account?.username && view.id === "inicio" ? " home-view" : ""}`}>
       <header className="topbar">
         <div className="topbar-content">
           <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? openHome : undefined} aria-label="nexud, inicio">
@@ -569,12 +569,12 @@ export default function App() {
           <section className="auth-card" aria-labelledby="auth-title">
             <>
                 <div className="card-heading">
-                  <div className="eyebrow">{mode === "register" ? "SUMATE A LA COMUNIDAD" : mode === "verify" ? "CONFIRMÁ TU CORREO" : mode.startsWith("reset") ? "RECUPERÁ TU ACCESO" : "BIENVENIDO DE NUEVO"}</div>
+                  {!registering && <div className="eyebrow">{mode === "verify" ? "CONFIRMÁ TU CORREO" : mode.startsWith("reset") ? "RECUPERÁ TU ACCESO" : "BIENVENIDO DE NUEVO"}</div>}
                   <h2 id="auth-title">{mode === "register" ? "Crear cuenta" : mode === "verify" ? "Verificá tu correo" : mode === "reset-request" ? "Recuperar contraseña" : mode === "reset-confirm" ? "Elegí una nueva contraseña" : "Iniciar sesión"}</h2>
-                  <p>{mode === "register" ? (viaInvitation ? "Usá tu correo para registrarte y confirmar tu cuenta." : "Completá tus datos para comenzar.") : mode === "verify" ? "Ingresá el código del enlace que recibiste por correo." : mode === "reset-request" ? "Te enviaremos un enlace si existe una cuenta asociada a ese correo." : mode === "reset-confirm" ? "El enlace vence en 30 minutos y solo puede utilizarse una vez." : "Ingresá con tu correo o @usuario y tu contraseña."}</p>
+                  {!registering && <p>{mode === "verify" ? "Ingresá el código del enlace que recibiste por correo." : mode === "reset-request" ? "Te enviaremos un enlace si existe una cuenta asociada a ese correo." : mode === "reset-confirm" ? "El enlace vence en 30 minutos y solo puede utilizarse una vez." : "Ingresá con tu correo o @usuario y tu contraseña."}</p>}
                 </div>
 
-                {!viaInvitation && ["login", "register"].includes(mode) && (
+                {mode === "login" && (
                   <div className="mode-switch" role="tablist" aria-label="Tipo de acceso">
                     <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => switchMode("login")}>Ingresar</button>
                     <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} onClick={() => switchMode("register")}>Crear cuenta</button>
@@ -595,17 +595,19 @@ export default function App() {
                       <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nombre@correo.com" required />
                     </>
                   )}
-                  {mode === "register" && <>
+                  {registering && <>
                     <UsernameField value={username} onChange={setUsername} disabled={loading} />
-                    <DisplayNameField value={displayName} onChange={setDisplayName} disabled={loading} />
-                  </>}
-                  {mode === "register" && (
-                    <div className="field-group">
-                      <label htmlFor="registration-birth-date">Fecha de nacimiento</label>
-                      <input id="registration-birth-date" type="date" autoComplete="bday" max={birthDateLimit()}
-                        value={birthDate} onChange={(event) => setBirthDate(event.target.value)} required />
+                    <div className="registration-details">
+                      <div>
+                        <DisplayNameField value={displayName} onChange={setDisplayName} disabled={loading} showHint={false} />
+                      </div>
+                      <div>
+                        <label htmlFor="registration-birth-date">Fecha de nacimiento</label>
+                        <input id="registration-birth-date" type="date" autoComplete="bday" max={birthDateLimit()}
+                          value={birthDate} onChange={(event) => setBirthDate(event.target.value)} required />
+                      </div>
                     </div>
-                  )}
+                  </>}
 
                   {["login", "register", "reset-confirm"].includes(mode) && (
                     <>
@@ -617,8 +619,9 @@ export default function App() {
                           }
                           switchMode("reset-request");
                         }}>Olvidé mi contraseña</button>}
+                        {registering && <p className="password-hint" id="registration-password-hint">Mínimo 12 caracteres.</p>}
                       </div>
-                      <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : "Mínimo 12 caracteres"} minLength={mode === "login" ? 1 : 12} required />
+                      <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Tu contraseña" : "Mínimo 12 caracteres"} aria-describedby={registering ? "registration-password-hint" : undefined} minLength={mode === "login" ? 1 : 12} required />
                     </>
                   )}
                   {["verify", "reset-confirm"].includes(mode) && (
@@ -643,7 +646,6 @@ export default function App() {
                   {mode === "verify" && <button type="button" className="text-button" onClick={resendVerification} disabled={loading || !email}>Reenviar correo de verificación</button>}
                   <button type="button" className="text-button muted" disabled={loading} onClick={() => switchMode("login")}>Volver al inicio de sesión</button>
                 </div>}
-                {mode === "register" && <p className="password-hint">La contraseña debe tener al menos 12 caracteres.</p>}
             </>
           </section>
         </section>
