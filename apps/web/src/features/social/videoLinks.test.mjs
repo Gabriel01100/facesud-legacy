@@ -8,7 +8,7 @@ test("preserves post text and punctuation around linked videos", () => {
   const body = "Mirá esto (https://youtu.be/abc_DEF1234?t=1m26s), cuando puedas.";
   const parts = splitPostLinks(body);
   assert.equal(parts.map(({ text }) => text).join(""), body);
-  assert.equal(firstLinkedVideo(parts).source, "https://www.youtube-nocookie.com/embed/abc_DEF1234?autoplay=1&playsinline=1&start=86");
+  assert.equal(firstLinkedVideo(parts).source, "https://www.youtube-nocookie.com/embed/abc_DEF1234?autoplay=0&playsinline=1&start=86");
 });
 
 test("normalizes links to the supported video players", () => {
@@ -19,7 +19,7 @@ test("normalizes links to the supported video players", () => {
   ]) {
     assert.equal(find(address).provider, "YouTube");
   }
-  assert.equal(find("https://vimeo.com/12345/privatehash").source, "https://player.vimeo.com/video/12345?autoplay=1&dnt=1&h=privatehash");
+  assert.equal(find("https://vimeo.com/12345/privatehash").source, "https://player.vimeo.com/video/12345?autoplay=0&dnt=1&h=privatehash");
   assert.equal(find("https://dai.ly/x1234").provider, "Dailymotion");
   assert.equal(find("https://www.tiktok.com/@prueba/video/7000000000000000000").provider, "TikTok");
 });

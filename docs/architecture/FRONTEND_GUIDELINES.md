@@ -54,7 +54,7 @@ Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece
 
 Las publicaciones usan el 75 % del ancho de su lista cuando esta dispone de al menos 600 px. Las fotos conservan su proporción y el marco de ampliación coincide con la imagen visible. Los videos solicitan la vista previa al acercarse al área visible y mantienen el reproductor sin reproducción automática.
 
-Los enlaces de video en el texto se pueden reproducir dentro de la publicación si el servicio lo admite. El reproductor externo se carga al pulsar Reproducir. Cada enlace se puede abrir en el sitio original.
+Los enlaces de video en el texto se pueden reproducir dentro de la publicación si el servicio lo admite. El reproductor externo muestra una vista previa al acercarse al área visible. La reproducción se inicia desde los controles del video. Cada enlace se puede abrir en el sitio original.
 
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 
