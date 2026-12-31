@@ -9,9 +9,10 @@ import type { MessageRequest, MessageSection } from "./api";
 const status = { incoming: "Recibida", outgoing: "Enviada", accepted: "Aceptada" };
 const removeLabel = { incoming: "Rechazar", outgoing: "Cancelar", accepted: "Retirar permiso" };
 
-export default function MessageRequests({ initialSection = "conversations", onConversationRemoved }: {
+export default function MessageRequests({ initialSection = "conversations", onConversationRemoved, onActivityChanged }: {
   initialSection?: MessageSection;
   onConversationRemoved: (id: string) => void;
+  onActivityChanged: () => void;
 }) {
   const [section, setSection] = useState<MessageSection>(initialSection);
   const [needsBirthDate, setNeedsBirthDate] = useState(false);
@@ -59,6 +60,7 @@ export default function MessageRequests({ initialSection = "conversations", onCo
     setError("");
     try {
       await decideMessageRequest(id, accept);
+      onActivityChanged();
       if (accept) changeSection("conversations");
       else {
         setItems((current) => current.filter((item) => item.id !== id));

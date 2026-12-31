@@ -28,6 +28,8 @@ import CommunityWorkspace from "./features/community/CommunityWorkspace";
 import CommunityFeed from "./features/social/CommunityFeed";
 import Friendships from "./features/friends/Friendships";
 import NotificationInbox from "./features/notifications/NotificationInbox";
+import { useWorkspaceActivity } from "./features/notifications/useWorkspaceActivity";
+import "./features/notifications/activity.css";
 
 type ApiState = "loading" | "connected" | "error";
 type SessionCheck = "checking" | "ready" | "unavailable";
@@ -134,6 +136,7 @@ export default function App() {
     return "login";
   });
   const [account, setAccount] = useState<Account | null>(null);
+  const { activity, refresh: refreshActivity } = useWorkspaceActivity(account?.username ? account.id : undefined);
   const [sessionCheck, setSessionCheck] = useState<SessionCheck>(() => mode === "login" ? "checking" : "ready");
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
@@ -424,11 +427,15 @@ export default function App() {
             <i aria-hidden="true" /><span>{statusText}</span>
           </span>
           {account?.username && <nav className="topbar-actions" aria-label="Accesos rápidos">
-            <a className="feed-action topbar-action" href="#amistades" aria-label="Amistades"
+            <a className="feed-action topbar-action activity-friends" href="#amistades"
+              data-pending={activity?.pending_friend_requests || undefined}
+              aria-label={activity?.pending_friend_requests ? "Amistades, solicitudes pendientes" : "Amistades"}
               aria-current={view.id === "amistades" ? "page" : undefined}>
               <NavIcon name="amistades" /><span>Amistades</span>
             </a>
-            <a className="feed-action topbar-action" href="#notificaciones" aria-label="Notificaciones"
+            <a className="feed-action topbar-action activity-notifications" href="#notificaciones"
+              data-pending={activity?.unread_notifications || undefined}
+              aria-label={activity?.unread_notifications ? "Notificaciones, avisos sin leer" : "Notificaciones"}
               aria-current={view.id === "notificaciones" ? "page" : undefined}>
               <NavIcon name="notificaciones" /><span>Notificaciones</span>
             </a>
@@ -453,8 +460,12 @@ export default function App() {
               {workspaceViews.map((item) => (
                 <a className="workspace-nav-item" key={item.id} href={item.id === "inicio" ? "/#inicio" : `#${item.id}`}
                   onClick={item.id === "inicio" ? openHome : undefined}
-                  aria-label={item.name} aria-current={item.id === view.id ? "page" : undefined}>
-                  <NavIcon name={item.id} />
+                  aria-label={item.id === "mensajes" && activity?.unread_messages ? "Mensajes, mensajes sin leer" : item.name}
+                  aria-current={item.id === view.id ? "page" : undefined}>
+                  {item.id === "mensajes" ? <span className="activity-message-icon" aria-hidden="true">
+                    <NavIcon name="mensajes" />
+                    {activity?.unread_messages && <span className="activity-message-dot" />}
+                  </span> : <NavIcon name={item.id} />}
                   <span className="workspace-nav-caption" aria-hidden="true">{item.name}</span>
                   <span className="workspace-nav-tooltip" aria-hidden="true">{item.name}</span>
                 </a>
@@ -463,20 +474,20 @@ export default function App() {
           </aside>
 
           <div className={`workspace-main${journalView ? " workspace-main-journal" : ""}`}>
-            <header className="workspace-header">
+            {view.id !== "amistades" && view.id !== "notificaciones" && <header className="workspace-header">
               <div>
                 <h1 className="workspace-title">{view.name}</h1>
               </div>
               {!account.username && <div className="workspace-header-actions">
                 <button className="text-button" type="button" onClick={logout} disabled={loading}>Cerrar sesión</button>
               </div>}
-            </header>
+            </header>}
 
             {error && <div className="feedback error" role="alert">{error}</div>}
             <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
-            {view.id === "amistades" && <Friendships onClose={() => { window.location.hash = "#inicio"; }} />}
-            {view.id === "notificaciones" && <NotificationInbox
+            {view.id === "amistades" && <Friendships onActivityChanged={refreshActivity} onClose={() => { window.location.hash = "#inicio"; }} />}
+            {view.id === "notificaciones" && <NotificationInbox onActivityChanged={refreshActivity}
               onClose={() => { window.location.hash = "#inicio"; }} />}
             {view.id === "personas" && <PeopleSearch />}
             {view.id === "mi-perfil" && <ProfileView key="me" />}
@@ -508,10 +519,11 @@ export default function App() {
             {view.id === "mensajes" && !fullChatId &&
               <MessageRequests key={"incomingRequests" in view ? "requests" : "messages"}
                 initialSection={"incomingRequests" in view ? "requests" : "conversations"}
+                onActivityChanged={refreshActivity}
                 onConversationRemoved={(id) => {
                   if (compactChatId === id) setCompactChat(undefined);
                 }} />}
-            {chatId && <ConversationRoute key={`${account.id}/${chatId}`} id={chatId} compact={!fullChatId}
+            {chatId && <ConversationRoute key={`${account.id}/${chatId}`} id={chatId} compact={!fullChatId} onActivityChanged={refreshActivity}
               onClose={() => {
                 setCompactChat(undefined);
                 if (fullChatId) window.location.hash = "#mensajes";

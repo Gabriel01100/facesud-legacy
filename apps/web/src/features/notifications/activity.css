@@ -1,0 +1,42 @@
+.workspace-theme .activity-friends[data-pending] > svg {
+  color: #155fa6;
+  fill: #d8eaff;
+}
+
+.workspace-theme .activity-notifications[data-pending] > svg {
+  color: #825600;
+  fill: #ffcf46;
+}
+
+.activity-message-icon { position: relative; display: inline-flex; flex: none; }
+.activity-message-dot {
+  position: absolute;
+  inset: -2px -3px auto auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff575e;
+  box-shadow: 0 0 0 2px var(--nexud-navy, var(--fs-color-navy));
+}
+
+.activity-inbox .activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: stretch;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-grid > .activity-card { display: flex; flex-direction: column; align-items: flex-start; gap: .65rem; }
+.activity-inbox .activity-card[data-unread] { border-inline-start: 3px solid var(--nexud-gold, var(--fs-color-warning)); }
+.activity-card p { margin: 0; }
+.activity-card > time { font-size: .82rem; }
+.activity-card > button, .activity-card-actions { margin-top: auto; }
+.activity-card-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.activity-person { display: grid; gap: .3rem; }
+.activity-person span, .activity-person p { color: var(--fs-color-text-secondary); font-size: .85rem; }
+.activity-inbox a { text-decoration: none; }
+.activity-inbox a:hover { color: var(--fs-color-primary-hover); }
+.activity-person a { justify-self: start; overflow-wrap: anywhere; }

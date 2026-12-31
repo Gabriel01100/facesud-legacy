@@ -11,6 +11,8 @@ class PrivateMessage(Base):
     __tablename__ = "messaging_messages"
     __table_args__ = (
         Index("ix_message_request_created", "request_id", "created_at", "id"),
+        Index("ix_message_unread_by_request", "request_id", "sender_id",
+              postgresql_where=text("read_at IS NULL"), sqlite_where=text("read_at IS NULL")),
         Index("ix_message_read_by_sender", "request_id", "sender_id", "created_at", "id",
               postgresql_where=text("read_at IS NOT NULL"), sqlite_where=text("read_at IS NOT NULL")),
     )

@@ -249,6 +249,8 @@ Mientras exista un bloqueo, ambas cuentas dejan de ver las publicaciones y los c
 
 La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Cookie`. Cada aviso devuelve `id`, `kind`, `created_at`, `read` y los campos opcionales de destino `post_id`, `conversation_id` y `unit_name`.
 
+`GET /api/v1/notifications/summary` devuelve tres indicadores booleanos para la cuenta autenticada, `unread_notifications`, `pending_friend_requests` y `unread_messages`. Respeta la visibilidad y los permisos vigentes, y no renueva la sesión. La solicitud de amistad sigue pendiente aunque su aviso se haya leído. El indicador de mensajes se aplica únicamente a mensajes recibidos sin leer en conversaciones aceptadas.
+
 - `comment` avisa al autor de una publicación cuando comenta otra cuenta e incluye `post_id`.
 - `community_request` avisa a los revisores autorizados al crear la solicitud, salvo a su autor. `community_accepted` avisa al solicitante al aprobar la vinculación. Ambos incluyen `unit_name`.
 - `message_request` y `friend_request` avisan al destinatario. `message_accepted` y `friend_accepted` avisan a quien envió la solicitud. `message_accepted` incluye `conversation_id`.

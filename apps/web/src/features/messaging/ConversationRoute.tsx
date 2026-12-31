@@ -8,11 +8,12 @@ import type { MessageRequest } from "./api";
 
 export const conversationPath = (id: string) => `#mensajes/conversacion/${id}`;
 
-export default function ConversationRoute({ id, compact, onToggleLayout, onClose }: {
+export default function ConversationRoute({ id, compact, onToggleLayout, onClose, onActivityChanged }: {
   id: string;
   compact: boolean;
   onToggleLayout: () => void;
   onClose: () => void;
+  onActivityChanged: () => void;
 }) {
   const titleId = useId();
   const [conversation, setConversation] = useState<MessageRequest>();
@@ -20,7 +21,8 @@ export default function ConversationRoute({ id, compact, onToggleLayout, onClose
   const markUnavailable = useCallback(() => {
     setConversation(undefined);
     setError("La conversación ya no está disponible.");
-  }, []);
+    onActivityChanged();
+  }, [onActivityChanged]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,7 +50,7 @@ export default function ConversationRoute({ id, compact, onToggleLayout, onClose
         </div>
       </header>
       {error ? <p role="alert" className="feedback error">{error}</p> : conversation
-        ? <Conversation request={conversation} compact={compact} onUnavailable={markUnavailable} />
+        ? <Conversation request={conversation} compact={compact} onUnavailable={markUnavailable} onActivityChanged={onActivityChanged} />
         : <p role="status">Cargando conversación…</p>}
     </section>
   );

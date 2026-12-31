@@ -39,3 +39,15 @@ export async function listWarnings(): Promise<Warning[]> {
   if (!response.ok) throw new Error("No se pudieron cargar las advertencias.");
   return response.json() as Promise<Warning[]>;
 }
+
+export type WorkspaceActivity = {
+  unread_notifications: boolean;
+  pending_friend_requests: boolean;
+  unread_messages: boolean;
+};
+
+export async function getWorkspaceActivity(signal: AbortSignal): Promise<WorkspaceActivity> {
+  const response = await authenticatedFetch(apiUrl(`${path}/summary`), { signal });
+  if (!response.ok) throw new Error("No se pudo consultar la actividad pendiente.");
+  return response.json() as Promise<WorkspaceActivity>;
+}

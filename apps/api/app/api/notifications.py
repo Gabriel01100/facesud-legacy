@@ -8,12 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.community import can_review
-from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.core.database import db_session
 from app.models.admin import AdminAuditEvent
 from app.models.identity import UserSession
 from app.models.request_notification import RequestNoticeKind
-from app.notifications.service import list_notifications, mark_read
+from app.notifications.service import list_notifications, mark_read, workspace_activity
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
 
@@ -66,6 +66,19 @@ def get_notifications(
         next_before=last.created_at if last else None,
         next_before_id=last.id if last else None,
     )
+
+
+class WorkspaceActivity(BaseModel):
+    unread_notifications: bool
+    pending_friend_requests: bool
+    unread_messages: bool
+
+
+@router.get("/summary", response_model=WorkspaceActivity)
+def get_workspace_activity(session: UserSession = Depends(get_passive_session), db: Session = db_session):
+    return WorkspaceActivity.model_validate(workspace_activity(
+        db, recipient_id=session.account_id, can_review_community=can_review(session, db),
+    ))
 
 
 @router.get("/warnings")

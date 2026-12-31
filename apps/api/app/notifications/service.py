@@ -11,6 +11,7 @@ from app.models.community import MembershipStatus, OrganizationUnit, UnitMembers
 from app.models.friendship import Friendship
 from app.models.identity import Account, AccountStatus
 from app.models.message_request import MessageRequest
+from app.models.private_message import PrivateMessage
 from app.models.request_notification import RequestNoticeKind as Kind
 from app.models.request_notification import RequestNotification
 from app.social.visibility import visible_comments_on_own_posts
@@ -81,6 +82,24 @@ def _visible_requests(recipient_id: UUID, can_review_community: bool):
             or_(messaging, friends, and_(OrganizationUnit.status == UnitStatus.ACTIVE, or_(*community))),
         )
     )
+
+
+def workspace_activity(db: Session, *, recipient_id: UUID, can_review_community: bool):
+    comments = _visible_comments(recipient_id).where(CommentNotification.read_at.is_(None)).exists()
+    requests = _visible_requests(recipient_id, can_review_community).where(RequestNotification.read_at.is_(None)).exists()
+    friendship_requests = visible_connections(recipient_id).where(
+        Friendship.accepted_at.is_(None), Friendship.requester_id != recipient_id,
+    ).exists()
+    unread_message = select(PrivateMessage.id).where(
+        PrivateMessage.request_id == MessageRequest.id, PrivateMessage.sender_id != recipient_id,
+        PrivateMessage.read_at.is_(None),
+    ).exists()
+    messages = visible_requests(recipient_id).where(MessageRequest.accepted_at.is_not(None), unread_message).exists()
+    return db.execute(select(
+        or_(comments, requests).label("unread_notifications"),
+        friendship_requests.label("pending_friend_requests"),
+        messages.label("unread_messages"),
+    )).mappings().one()
 
 
 def list_notifications(
