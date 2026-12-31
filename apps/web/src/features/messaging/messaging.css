@@ -107,3 +107,38 @@
     --chat-bottom: calc(166px + env(safe-area-inset-bottom));
   }
 }
+
+.conversation-body > .conversation-composer { flex-direction: row; }
+.conversation-body .conversation-composer > button { min-height: 44px; }
+.conversation-composer > .conversation-emoji-trigger {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 1px solid var(--fs-color-border-strong);
+  color: var(--fs-color-primary-hover);
+  background: var(--fs-color-surface);
+}
+.conversation-composer > .conversation-emoji-trigger:hover:not(:disabled) { background: var(--fs-color-primary-soft); }
+
+.conversation-emoji-picker {
+  width: min(22rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: .85rem;
+  border: 1px solid var(--fs-color-border-strong);
+  border-radius: var(--fs-radius-lg);
+  background: var(--fs-color-surface);
+  color: var(--fs-color-navy);
+  box-shadow: var(--fs-shadow-card);
+}
+.conversation-emoji-picker::backdrop { background: rgb(23 47 67 / .28); }
+.conversation-emoji-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .65rem; }
+.conversation-emoji-heading h2 { margin: 0; font-size: 1.1rem; }
+.conversation-emoji-heading button { width: 44px; min-height: 44px; padding: 0; }
+.conversation-emoji-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: .3rem; }
+.conversation-emoji-grid button {
+  min-height: 44px;
+  padding: .2rem;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 1.35rem;
+}
