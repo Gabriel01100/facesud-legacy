@@ -52,6 +52,8 @@ Cada flujo visual debe cubrir estados de carga, error y éxito. Los formularios 
 
 Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece Amistades y Notificaciones desde cualquier sección. La barra de navegación muestra íconos y nombres al inicio de la página. Al desplazarse se compacta y muestra el nombre de cada ícono al pasar el puntero o enfocar con el teclado. En pantallas angostas, la barra se ubica fija al pie. Comunidad contiene la vinculación y la administración de unidades. Configuración contiene el perfil propio. Seguridad reúne el cambio de contraseña y la lista de bloqueos. Las vistas usan anclas de navegación y admiten historial del navegador.
 
+Las publicaciones usan el 75 % del ancho de su lista cuando esta dispone de al menos 600 px. Las fotos conservan su proporción y el marco de ampliación coincide con la imagen visible. Los videos solicitan la vista previa al acercarse al área visible y mantienen el reproductor sin reproducción automática.
+
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 
 Los indicadores de notificaciones, amistades y mensajes se actualizan cada 12 segundos. La bandeja abierta vuelve a consultar las páginas cargadas, con un intervalo proporcional a la cantidad de páginas. Los chats abiertos consultan mensajes nuevos en segundo plano. El panel de Inicio consulta las amistades conectadas cada 20 segundos. Las consultas periódicas se pausan mientras la pestaña está oculta y se reanudan al volver. Las bandejas conservan la última lista cargada si una consulta posterior falla.
