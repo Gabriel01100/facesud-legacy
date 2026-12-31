@@ -287,6 +287,10 @@ El prefijo `/api/v1/messaging/requests` requiere sesión vigente. Las escrituras
 
 La bandeja aplica acceso comunitario vigente, bloqueos y compatibilidad de edades. Indica solo al titular si debe completar su fecha con `needs_birth_date`. Tras aceptar la solicitud, `GET /api/v1/messaging/requests/{id}/messages` lista mensajes paginados y `POST` envía texto de hasta 2.000 caracteres. La API vuelve a comprobar el acceso al listar, aceptar, leer y enviar. Una conversación inaccesible devuelve 404.
 
+Las notas de voz se envían por `POST /api/v1/messaging/requests/{id}/messages/audio` con una parte multipart `audio`, sesión activa y CSRF. El máximo es 4 MiB y dos minutos. Se aceptan las grabaciones del navegador en WebM, Ogg o MP4 y se normalizan a AAC mono en M4A. Los mensajes de voz incluyen `audio.url` y `audio.duration_ms`, y conservan la paginación y los vistos del chat.
+
+`GET /api/v1/messaging/requests/{id}/messages/{message_id}/audio` vuelve a comprobar consentimiento, edad, bloqueos y acceso comunitario. Responde con `audio/mp4`, `Cache-Control: private, no-store` y soporte de rangos simples. Retirar el permiso de conversación o eliminar cualquiera de las cuentas encola la eliminación de sus grabaciones privadas.
+
 La bandeja y el detalle de conversación incluyen `avatar_url` cuando la conversación está aceptada y el interlocutor tiene foto. `GET /api/v1/messaging/requests/{id}/avatar` verifica la sesión y las mismas reglas de acceso que el chat antes de servir la foto privada, sin renovar la sesión.
 
 El registro requiere `birth_date` en formato `AAAA-MM-DD` y una edad declarada de al menos 12 años. Cuentas anteriores pueden completar el dato una vez con `PUT /api/v1/auth/me/birth-date`, con sesión y CSRF. La fecha se usa internamente y no se devuelve en sesión, perfiles, solicitudes ni conversaciones. La edad se calcula al consultar, con el día UTC.

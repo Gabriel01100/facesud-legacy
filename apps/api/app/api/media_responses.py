@@ -27,19 +27,29 @@ def _range(value: str, size: int) -> tuple[int, int] | None:
 def serve_media(request: Request, storage: MediaStorage, asset: MediaAsset) -> Response:
     is_video = asset.purpose == "post_video"
     extension = "mp4" if is_video else "webp"
-    headers = {
+    if is_video:
+        return serve_recording(request, storage, key=asset.storage_key, size=asset.byte_size,
+                               media_type="video/mp4", filename=f"{asset.id}.{extension}")
+    return Response(content=storage.get(asset.storage_key), media_type="image/webp",
+                    headers=_private_headers(f"{asset.id}.{extension}"))
+
+
+def _private_headers(filename: str) -> dict[str, str]:
+    return {
         "Cache-Control": "private, no-store",
         "Vary": "Cookie",
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": f'inline; filename="{asset.id}.{extension}"',
+        "Content-Disposition": f'inline; filename="{filename}"',
     }
-    if not is_video:
-        return Response(content=storage.get(asset.storage_key), media_type="image/webp", headers=headers)
 
+
+def serve_recording(
+    request: Request, storage: MediaStorage, *, key: str, size: int, media_type: str, filename: str,
+) -> Response:
+    headers = _private_headers(filename)
     headers["Accept-Ranges"] = "bytes"
-    size = asset.byte_size
     if request.method == "HEAD":
-        return Response(headers={**headers, "Content-Length": str(size)}, media_type="video/mp4")
+        return Response(headers={**headers, "Content-Length": str(size)}, media_type=media_type)
     requested = request.headers.get("range")
     partial = requested is not None and "if-range" not in request.headers
     if partial:
@@ -53,7 +63,7 @@ def serve_media(request: Request, storage: MediaStorage, asset: MediaAsset) -> R
 
     length = end - start + 1
     headers["Content-Length"] = str(length)
-    body = storage.open_video(asset.storage_key, start, end)
+    body = storage.open_range(key, start, end)
 
     def chunks():
         remaining = length
@@ -65,5 +75,5 @@ def serve_media(request: Request, storage: MediaStorage, asset: MediaAsset) -> R
                 remaining -= len(chunk)
                 yield chunk
 
-    return StreamingResponse(chunks(), status_code=206 if partial else 200, media_type="video/mp4",
+    return StreamingResponse(chunks(), status_code=206 if partial else 200, media_type=media_type,
                              headers=headers, background=BackgroundTask(body.close))

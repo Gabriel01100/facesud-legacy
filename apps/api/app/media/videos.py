@@ -8,6 +8,8 @@ from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from typing import BinaryIO
 
+from app.media.process import MediaProcessError, MediaProcessorUnavailable, run_media_process
+
 MAX_VIDEO_BYTES = 20 * 1024 * 1024
 MAX_VIDEO_SECONDS = 120
 
@@ -26,11 +28,10 @@ class VideoProcessorUnavailable(Exception):
 
 def _run(command: list[str], *, stdout: BinaryIO | int = subprocess.DEVNULL) -> None:
     try:
-        subprocess.run(command, check=True, stdin=subprocess.DEVNULL, stdout=stdout,
-                       stderr=subprocess.DEVNULL, timeout=15)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        run_media_process(command, stdout=stdout)
+    except MediaProcessError:
         raise InvalidVideoError("No se pudo leer el video. Usá MP4 o MOV con video H.264 y audio AAC.") from None
-    except OSError:
+    except MediaProcessorUnavailable:
         raise VideoProcessorUnavailable from None
 
 

@@ -2,23 +2,35 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.api.avatar_response import avatar_response
-from app.api.dependencies.identity import get_current_session, get_passive_session, get_refreshable_session, require_csrf
+from app.api.dependencies.identity import get_current_session, get_passive_session, get_refreshable_session, require_csrf_without_touch
+from app.api.media_responses import serve_recording
 from app.core.database import db_session
-from app.media.storage import MediaStorage, get_media_storage
+from app.identity.sessions import touch_session
+from app.media.account_cleanup import purge_after_media_deletion
+from app.media.process import MediaProcessorUnavailable
+from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
+from app.media.voice import AUDIO_TYPE, InvalidVoiceError, VoiceTooLargeError, normalize_voice
 from app.messaging.service import (
-    accept_request, conversation_details, latest_seen_message, list_messages, list_requests, mark_messages_read, needs_birth_date,
-    remove_request, request_contact, send_message,
+    accept_request, conversation_details, latest_seen_message, list_messages, list_requests, lock_messaging_account, mark_messages_read, needs_birth_date,
+    remove_request, request_contact, require_conversation, send_message, send_voice_message, visible_voice_message,
 )
 from app.models.identity import UserSession
 from app.social.content import TargetKind
 from app.social.service import SocialRuleError
 
 router = APIRouter(prefix="/api/v1/messaging/requests", tags=["messaging"])
+
+
+def _write_session(session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session) -> UserSession:
+    if not lock_messaging_account(db, session.account_id):
+        raise HTTPException(401, "La sesión ya no está disponible.")
+    touch_session(db, session)
+    return session
 
 
 class CreateRequest(BaseModel):
@@ -96,7 +108,7 @@ def get_conversation_avatar(
 
 @router.post("", status_code=204)
 def send_request(
-    data: CreateRequest, session: UserSession = Depends(require_csrf), db: Session = db_session,
+    data: CreateRequest, session: UserSession = Depends(_write_session), db: Session = db_session,
 ) -> None:
     try:
         request_contact(db, sender_id=session.account_id, kind=data.kind, content_id=data.content_id)
@@ -106,7 +118,7 @@ def send_request(
 
 @router.put("/{request_id}/accept", status_code=204)
 def accept(
-    request_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session,
+    request_id: UUID, session: UserSession = Depends(_write_session), db: Session = db_session,
 ) -> None:
     if not accept_request(db, account_id=session.account_id, request_id=request_id):
         raise HTTPException(status_code=404, detail="Request not found.")
@@ -114,14 +126,22 @@ def accept(
 
 @router.delete("/{request_id}", status_code=204)
 def remove(
-    request_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session,
+    request_id: UUID, session: UserSession = Depends(_write_session), db: Session = db_session,
+    storage: MediaStorage = Depends(get_media_storage),
 ) -> None:
-    remove_request(db, account_id=session.account_id, request_id=request_id)
+    keys = remove_request(db, account_id=session.account_id, request_id=request_id)
+    if keys:
+        purge_after_media_deletion(db, storage, keys)
 
 
 class MessageCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class MessageAudio(BaseModel):
+    url: str
+    duration_ms: int
 
 
 class MessageItem(BaseModel):
@@ -130,6 +150,7 @@ class MessageItem(BaseModel):
     created_at: datetime
     is_mine: bool
     is_read: bool
+    audio: MessageAudio | None = None
 
 
 class MessagePage(BaseModel):
@@ -141,8 +162,12 @@ class MessagePage(BaseModel):
 
 def _message_item(message, viewer_id: UUID) -> MessageItem:
     created = message.created_at
+    audio = None
+    if message.audio_duration_ms is not None:
+        audio = MessageAudio(url=f"{router.prefix}/{message.request_id}/messages/{message.id}/audio",
+                             duration_ms=message.audio_duration_ms)
     return MessageItem(
-        id=message.id, body=message.body, is_mine=message.sender_id == viewer_id, is_read=message.read_at is not None,
+        audio=audio, id=message.id, body=message.body, is_mine=message.sender_id == viewer_id, is_read=message.read_at is not None,
         created_at=created if created.tzinfo is not None else created.replace(tzinfo=UTC),
     )
 
@@ -178,7 +203,7 @@ def get_messages(
 @router.post("/{request_id}/messages", response_model=MessageItem, status_code=201)
 def create_message(
     request_id: UUID, data: MessageCreate,
-    session: UserSession = Depends(require_csrf), db: Session = db_session,
+    session: UserSession = Depends(_write_session), db: Session = db_session,
 ) -> MessageItem:
     try:
         message = send_message(db, account_id=session.account_id, request_id=request_id, body=data.body)
@@ -186,6 +211,45 @@ def create_message(
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Conversation not found.") from None
     return _message_item(message, session.account_id)
+
+
+@router.post("/{request_id}/messages/audio", response_model=MessageItem, status_code=201)
+def create_voice_message(
+    request_id: UUID, audio: Annotated[UploadFile, File()],
+    session: UserSession = Depends(_write_session), db: Session = db_session,
+    storage: MediaStorage = Depends(get_media_storage),
+) -> MessageItem:
+    try:
+        require_conversation(db, account_id=session.account_id, request_id=request_id)
+        content, duration_ms = normalize_voice(audio.file)
+        message = send_voice_message(db, storage, account_id=session.account_id, request_id=request_id,
+                                     content=content, duration_ms=duration_ms)
+    except SocialRuleError:
+        raise HTTPException(404, "Conversation not found.") from None
+    except VoiceTooLargeError:
+        raise HTTPException(413, "El audio supera el límite de 4 MB.") from None
+    except InvalidVoiceError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except (MediaProcessorUnavailable, MediaStorageError, OSError):
+        raise HTTPException(503, "El audio no se pudo guardar. Intentá nuevamente.") from None
+    return _message_item(message, session.account_id)
+
+
+@router.get("/{request_id}/messages/{message_id}/audio")
+@router.head("/{request_id}/messages/{message_id}/audio", include_in_schema=False)
+def get_voice_message(
+    request_id: UUID, message_id: UUID, request: Request,
+    session: UserSession = Depends(get_passive_session), db: Session = db_session,
+    storage: MediaStorage = Depends(get_media_storage),
+) -> Response:
+    try:
+        message = visible_voice_message(db, account_id=session.account_id, request_id=request_id, message_id=message_id)
+        return serve_recording(request, storage, key=message.audio_key, size=message.audio_size,
+                               media_type=AUDIO_TYPE, filename=f"{message.id}.m4a")
+    except SocialRuleError:
+        raise HTTPException(404, "Audio no disponible.") from None
+    except MediaStorageError:
+        raise HTTPException(503, "El audio no se pudo cargar.") from None
 
 
 class ReadMessages(BaseModel):
@@ -196,7 +260,7 @@ class ReadMessages(BaseModel):
 @router.put("/{request_id}/messages/read", status_code=204)
 def mark_read(
     request_id: UUID, data: ReadMessages,
-    session: UserSession = Depends(require_csrf), db: Session = db_session,
+    session: UserSession = Depends(_write_session), db: Session = db_session,
 ) -> None:
     try:
         mark_messages_read(db, account_id=session.account_id, request_id=request_id, message_ids=data.message_ids)

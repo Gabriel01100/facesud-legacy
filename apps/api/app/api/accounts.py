@@ -17,7 +17,7 @@ from app.core.database import db_session
 from app.identity.account_management import erase_account, lock_account, suspend_account, validate_current_password
 from app.identity.invitations import issue_invite, list_available_invites, revoke_invite
 from app.identity.rate_limit import consume_password_change_attempt
-from app.media.account_cleanup import purge_after_account_deletion
+from app.media.account_cleanup import purge_after_media_deletion
 from app.media.storage import MediaStorage, get_media_storage
 from app.models.account_management import AccountAdministrationAction
 from app.models.identity import Account, AccountStatus, UserSession
@@ -67,7 +67,7 @@ def delete_my_account(data: DeleteOwnAccount, request: Request, response: Respon
     if not validate_current_password(db, account.id, data.current_password.get_secret_value()):
         raise HTTPException(400, "La contraseña actual es incorrecta.")
     record_event(db, account.id, "self_delete", "account", account.id)
-    purge_after_account_deletion(db, storage, erase_account(db, account))
+    purge_after_media_deletion(db, storage, erase_account(db, account))
     _clear_session_cookie(response)
 
 
@@ -162,4 +162,4 @@ def admin_action(account_id: UUID, data: AdminAction,
     db.add(AccountAdministrationAction(actor_id=actor.id, target_id=target.id, action=data.action))
     record_event(db, actor.id, data.action, "account", target.id)
     if data.action == "delete":
-        purge_after_account_deletion(db, storage, erase_account(db, target))
+        purge_after_media_deletion(db, storage, erase_account(db, target))

@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import and_, case, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
@@ -7,6 +7,10 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.community.access import share_community
+import app.media.lifecycle  # noqa: F401 — register rollback cleanup for voice uploads
+from app.media.account_cleanup import queue_media_deletions
+from app.media.storage import MediaStorage
+from app.media.voice import AUDIO_TYPE
 from app.messaging.age_policy import eligible_ages
 from app.models.identity import Account, AccountStatus
 from app.models.message_request import MessageRequest
@@ -131,8 +135,18 @@ def accept_request(db: Session, *, account_id: UUID, request_id: UUID) -> bool:
     return True
 
 
-def remove_request(db: Session, *, account_id: UUID, request_id: UUID) -> None:
-    db.execute(delete(MessageRequest).where(MessageRequest.id == request_id, _participant(account_id)))
+def remove_request(db: Session, *, account_id: UUID, request_id: UUID) -> list[str]:
+    request = db.scalar(select(MessageRequest.id).where(
+        MessageRequest.id == request_id, _participant(account_id),
+    ).with_for_update())
+    if request is None:
+        return []
+    keys = list(db.scalars(select(PrivateMessage.audio_key).where(
+        PrivateMessage.request_id == request, PrivateMessage.audio_key.is_not(None),
+    )))
+    queue_media_deletions(db, keys)
+    db.execute(delete(MessageRequest).where(MessageRequest.id == request))
+    return keys
 
 
 def require_conversation(db: Session, *, account_id: UUID, request_id: UUID, lock: bool = False) -> None:
@@ -167,11 +181,44 @@ def list_messages(
     return list(db.scalars(query.order_by(*order).limit(limit)))
 
 
+def lock_messaging_account(db: Session, account_id: UUID) -> bool:
+    # Account deletion takes an exclusive account lock before cascading conversations.
+    sender = db.scalar(select(Account.id).where(
+        Account.id == account_id, Account.status == AccountStatus.ACTIVE,
+    ).with_for_update(read=True, key_share=True))
+    return sender is not None
+
+
 def send_message(db: Session, *, account_id: UUID, request_id: UUID, body: str) -> PrivateMessage:
     require_conversation(db, account_id=account_id, request_id=request_id, lock=True)
     message = PrivateMessage(request_id=request_id, sender_id=account_id, body=body)
     db.add(message)
     db.flush()
+    return message
+
+
+def send_voice_message(
+    db: Session, storage: MediaStorage, *, account_id: UUID, request_id: UUID, content: bytes, duration_ms: int,
+) -> PrivateMessage:
+    require_conversation(db, account_id=account_id, request_id=request_id, lock=True)
+    key = f"{uuid4().hex}.m4a"
+    storage.put(key, content, AUDIO_TYPE)
+    db.info.setdefault("media_pending_uploads", []).append((storage, key))
+    message = PrivateMessage(request_id=request_id, sender_id=account_id, body="", audio_key=key,
+                             audio_size=len(content), audio_duration_ms=duration_ms)
+    db.add(message)
+    db.flush()
+    return message
+
+
+def visible_voice_message(db: Session, *, account_id: UUID, request_id: UUID, message_id: UUID) -> PrivateMessage:
+    require_conversation(db, account_id=account_id, request_id=request_id)
+    message = db.scalar(select(PrivateMessage).where(
+        PrivateMessage.request_id == request_id, PrivateMessage.id == message_id,
+        PrivateMessage.audio_key.is_not(None),
+    ))
+    if message is None:
+        raise SocialRuleError("Voice message not found.")
     return message
 
 
