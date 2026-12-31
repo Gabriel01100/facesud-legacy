@@ -28,6 +28,7 @@ import CommunityWorkspace from "./features/community/CommunityWorkspace";
 import CommunityFeed from "./features/social/CommunityFeed";
 import Friendships from "./features/friends/Friendships";
 import NotificationInbox from "./features/notifications/NotificationInbox";
+import { useNotificationVisit } from "./features/notifications/useNotificationVisit";
 import { useWorkspaceActivity } from "./features/notifications/useWorkspaceActivity";
 import "./features/notifications/activity.css";
 
@@ -88,10 +89,7 @@ function currentWorkspaceView() {
   return workspaceViews.find((view) => view.id === id) ?? workspaceViews[0];
 }
 
-function reloadHome(event: MouseEvent<HTMLAnchorElement>) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  const href = event.currentTarget.href;
+function reloadHome(href: string) {
   if (window.location.href !== href) window.history.pushState(null, "", href);
   window.scrollTo({ top: 0, behavior: "instant" });
   window.location.reload();
@@ -137,6 +135,7 @@ export default function App() {
   });
   const [account, setAccount] = useState<Account | null>(null);
   const { activity, refresh: refreshActivity } = useWorkspaceActivity(account?.username ? account.id : undefined);
+  const { rememberNotices, finishVisit } = useNotificationVisit(account?.id, view.id === "notificaciones", refreshActivity);
   const [sessionCheck, setSessionCheck] = useState<SessionCheck>(() => mode === "login" ? "checking" : "ready");
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
@@ -385,11 +384,16 @@ export default function App() {
   const chatId = fullChatId ?? compactChatId;
 
   function openHome(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!compactChatId) {
-      reloadHome(event);
+      event.preventDefault();
+      const href = event.currentTarget.href;
+      const from = window.location.href;
+      void finishVisit().then(() => {
+        if (window.location.href === from) reloadHome(href);
+      });
       return;
     }
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     setHomeRevision((revision) => revision + 1);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -487,7 +491,7 @@ export default function App() {
             <StudyReminderBanner key={`study-reminders-${account.id}`} revision={studyReminderRevision} />
             <EventReminders key={account.id} revision={reminderRevision} />
             {view.id === "amistades" && <Friendships onActivityChanged={refreshActivity} onClose={() => { window.location.hash = "#inicio"; }} />}
-            {view.id === "notificaciones" && <NotificationInbox onActivityChanged={refreshActivity}
+            {view.id === "notificaciones" && <NotificationInbox onActivityChanged={refreshActivity} onNoticesLoaded={rememberNotices}
               onClose={() => { window.location.hash = "#inicio"; }} />}
             {view.id === "personas" && <PeopleSearch />}
             {view.id === "mi-perfil" && <ProfileView key="me" />}

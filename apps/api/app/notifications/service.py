@@ -116,17 +116,19 @@ def list_notifications(
     return list(db.execute(query.order_by(inbox.c.created_at.desc(), inbox.c.id.desc()).limit(limit)))
 
 
-def mark_read(db: Session, *, recipient_id: UUID, notification_id: UUID, can_review_community: bool) -> bool:
+def mark_read(
+    db: Session, *, recipient_id: UUID, notification_ids: list[UUID], can_review_community: bool,
+) -> bool:
     requests = _visible_requests(recipient_id, can_review_community)
     comments = _visible_comments(recipient_id)
+    matched = False
     for model, query in ((CommentNotification, comments), (RequestNotification, requests)):
         visible = query.with_only_columns(model.id)
         result = db.execute(
             update(model)
-            .where(model.id == notification_id, model.id.in_(visible))
+            .where(model.id.in_(notification_ids), model.id.in_(visible))
             .values(read_at=func.coalesce(model.read_at, func.now()))
             .returning(model.id)
         )
-        if result.scalar_one_or_none() is not None:
-            return True
-    return False
+        matched = bool(result.scalars().all()) or matched
+    return matched
