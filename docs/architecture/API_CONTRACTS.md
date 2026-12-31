@@ -312,7 +312,9 @@ Las rutas bajo `/api/v1/spiritual` requieren sesión activa, responden con `Cach
 | Método y ruta relativa | Operación |
 | --- | --- |
 | `GET /daily` | Devuelve `day`, `timezone` y `scripture`. La consulta no renueva la inactividad. |
-| `GET /references` | Lista las referencias. Acepta `work`, uno de `old_testament`, `new_testament`, `book_of_mormon`, `doctrine_covenants`, `pearl_great_price`. |
+| `GET /references` | Lista las referencias sugeridas. Con hasta 40 parámetros `ids` repetidos, recupera esos pasajes, incluidos los personalizados. Acepta `work`, uno de `old_testament`, `new_testament`, `book_of_mormon`, `doctrine_covenants`, `pearl_great_price`. |
+| `GET /books` | Lista los libros de las cinco obras, con código, nombre en español y cantidad de capítulos. |
+| `POST /references` | Resuelve o crea una referencia por `book_code`, `chapter`, `verse_start` y `verse_end` opcional. Requiere CSRF. Valida el capítulo, los límites numéricos y el orden del rango. Devuelve el mismo ID al repetir una selección. |
 | `GET /favorites` | Lista las referencias guardadas por el titular. |
 | `PUT /favorites/{reference_id}` | Agrega una referencia del catálogo. Devuelve 204, incluso si ya estaba guardada. |
 | `DELETE /favorites/{reference_id}` | Quita el favorito de la cuenta. Devuelve 204. |
@@ -443,4 +445,4 @@ El inventario de rutas, permisos y alcance figura en [Panel interno](../product/
 - `GET` y `POST /api/v1/community/units/{unit_id}/sectors/{sector_id}/classes` listan y comparten temas por sector. Requieren acceso vigente a la unidad y una asignación al espacio de clase de ese sector. Cada tema tiene título, fecha de clase y texto opcional. `DELETE /classes/{topic_id}` requiere autoría. La asignación a otro sector no habilita estos temas.
 - Los revisores con acceso vigente a la unidad administran asignaciones en `GET` y `POST /classes/members` y `DELETE /classes/members/{account_id}`. El alta usa un @usuario con acceso a la unidad. El permiso de revisión habilita la gestión de accesos. Para leer temas, también se requiere una asignación explícita.
 - La agenda conserva las rutas `/events`. La respuesta a una actividad admite `share_attendance`, falso por defecto. Solo las confirmaciones compartidas exponen el nombre visible o @usuario en la agenda, sujeto al acceso vigente y los bloqueos. Los recordatorios siguen siendo privados.
-- `GET` y `POST /api/v1/spiritual/study/talks` listan y crean discursos privados. `GET`, `PUT` y `DELETE /talks/{id}` operan exclusivamente sobre discursos del titular. Se guardan el título, la fecha opcional, pensamientos, el texto y las fuentes en orden. Cada fuente admite una nota propia y apunta a una escritura del catálogo o a un enlace HTTPS oficial.
+- `GET` y `POST /api/v1/spiritual/study/talks` listan y crean discursos privados. `GET`, `PUT` y `DELETE /talks/{id}` operan exclusivamente sobre discursos del titular. Se guardan el título, la fecha opcional, pensamientos, el texto y las fuentes en orden. Cada fuente admite una nota propia y apunta a una escritura sugerida o personalizada, o a un enlace HTTPS oficial.

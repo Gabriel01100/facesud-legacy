@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { changeCollectionItem, deleteCollection, getCollectionItems, saveCollection } from "./api";
 import type { Collection } from "./api";
-import { passageLabel } from "./references";
+import ScripturePicker from "./ScripturePicker";
 import type { Scripture } from "./references";
 
 type RenderCard = (scripture: Scripture) => ReactNode;
@@ -55,7 +55,6 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
   collection: Collection; references: Scripture[]; renderCard: RenderCard; onDelete: () => void;
 }) {
   const [items, setItems] = useState<Scripture[]>();
-  const [chosenId, setChosenId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -71,13 +70,18 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
     return () => controller.abort();
   }, [collection.id, retry]);
 
-  async function change(scripture: Scripture, save: boolean) {
+  async function addScripture(scripture: Scripture) {
+    setError("");
+    await changeCollectionItem(collection.id, scripture.id, true);
+    setItems((current = []) => [...current, scripture]);
+  }
+
+  async function removeScripture(scripture: Scripture) {
     setBusy(true);
     setError("");
     try {
-      await changeCollectionItem(collection.id, scripture.id, save);
-      setItems((current = []) => save ? [...current, scripture] : current.filter((item) => item.id !== scripture.id));
-      if (save) setChosenId("");
+      await changeCollectionItem(collection.id, scripture.id, false);
+      setItems((current = []) => current.filter((item) => item.id !== scripture.id));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -99,8 +103,6 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
     }
   }
 
-  const available = references.filter((reference) => !items?.some((item) => item.id === reference.id));
-  const chosen = available.find((item) => String(item.id) === chosenId);
   return (
     <div className="collection-contents">
       {collection.visibility === "public" && <div className="spiritual-actions">
@@ -111,19 +113,13 @@ function CollectionContents({ collection, references, renderCard, onDelete }: {
       {items === undefined ? (error ? <button className="feed-action" onClick={() => { setError(""); setRetry(retry + 1); }}>Reintentar</button>
         : <p role="status">Cargando colección…</p>) : (
         <>
-          {available.length > 0 && <div className="spiritual-picker">
-            <label htmlFor="collection-reference">Añadir una escritura</label>
-            <select id="collection-reference" value={chosenId} onChange={(e) => setChosenId(e.target.value)} disabled={busy}>
-              <option value="">Seleccioná una referencia</option>
-              {available.map((item) => <option key={item.id} value={item.id}>{passageLabel(item)}</option>)}
-            </select>
-            <button className="feed-action" disabled={busy || !chosen} onClick={() => { if (chosen) void change(chosen, true); }}>Añadir</button>
-          </div>}
+          <ScripturePicker suggestions={references} savedIds={items.map((item) => item.id)}
+            onAdd={addScripture} onBusyChange={setBusy} disabled={busy} />
           {items.length === 0 && <p className="workspace-panel-copy">Esta colección todavía está vacía.</p>}
           <div className="spiritual-list">{items.map((item) => (
             <div className="collection-entry" key={item.id}>
               {renderCard(item)}
-              <button className="feed-action" disabled={busy} onClick={() => void change(item, false)}>Quitar de la colección</button>
+              <button className="feed-action" disabled={busy} onClick={() => void removeScripture(item)}>Quitar de la colección</button>
             </div>
           ))}</div>
         </>

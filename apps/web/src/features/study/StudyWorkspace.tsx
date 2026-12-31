@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import NavIcon from "../../components/NavIcon";
-import { getCollections, getReferences } from "../spiritual/api";
+import { getCollections, getReferences, getScripturesById } from "../spiritual/api";
 import { passageLabel } from "../spiritual/references";
 import { activityLabels, getHistory, getSummary, pageSize, recordScripture } from "./api";
 import type { Activity, Entry, EntryKind } from "./api";
@@ -33,9 +33,11 @@ const sectionHelp: Record<keyof typeof sections, string> = {
 const entryKinds = { notas: "note", preguntas: "question" } as const;
 const entrySections = { journal: "diario", note: "notas", question: "preguntas" } as const;
 
-async function loadLibrary(signal: AbortSignal): Promise<Library> {
-  const [references, collections] = await Promise.all([getReferences(signal), getCollections(signal)]);
-  return { references, collections };
+async function loadLibrary(signal: AbortSignal, referenceId?: number): Promise<Library> {
+  const [references, collections, linked] = await Promise.all([
+    getReferences(signal), getCollections(signal), getScripturesById(referenceId ? [referenceId] : [], signal),
+  ]);
+  return { references: [...references, ...linked.filter((ref) => !references.some((item) => item.id === ref.id))], collections };
 }
 
 function ActivityList({ items, library }: { items: Activity[]; library: Library }) {
@@ -145,7 +147,8 @@ export default function StudyWorkspace({ path, notesRevision, onRemindersChange 
   const recordId = /^[0-9a-f-]{36}$/i.test(id ?? "") ? id : undefined;
   const referenceId = section === "notas" && /^[1-9][0-9]{0,9}$/.test(id ?? "") && Number(id) <= 2_147_483_647
     ? Number(id) : undefined;
-  const library = useStudyQuery(loadLibrary);
+  const load = useCallback((signal: AbortSignal) => loadLibrary(signal, referenceId), [referenceId]);
+  const library = useStudyQuery(load);
   function studyLink(key: keyof typeof sections) {
     return <a className="feed-action" key={key} aria-current={key === section ? "page" : undefined}
       href={`#mi-estudio/${key}`}>{sections[key]}</a>;
