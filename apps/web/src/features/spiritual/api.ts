@@ -1,5 +1,5 @@
 import { apiUrl, authenticatedFetch } from "../../api/client";
-import type { Scripture } from "./references";
+import type { Scripture, Work } from "./references";
 
 export type DailyVerse = { text: string; edition: string; source_url: string };
 export type DailyScripture = { day: string; timezone: string; scripture: Scripture; excerpt: DailyVerse | null };
@@ -23,6 +23,18 @@ function spiritual<T>(path: string, init?: RequestInit) {
 
 function json(method: "POST" | "PUT", data: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+}
+
+export type ScriptureBook = { code: string; work: Work; name: string; chapters: number };
+export type ScriptureSelection = { book_code: string; chapter: number; verse_start: number; verse_end: number | null };
+
+export const getScriptureBooks = (signal: AbortSignal) => spiritual<ScriptureBook[]>("books", { signal });
+export const selectScripture = (selection: ScriptureSelection) => spiritual<Scripture>("references", json("POST", selection));
+export function getScripturesById(ids: number[], signal: AbortSignal) {
+  if (!ids.length) return Promise.resolve([]);
+  const params = new URLSearchParams();
+  for (const id of ids) params.append("ids", String(id));
+  return spiritual<Scripture[]>(`references?${params}`, { signal });
 }
 
 export const getDaily = (signal: AbortSignal) => spiritual<DailyScripture>("daily", { signal });

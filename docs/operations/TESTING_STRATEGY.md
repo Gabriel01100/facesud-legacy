@@ -19,8 +19,9 @@
 - Verificar carga autenticada con CSRF, normalización WebP, límites, reemplazo, eliminación y acceso exclusivo del titular a su fotografía.
 
 ## Social
-- Cubrir requisito de vinculación aprobada para lectura y escritura.
-- Verificar que vinculaciones pending, rejected y revoked no habiliten lectura ni escritura.
+- Cubrir el requisito de vinculación aprobada para leer y publicar en Comunidad.
+- Verificar que dos cuentas nuevas puedan publicar y ver texto y fotos, comentar y reaccionar en Inicio tras verificar su correo.
+- Verificar que las vinculaciones pendientes, rechazadas y revocadas no habiliten lectura ni escritura en Comunidad.
 - Verificar aislamiento estricto entre unidades y ocultamiento de autores inactivos o desvinculados.
 - Verificar CSRF, no-cache, paginación estable, normalización y límite de texto.
 - Verificar que solo el autor pueda eliminar una publicación y comentarios propios.

@@ -47,7 +47,7 @@ def test_daily_cutover_and_calendar_override(accounts):
     today = owner.get(f"{PREFIX}/daily")
     assert today.status_code == 200
     assert today.headers["cache-control"] == "no-store"
-    assert today.headers["vary"] == "Cookie"
+    assert "cookie" in {field.strip().lower() for field in today.headers["vary"].split(",")}
     assert today.json() == friend.get(f"{PREFIX}/daily").json()
     assert today.json()["timezone"] == "America/Argentina/Buenos_Aires"
     assert today.json()["excerpt"]["edition"] == "Reina Valera 1909"
@@ -196,3 +196,54 @@ def test_public_collections_are_read_only_and_revert_to_private(accounts):
     assert owner.put(own_path, json={"name": "Referencias", "visibility": "private"}, headers=owner_headers).status_code == 200
     assert outsider.get(public_path).status_code == 404
     assert outsider.get(public).json() == []
+
+
+def test_custom_passages_can_be_saved_in_collections_and_talks(accounts):
+    (owner, reader, guest), emails, _, _ = accounts
+    auth = headers(owner, emails[0])
+    reader_auth = headers(reader, emails[1])
+    data = {"book_code": "bofm/alma", "chapter": 32, "verse_start": 21, "verse_end": 23}
+    endpoint = f"{PREFIX}/references"
+
+    assert guest.get(f"{PREFIX}/books").status_code == 401
+    books = owner.get(f"{PREFIX}/books").json()
+    assert {book["work"] for book in books} == {
+        "old_testament", "new_testament", "book_of_mormon", "doctrine_covenants", "pearl_great_price",
+    }
+    assert owner.post(endpoint, json=data).status_code == 403
+    for invalid in ({"chapter": 64}, {"verse_end": 20}, {"book_code": "https://example.org/alma"}):
+        assert owner.post(endpoint, headers=auth, json=data | invalid).status_code == 422
+
+    response = owner.post(endpoint, headers=auth, json=data)
+    assert response.status_code == 200, response.text
+    passage = response.json()
+    assert passage["book"] == "Alma"
+    assert passage["official_url"] == (
+        "https://www.churchofjesuschrist.org/study/scriptures/bofm/alma/32?lang=spa&id=p21-p23#p21"
+    )
+    assert reader.post(endpoint, headers=reader_auth, json=data).json() == passage
+    single = owner.post(endpoint, headers=auth, json=data | {"verse_end": 21}).json()
+    assert single["id"] != passage["id"]
+    assert single["verse_end"] is None
+    assert owner.post(endpoint, headers=auth, json={
+        "book_code": "ot/ps", "chapter": 23, "verse_start": 1, "verse_end": 4,
+    }).json()["id"] == 1
+    assert passage not in owner.get(endpoint).json()
+    assert owner.get(endpoint, params={"ids": passage["id"]}).json() == [passage]
+
+    collection = owner.post(f"{PREFIX}/collections", headers=auth, json={"name": "Fe", "visibility": "public"})
+    collection_id = collection.json()["id"]
+    collection_url = f"{PREFIX}/collections/{collection_id}/references"
+    for _ in range(2):
+        assert owner.put(f"{collection_url}/{passage['id']}", headers=auth).status_code == 204
+    assert owner.get(collection_url).json() == [passage]
+    assert reader.get(f"{PREFIX}/public-collections/{collection_id}").json()["references"] == [passage]
+    assert reader.put(f"{collection_url}/{single['id']}", headers=reader_auth).status_code == 404
+
+    talks = f"{PREFIX}/study/talks"
+    source = {"kind": "scripture", "reference_id": passage["id"], "note": "Para la introducción"}
+    talk = owner.post(talks, headers=auth, json={"title": "La fe", "sources": [source]})
+    assert talk.status_code == 201, talk.text
+    talk_url = f"{talks}/{talk.json()['id']}"
+    assert owner.get(talk_url).json()["sources"] == [source]
+    assert reader.get(talk_url).status_code == 404

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import PrivateImage from "../../components/PrivateImage";
+import FriendSuggestions from "../friends/FriendSuggestions";
+import PersonLink from "./PersonLink";
 import { clearPeopleHistory, findPeople, getPeopleHistory } from "./api";
 import type { PersonResult } from "./api";
 
-export default function PeopleSearch() {
+export default function PeopleSearch({ onActivityChanged }: { onActivityChanged: () => void }) {
   const [draft, setDraft] = useState("");
   const [term, setTerm] = useState("");
   const [people, setPeople] = useState<PersonResult[]>([]);
@@ -76,9 +77,10 @@ export default function PeopleSearch() {
       <label htmlFor="person-search">Nombre o @usuario</label>
       <div className="people-search-fields">
         <input id="person-search" type="search" value={draft} onChange={(event) => setDraft(event.target.value)}
-          placeholder="Escribí un nombre o @usuario" maxLength={60} required />
+          placeholder="Ej. Ana Pérez o @ana_perez" maxLength={60} aria-describedby="people-search-hint" required />
         <button type="submit" className="primary-button" disabled={loading}>Buscar</button>
       </div>
+      <p id="people-search-hint" className="profile-field-hint">Podés buscar por nombre, apellido o @usuario.</p>
     </form>
     {history.length > 0 && <section aria-labelledby="people-history-title" className="people-history">
       <h2 id="people-history-title">Búsquedas recientes</h2>
@@ -96,17 +98,12 @@ export default function PeopleSearch() {
     {people.length > 0 && <ul className="management-list" aria-label="Personas encontradas">
       {people.map((person) => (
         <li key={person.id}>
-          <a className="people-result" href={`#perfil/person/${person.id}`}>
-            {person.avatar_url && <div className="feed-author-mark">
-              <PrivateImage url={person.avatar_url} alt="" width={38} height={38} />
-            </div>}
-            <span><strong>{person.display_name || `@${person.username}`}</strong>
-              {person.display_name && person.username && <small>@{person.username}</small>}</span>
-          </a>
+          <PersonLink person={person} />
         </li>
       ))}
     </ul>}
     {next !== null && <button type="button" className="feed-action" disabled={loading}
       onClick={() => void load(term, next)}>Ver más personas</button>}
+    <FriendSuggestions onRequestSent={onActivityChanged} />
   </section>;
 }

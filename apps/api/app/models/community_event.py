@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, String, Uuid
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, String, Uuid, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -35,3 +35,4 @@ class EventResponse(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"), primary_key=True, index=True)
     attendance: Mapped[str | None] = mapped_column(String(8))
     reminder_enabled: Mapped[bool] = mapped_column(Boolean)
+    share_attendance: Mapped[bool] = mapped_column(Boolean, server_default=false())

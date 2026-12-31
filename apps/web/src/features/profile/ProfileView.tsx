@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import PrivateImage from "../../components/PrivateImage";
+import ReportControl from "../moderation/ReportControl";
 import PostComposer from "../social/PostComposer";
 import ProfileContactActions from "./ProfileContactActions";
 import ProfileActivity from "./ProfileActivity";
 import { getCommunityProfile, getMyProfile } from "./api";
+import { visibleIdentity } from "./identity";
 import { activityLabels, maritalLabels, memberLabels } from "./types";
 import type { CommunityProfile, Profile, ProfileTarget } from "./types";
 
@@ -29,6 +31,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
 
   if (error) return <p className="feedback error" role="alert">{error}</p>;
   if (!profile) return <p role="status">Cargando perfil…</p>;
+  const identity = visibleIdentity(profile);
 
   return (
     <>
@@ -36,12 +39,12 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
         <header className="profile-summary">
           {profile.avatar_url && (
             <div className="community-profile-avatar">
-              <PrivateImage url={profile.avatar_url} alt="" width={72} height={72} />
+              <PrivateImage url={profile.avatar_url} alt="Foto de perfil" width={72} height={72} zoomable />
             </div>
           )}
           <div>
-            <h2 id="community-profile-title">{profile.display_name || (profile.username ? `@${profile.username}` : "Miembro de la comunidad")}</h2>
-            {profile.display_name && profile.username && <span>@{profile.username}</span>}
+            <h2 id="community-profile-title">{identity.name || identity.handle || "Miembro de la comunidad"}</h2>
+            {identity.name && identity.handle && <span>{identity.handle}</span>}
             {!target && <a className="feed-action profile-edit-link" href="#configuracion">Editar perfil</a>}
           </div>
         </header>
@@ -66,12 +69,13 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
             </div>
           )}
         </dl>
-        {target && <ProfileContactActions target={target} />}
+        {target && <>
+          <ProfileContactActions target={target} />
+          <ReportControl kind="account" source={target.kind} id={target.id} />
+        </>}
       </section>
       {!target && <div className="profile-composer">
-        {"community_unit" in profile && profile.community_unit
-          ? <PostComposer onPublished={(post) => setLatestPost(post.id)} />
-          : <p className="workspace-panel-copy">Para publicar necesitás una <a href="#comunidad">vinculación comunitaria aprobada</a>.</p>}
+        <PostComposer onPublished={(post) => setLatestPost(post.id)} />
       </div>}
       <ProfileActivity key={latestPost ?? "activity"} target={target} />
     </>

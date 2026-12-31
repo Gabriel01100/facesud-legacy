@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import NavIcon from "../../components/NavIcon";
 import { changeFavorite, getFavorites } from "./api";
 import type { DailyVerse } from "./api";
 import DailyScripture, { VerseQuotation } from "./DailyScripture";
 import ShareScriptureForm from "./ShareScriptureForm";
-import { passageLabel, works } from "./references";
+import { passageLabel, scripturePreview, works } from "./references";
 import type { Scripture } from "./references";
 
 export default function HomeScripture({ onShared }: { onShared: () => void }) {
@@ -34,8 +35,8 @@ export default function HomeScripture({ onShared }: { onShared: () => void }) {
   }
 
   return <aside className="home-scripture" aria-labelledby="home-scripture-title">
-    <h2 id="home-scripture-title">Escritura del día</h2>
-    <DailyScripture renderCard={(passage, excerpt) => <PassageActions key={passage.id} passage={passage} excerpt={excerpt}
+    <h2 id="home-scripture-title"><NavIcon name="mi-estudio" /> Escritura del día</h2>
+    <DailyScripture showCalendarIcon renderCard={(passage, excerpt) => <PassageActions key={passage.id} passage={passage} excerpt={excerpt}
       saved={favorites?.includes(passage.id) ?? false} canSave={favorites !== undefined || Boolean(favoriteError)}
       favoriteError={favoriteError} toggle={toggle} onShared={onShared} />} />
   </aside>;
@@ -49,6 +50,7 @@ function PassageActions({ passage, excerpt, saved, canSave, favoriteError, toggl
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const preview = excerpt ? scripturePreview(excerpt.text) : "";
 
   async function save() {
     setSaving(true);
@@ -69,13 +71,15 @@ function PassageActions({ passage, excerpt, saved, canSave, favoriteError, toggl
       <h3>{passageLabel(passage)}</h3>
       <p>{works[passage.work]}</p>
     </div>
-    {excerpt && <VerseQuotation excerpt={excerpt} />}
+    {excerpt && preview && <VerseQuotation excerpt={{ ...excerpt, text: preview }} />}
     <div className="spiritual-actions home-scripture-actions">
       <button className="feed-action" type="button" aria-pressed={saved} disabled={!canSave || saving}
-        onClick={() => void save()}>{saved ? "Guardada" : "Guardar"}</button>
+        onClick={() => void save()}><NavIcon name="guardar" />{saved ? "Guardada" : "Guardar"}</button>
       <button className="primary-button" type="button" aria-expanded={sharing}
-        onClick={() => { setNotice(""); setSharing(true); }} disabled={sharing}>Compartir</button>
-      <a className="feed-action" href="#espiritualidad" aria-label="Ver más de la escritura del día">Ver más</a>
+        onClick={() => { setNotice(""); setSharing(true); }} disabled={sharing}><NavIcon name="compartir" /> Compartir</button>
+      <a className="feed-action" href="#espiritualidad" aria-label="Ver más de la escritura del día">
+        Ver más <NavIcon name="derecha" />
+      </a>
     </div>
     {(error || favoriteError) && <p className="feedback error" role="alert">{error || favoriteError}</p>}
     {notice && <p className="feedback success" role="status">{notice}</p>}

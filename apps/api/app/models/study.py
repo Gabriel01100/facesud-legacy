@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -12,7 +12,7 @@ class StudyEntry(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('journal', 'note', 'question')", name="ck_study_entry_kind"),
         CheckConstraint(
-            "(kind = 'note') = (note_reference_id IS NOT NULL) AND "
+            "(kind = 'note' OR note_reference_id IS NULL) AND "
             "((kind = 'question' AND question_status IN ('pending', 'answered') AND question_status IS NOT NULL) OR "
             "(kind <> 'question' AND question_status IS NULL AND conclusion = ''))",
             name="ck_study_entry_fields",
@@ -112,3 +112,17 @@ class StudyReminder(Base):
     )
     frequency: Mapped[str] = mapped_column(String(6))
     enabled: Mapped[bool]
+
+
+class StudyTalk(Base):
+    __tablename__ = "study_talks"
+    __table_args__ = (Index("ix_study_talks_account_updated", "account_id", "updated_at", "id"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(120))
+    talk_date: Mapped[date | None]
+    thoughts: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    sources: Mapped[list[dict]] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

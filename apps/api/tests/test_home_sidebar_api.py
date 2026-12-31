@@ -2,14 +2,16 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.friends import presence
 from app.main import app
-from app.models.community import CommunitySector
+from app.models.account_block import AccountBlock
+from app.models.community import CommunitySector, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus, UnitType
 from app.models.community_event import CommunityEvent
-from app.models.identity import UserSession
+from app.models.friendship import Friendship
+from app.models.identity import Account, AccountStatus, UserSession
 from tests import test_account_blocks_api
 from tests.test_account_blocks_api import ORIGIN, create_block, make_post
 from tests.test_friends_community_feeds import FRIENDS, make_hierarchy
@@ -20,6 +22,7 @@ community = test_account_blocks_api.community
 ONLINE = f"{FRIENDS}/online"
 HEARTBEAT = f"{FRIENDS}/presence"
 UPCOMING = "/api/v1/community/events/upcoming"
+SUGGESTED = "/api/v1/community/units/suggested"
 
 
 class MemoryPresence:
@@ -113,3 +116,67 @@ def test_upcoming_events_are_sorted_across_accessible_units_without_duplicates(c
     assert response.headers["cache-control"] == "no-store"
     assert [event["title"] for event in response.json()] == ["En el sector", "En la estaca", "En la rama"]
     assert [event["title"] for event in reader.get(UPCOMING, params={"limit": 1}).json()] == ["En el sector"]
+
+
+def test_suggestions_rank_distinct_active_friends_then_available_units(community):
+    (reader, _, _), _, engine, (reader_id, author_id, neighbor_id) = community
+    with Session(engine) as db:
+        now = datetime.now(UTC)
+        pending_friend = Account(email_normalized="pending-friend@example.com", status=AccountStatus.ACTIVE)
+        db.add(pending_friend)
+        db.flush()
+        for user, accepted in [(author_id, now), (neighbor_id, now), (pending_friend.id, None)]:
+            low, high = sorted((reader_id, user))
+            db.add(Friendship(account_low=low, account_high=high, requester_id=reader_id, accepted_at=accepted))
+
+        stake = OrganizationUnit(name="C Estaca", unit_type=UnitType.STAKE, country_code="AR")
+        general = OrganizationUnit(name="A General", unit_type=UnitType.BRANCH, country_code="AR")
+        pending = OrganizationUnit(name="B Amistad pendiente", unit_type=UnitType.BRANCH, country_code="AR")
+        two_friends = OrganizationUnit(name="Z Dos amistades", unit_type=UnitType.BRANCH, country_code="AR")
+        own_pending = OrganizationUnit(name="Mi solicitud pendiente", unit_type=UnitType.BRANCH, country_code="AR")
+        inactive = OrganizationUnit(name="Inactiva", unit_type=UnitType.BRANCH, country_code="AR", status=UnitStatus.INACTIVE)
+        last = OrganizationUnit(name="ZZ Otra unidad", unit_type=UnitType.BRANCH, country_code="AR")
+        db.add_all([stake, general, pending, two_friends, own_pending, inactive, last])
+        db.flush()
+        stake_id = stake.id
+        branch = OrganizationUnit(name="D Rama", parent_id=stake_id, unit_type=UnitType.BRANCH, country_code="AR")
+        db.add(branch)
+        db.flush()
+        for user, unit in [
+            (author_id, stake), (author_id, branch), (author_id, two_friends),
+            (neighbor_id, two_friends), (pending_friend.id, pending), (author_id, inactive),
+        ]:
+            db.add(UnitMembership(account_id=user, unit_id=unit.id, status=MembershipStatus.APPROVED))
+        db.add(UnitMembership(account_id=reader_id, unit_id=own_pending.id, status=MembershipStatus.PENDING))
+        db.commit()
+
+    with TestClient(app) as anonymous:
+        assert anonymous.get(SUGGESTED).status_code == 401
+    response = reader.get(SUGGESTED)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert [unit["name"] for unit in response.json()] == [
+        "Z Dos amistades", "C Estaca", "D Rama", "A General", "B Amistad pendiente",
+    ]
+    assert set(response.json()[0]) == {
+        "id", "parent_id", "unit_type", "name", "country_code", "administrative_area", "locality",
+    }
+
+    with Session(engine) as db:
+        db.execute(delete(UnitMembership).where(UnitMembership.account_id == author_id, UnitMembership.unit_id == stake_id))
+        db.commit()
+    assert reader.get(SUGGESTED).json() == response.json()
+
+    with Session(engine) as db:
+        db.add(AccountBlock(owner_id=author_id, blocked_id=reader_id))
+        db.commit()
+    assert [unit["name"] for unit in reader.get(SUGGESTED).json()] == [
+        "Z Dos amistades", "A General", "B Amistad pendiente", "C Estaca", "D Rama",
+    ]
+
+    with Session(engine) as db:
+        db.get(Account, neighbor_id).status = AccountStatus.SUSPENDED
+        db.commit()
+    assert [unit["name"] for unit in reader.get(SUGGESTED).json()] == [
+        "A General", "B Amistad pendiente", "C Estaca", "D Rama", "Z Dos amistades",
+    ]

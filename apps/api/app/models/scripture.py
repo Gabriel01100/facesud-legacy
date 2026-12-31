@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Identity, Index, Integer, String, text, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -12,10 +12,11 @@ class ScriptureReference(Base):
     __table_args__ = (
         CheckConstraint("chapter > 0 AND verse_start > 0 AND (verse_end IS NULL OR verse_end > verse_start)",
                         name="ck_spiritual_passage"),
-        UniqueConstraint("path", "language", "verse_start", name="uq_spiritual_passage"),
+        Index("uq_spiritual_passage_range", "path", "language", "verse_start", text("coalesce(verse_end, 0)"),
+              unique=True),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    id: Mapped[int] = mapped_column(Integer, Identity(start=10000), primary_key=True)
     work: Mapped[str] = mapped_column(String(24))
     book: Mapped[str] = mapped_column(String(80))
     chapter: Mapped[int]
@@ -24,6 +25,7 @@ class ScriptureReference(Base):
     path: Mapped[str] = mapped_column(String(100))
     source: Mapped[str] = mapped_column(String(32))
     language: Mapped[str] = mapped_column(String(3))
+    suggested: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class DailyScripture(Base):

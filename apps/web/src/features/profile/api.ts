@@ -97,11 +97,18 @@ export async function getProfileCollections(target: ProfileTarget | undefined, o
 
 export type PersonResult = { id: string; display_name: string | null; username: string | null; avatar_url: string | null };
 
+export type PersonSuggestion = PersonResult & { mutual_friends: boolean; related_community: boolean };
+
+export async function getPersonSuggestions(signal: AbortSignal) {
+  const response = await authenticatedFetch(apiUrl("/api/v1/profile/people/suggestions"), { signal });
+  if (!response.ok) throw new Error("No se pudieron cargar las sugerencias de amigos.");
+  return response.json() as Promise<PersonSuggestion[]>;
+}
+
 export async function findPeople(term: string, offset: number, signal: AbortSignal) {
   const response = await authenticatedFetch(apiUrl(`/api/v1/profile/people/search?offset=${offset}`), {
     method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ term }),
   });
-  if (response.status === 403) throw new Error("Necesitás una vinculación comunitaria aprobada para buscar personas.");
   if (!response.ok) throw new Error("No se pudo completar la búsqueda.");
   return response.json() as Promise<{ items: PersonResult[]; next_offset: number | null }>;
 }

@@ -36,7 +36,9 @@ def test_only_post_author_receives_notification_and_can_mark_it_read(community):
     assert inbox.headers["Cache-Control"] == "no-store"
     assert "Cookie" in inbox.headers["Vary"]
     item, = inbox.json()["items"]
-    assert set(item) == {"id", "post_id", "created_at", "read"}
+    assert set(item) == {"id", "kind", "post_id", "conversation_id", "unit_name", "created_at", "read"}
+    assert item["kind"] == "comment"
+    assert item["conversation_id"] is None and item["unit_name"] is None
     assert item["post_id"] == post_id
     assert item["read"] is False
     read_url = f'{INBOX}/{item["id"]}/read'

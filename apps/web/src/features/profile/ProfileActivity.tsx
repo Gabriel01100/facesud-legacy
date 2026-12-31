@@ -4,7 +4,8 @@ import PrivateImage from "../../components/PrivateImage";
 import PostEditor from "../social/PostEditor";
 import type { Post } from "../social/types";
 import { publicCollectionUrl } from "../spiritual/PublicCollections";
-import ScriptureCitation from "../spiritual/ScriptureCitation";
+import PostContent from "../social/PostContent";
+import PostOptions from "../social/PostOptions";
 import { getProfileCollections, getProfilePosts, ProfileUnavailableError } from "./api";
 import type { PostCursor } from "./api";
 import type { ProfileTarget } from "./types";
@@ -72,9 +73,11 @@ function ActivityPages<T extends { id: string }, Cursor>({ load, empty, children
 
 function PostImages({ post, gallery = false }: { post: Post; gallery?: boolean }) {
   return post.images.map((image, index) => {
-    const photo = <PrivateImage key={image.id} {...image} alt={gallery ? "" : "Foto de la publicación"} />;
-    return gallery ? <a className="profile-gallery-tile" key={image.id} href={postUrl(post.id)}
-      aria-label={`Ver foto ${index + 1} de la publicación del ${dateFormat.format(new Date(post.created_at))}`}>{photo}</a> : photo;
+    const photo = <PrivateImage key={image.id} {...image} alt={`Foto ${index + 1} de la publicación`} zoomable />;
+    return gallery ? <div className="profile-gallery-item" key={image.id}>
+      <div className="profile-gallery-tile">{photo}</div>
+      <a className="text-button" href={postUrl(post.id)}>Ver publicación</a>
+    </div> : photo;
   });
 }
 
@@ -107,12 +110,17 @@ export default function ProfileActivity({ target }: { target?: ProfileTarget }) 
             {posts.map((post) => <PostImages key={post.id} post={post} gallery />)}
           </div> : <div className="feed-list">{posts.map((post) => (
             <article key={post.id} className="feed-post">
-              <time dateTime={post.created_at}>{dateFormat.format(new Date(post.created_at))}</time>
-              {post.scripture && <ScriptureCitation scripture={post.scripture} />}
-              {post.body && <p className="feed-post-body">{post.body}</p>}
-              {post.images.length > 0 && <div className="feed-post-images"><PostImages post={post} /></div>}
-              {post.is_mine && <PostEditor post={post} onSaved={replace} />}
-              <a className="feed-action" href={postUrl(post.id)}>Ver publicación</a>
+              <header className="feed-post-header">
+                <time className="feed-post-date" dateTime={post.created_at}>{dateFormat.format(new Date(post.created_at))}</time>
+                <PostOptions post={post} onBlocked={() => { window.location.hash = "#inicio"; }} />
+              </header>
+              <PostContent post={post}>
+                {post.images.length > 0 && <div className="feed-post-images"><PostImages post={post} /></div>}
+              </PostContent>
+              <footer className="feed-interactions feed-post-footer">
+                <a className="feed-action" href={postUrl(post.id)}>Ver publicación</a>
+                {post.is_mine && <PostEditor post={post} onSaved={replace} />}
+              </footer>
             </article>
           ))}</div>}
         </ActivityPages>

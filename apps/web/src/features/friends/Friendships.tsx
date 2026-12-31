@@ -1,91 +1,83 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLiveInbox } from "../home/useLiveInbox";
 import { changeFriendship, getConnections } from "./api";
-import type { Connection } from "./api";
+import FriendSuggestions from "./FriendSuggestions";
 
 const stateLabel = { accepted: "Amistad aceptada", incoming: "Solicitud recibida", outgoing: "Solicitud enviada" };
 const removeLabel = { accepted: "Eliminar amistad", incoming: "Rechazar", outgoing: "Cancelar solicitud" };
 
-export default function Friendships({ onClose }: { onClose: () => void }) {
-  const [items, setItems] = useState<Connection[]>([]);
-  const [next, setNext] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+async function loadConnections(cursor?: string, signal?: AbortSignal) {
+  const page = await getConnections(cursor, signal);
+  return { items: page.items, next: page.next_after };
+}
 
-  useEffect(() => {
-    let active = true;
-    void getConnections()
-      .then((page) => {
-        if (!active) return;
-        setItems(page.items);
-        setNext(page.next_after);
-      })
-      .catch(() => { if (active) setError("No se pudieron cargar las amistades."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  async function loadMore() {
-    if (!next) return;
-    setBusy(true);
-    setError("");
-    try {
-      const page = await getConnections(next);
-      setItems((current) => [...current, ...page.items]);
-      setNext(page.next_after);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudieron cargar las amistades.");
-    } finally {
-      setBusy(false);
-    }
-  }
+export default function Friendships({ onClose, onActivityChanged }: {
+  onClose: () => void; onActivityChanged: () => void;
+}) {
+  const [changing, setChanging] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [suggestionsRevision, setSuggestionsRevision] = useState(0);
+  const { items, next, error, loading, loadingMore, loadMore, refresh, updateItems } =
+    useLiveInbox("friends", loadConnections, changing);
+  const busy = changing || loadingMore;
 
   async function change(id: string, action: "accept" | "remove") {
-    setBusy(true);
-    setError("");
+    setChanging(true);
+    setActionError("");
     try {
       await changeFriendship(id, action);
-      setItems((current) => action === "remove"
+      onActivityChanged();
+      setSuggestionsRevision((current) => current + 1);
+      updateItems((current) => action === "remove"
         ? current.filter((item) => item.id !== id)
         : current.map((item) => item.id === id ? { ...item, state: "accepted" } : item));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo actualizar la amistad.");
+      setActionError(cause instanceof Error ? cause.message : "No se pudo actualizar la amistad.");
     } finally {
-      setBusy(false);
+      setChanging(false);
     }
   }
 
   return (
-    <section className="feed-section" aria-labelledby="friendships-title">
+    <section className="feed-section activity-inbox" aria-labelledby="friendships-title">
       <header className="feed-heading">
         <h2 id="friendships-title">Amistades</h2>
         <button className="feed-action" type="button" onClick={onClose}>Volver a Inicio</button>
       </header>
-      {error && <p role="alert" className="feedback error">{error}</p>}
+      {(actionError || error) && <p role="alert" className="feedback error">{actionError || error}</p>}
       {loading && <p role="status">Cargando amistades…</p>}
       {!loading && !error && items.length === 0 && <p>Todavía no tenés amistades ni solicitudes.</p>}
-      <ul className="notification-list">
-        {items.map((item) => (
-          <li key={item.id} className="feed-post">
-            {item.state === "accepted" ? (
-              <a className="community-profile-trigger" href={`#perfil/friend/${item.id}`}>
-                {item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}
-              </a>
-            ) : <strong>{item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}</strong>}
-            {item.display_name && item.username && <span> · @{item.username}</span>}
-            <p>{stateLabel[item.state]}</p>
-            {item.state === "incoming" && (
-              <button className="feed-action" type="button" disabled={busy} onClick={() => void change(item.id, "accept")}>
-                Aceptar
-              </button>
-            )}
-            <button className="feed-action" type="button" disabled={busy} onClick={() => void change(item.id, "remove")}>
-              {removeLabel[item.state]}
-            </button>
-          </li>
-        ))}
+      <ul className="activity-grid" role="list">
+        {items.map((item) => {
+          const name = item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad");
+          return (
+            <li key={item.id} className="feed-post activity-card">
+              <div className="activity-person">
+                {item.state === "accepted"
+                  ? <a className="community-profile-trigger" href={`#perfil/friend/${item.id}`}>{name}</a>
+                  : <strong>{name}</strong>}
+                {item.display_name && item.username && <span>@{item.username}</span>}
+                <p>{stateLabel[item.state]}</p>
+              </div>
+              <div className="activity-card-actions">
+                {item.state === "incoming" && (
+                  <button className="feed-action" type="button" disabled={busy} onClick={() => void change(item.id, "accept")}>
+                    Aceptar
+                  </button>
+                )}
+                <button className="feed-action" type="button" disabled={busy} onClick={() => void change(item.id, "remove")}>
+                  {removeLabel[item.state]}
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {next && <button className="feed-action" type="button" disabled={busy} onClick={() => void loadMore()}>Ver más</button>}
+      <FriendSuggestions revision={suggestionsRevision} onRequestSent={() => {
+        refresh();
+        onActivityChanged();
+      }} />
     </section>
   );
 }

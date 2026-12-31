@@ -1,7 +1,9 @@
 from datetime import UTC, date, datetime, timedelta
+from io import BytesIO
 from uuid import UUID
 
 import pytest
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -54,6 +56,40 @@ def test_message_request_is_private_and_requires_recipient_consent(dated_communi
     assert reader.get(REQUESTS).json()["items"][0]["state"] == "accepted"
     assert author.delete(url, headers=author_headers).status_code == 204
     assert reader.get(REQUESTS).json()["items"] == []
+
+
+def test_conversation_avatar_requires_consent_participation_and_current_access(dated_community):
+    (reader, author, neighbor), (reader_headers, author_headers, _), _, _ = dated_community
+    image = BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(image, format="PNG")
+    uploaded = author.post(
+        "/api/v1/profile/me/avatar", files={"file": ("avatar.png", image.getvalue(), "image/png")},
+        headers=author_headers,
+    )
+    assert uploaded.status_code == 201
+
+    post_id = make_post(author, author_headers, "Publicación")
+    assert reader.post(REQUESTS, json={"kind": "post", "content_id": post_id}, headers=reader_headers).status_code == 204
+    request, = reader.get(REQUESTS).json()["items"]
+    url = f'{REQUESTS}/{request["id"]}'
+    avatar_url = f"{url}/avatar"
+    assert request["avatar_url"] is None
+    assert reader.get(avatar_url).status_code == 404
+    assert author.put(f"{url}/accept", headers=author_headers).status_code == 204
+
+    assert reader.get(url).json()["avatar_url"] == avatar_url
+    assert reader.get(REQUESTS, params={"section": "conversations"}).json()["items"][0]["avatar_url"] == avatar_url
+    response = reader.get(avatar_url)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert "no-store" in response.headers["cache-control"]
+    assert response.content == author.get("/api/v1/profile/me/avatar").content
+    assert neighbor.get(avatar_url).status_code == 404
+    assert author.get(url).json()["avatar_url"] is None
+    assert author.get(avatar_url).status_code == 404
+
+    assert create_block(reader, reader_headers, post_id).status_code == 204
+    assert reader.get(avatar_url).status_code == 404
 
 
 def test_messages_require_current_shared_access_and_respect_blocks(dated_community):
@@ -131,7 +167,7 @@ def test_chat_age_policy_is_symmetric_and_does_not_limit_community_comments(
     assert "birth_date" not in request.text
     if allowed:
         item, = author.get(REQUESTS).json()["items"]
-        assert set(item) == {"id", "display_name", "username", "state"}
+        assert set(item) == {"id", "display_name", "username", "state", "avatar_url"}
 
 
 def test_existing_accounts_complete_birth_date_before_messaging(community):

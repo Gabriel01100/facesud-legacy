@@ -31,7 +31,7 @@ export function ReminderForm({ reminder, onSave, onCancel, onPersist, title }: {
   return <form className="profile-form spiritual-form study-form" onSubmit={submit}>
     <h3>{reminder ? "Editar recordatorio" : "Nuevo recordatorio"}</h3>
     <label htmlFor="study-reminder-title">Título</label>
-    <input id="study-reminder-title" name="title" defaultValue={reminder?.title ?? title} maxLength={120} required disabled={busy} />
+    <input id="study-reminder-title" name="title" placeholder="Ej. Retomar mi lectura" defaultValue={reminder?.title ?? title} maxLength={120} required disabled={busy} />
     <label htmlFor="study-reminder-date">Primera fecha</label>
     <input id="study-reminder-date" name="date" type="date" defaultValue={reminder?.start_date ?? todayInStudyZone()} required disabled={busy} />
     <label htmlFor="study-reminder-time">Hora de Buenos Aires</label>

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.study.schemas import EntryDraft, EntryItem, GoalAction, GoalDraft
 from app.models.scripture import ScriptureCollection, ScriptureReference
 from app.models.study import StudyEntry, StudyEntryCollection, StudyEntryReference, StudyGoal, StudyReminder
-from app.spiritual.catalog import PILOT_ZONE
+from app.spiritual.catalog import PILOT_ZONE, local_day
 from app.study.activity import record_activity
 
 
@@ -57,6 +57,10 @@ def search_entries(db: Session, account_id: UUID, criteria, limit: int):
     return list(db.scalars(query.order_by(*order).offset(criteria.offset).limit(limit)))
 
 
+def _journal_date_title(created_at: datetime) -> str:
+    return local_day(as_utc(created_at)).strftime("%d/%m/%Y")
+
+
 def serialize_entries(db: Session, entries: list[StudyEntry]):
     if not entries:
         return []
@@ -71,14 +75,15 @@ def serialize_entries(db: Session, entries: list[StudyEntry]):
                                              .order_by(StudyEntryCollection.collection_id)):
         collections[entry_id].append(collection_id)
     return [EntryItem(
-        id=entry.id, kind=entry.kind, title=entry.title, body=entry.body, conclusion=entry.conclusion,
-        question_status=entry.question_status, created_at=_as_utc(entry.created_at), updated_at=_as_utc(entry.updated_at),
+        id=entry.id, kind=entry.kind, body=entry.body, conclusion=entry.conclusion,
+        title=entry.title or (_journal_date_title(entry.created_at) if entry.kind == "journal" else ""),
+        question_status=entry.question_status, created_at=as_utc(entry.created_at), updated_at=as_utc(entry.updated_at),
         reference_ids=[entry.note_reference_id] if entry.note_reference_id is not None else references[entry.id],
         collection_ids=collections[entry.id],
     ) for entry in entries]
 
 
-def _as_utc(instant: datetime):
+def as_utc(instant: datetime):
     return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant
 
 
@@ -100,11 +105,11 @@ def save_entry(db: Session, account_id: UUID, draft: EntryDraft, entry: StudyEnt
     if entry is None:
         entry = StudyEntry(account_id=account_id, kind=draft.kind, created_at=instant)
         db.add(entry)
-    entry.title = draft.title
+    entry.title = draft.title or (_journal_date_title(entry.created_at) if draft.kind == "journal" else "")
     entry.body = draft.body
     entry.question_status = draft.question_status
     entry.conclusion = draft.conclusion
-    entry.note_reference_id = draft.reference_ids[0] if draft.kind == "note" else None
+    entry.note_reference_id = draft.reference_ids[0] if draft.kind == "note" and draft.reference_ids else None
     entry.updated_at = instant
     db.flush()
     if not created:

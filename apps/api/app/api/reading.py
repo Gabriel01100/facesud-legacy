@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, require_csrf
 from app.api.study import StudyRoute
-from app.core.database import get_db
+from app.core.database import db_session
 from app.models.identity import UserSession
 from app.models.reading import ReadingPlan, ReadingRun, ReadingStep
 from app.models.study import StudyReminder
@@ -30,7 +30,7 @@ def _detail(db: Session, run: ReadingRun):
 
 @router.get("/plans", response_model=list[PlanItem])
 def plans(mine: bool = False, offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(20, ge=1, le=50),
-          session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+          session: UserSession = Depends(get_current_session), db: Session = db_session):
     query = visible_plans(session.account_id).where(
         ReadingPlan.owner_id == session.account_id if mine else ReadingPlan.owner_id.is_(None),
     ).order_by(ReadingPlan.title, ReadingPlan.id)
@@ -40,25 +40,25 @@ def plans(mine: bool = False, offset: int = Query(0, ge=0, le=2_147_483_500), li
 
 
 @router.get("/plans/{plan_id}", response_model=PlanItem)
-def plan_detail(plan_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def plan_detail(plan_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
     plan = find_plan(db, session.account_id, plan_id)
     return plan_item(plan, locked_plan_ids(db, [plan.id]) if plan.owner_id else set())
 
 
 @router.post("/plans", response_model=PlanItem, status_code=201)
-def create_plan(data: PlanDraft, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+def create_plan(data: PlanDraft, session: UserSession = Depends(require_csrf), db: Session = db_session):
     return plan_item(save_plan(db, session.account_id, data), set())
 
 
 @router.put("/plans/{plan_id}", response_model=PlanItem)
 def edit_plan(plan_id: UUID, data: PlanDraft, session: UserSession = Depends(require_csrf),
-              db: Session = Depends(get_db)):
+              db: Session = db_session):
     plan = find_plan(db, session.account_id, plan_id, lock=True)
     return plan_item(save_plan(db, session.account_id, data, plan), set())
 
 
 @router.delete("/plans/{plan_id}", status_code=204)
-def delete_plan(plan_id: UUID, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+def delete_plan(plan_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session):
     plan = find_plan(db, session.account_id, plan_id, lock=True)
     if plan.owner_id != session.account_id:
         raise StudyNotFound
@@ -68,7 +68,7 @@ def delete_plan(plan_id: UUID, session: UserSession = Depends(require_csrf), db:
 
 
 @router.post("/plans/{plan_id}/start", response_model=RunDetail, status_code=201)
-def begin(plan_id: UUID, data: StartRun, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+def begin(plan_id: UUID, data: StartRun, session: UserSession = Depends(require_csrf), db: Session = db_session):
     plan = find_plan(db, session.account_id, plan_id, lock=True)
     return _detail(db, start_run(db, session.account_id, plan, data.start_date))
 
@@ -76,7 +76,7 @@ def begin(plan_id: UUID, data: StartRun, session: UserSession = Depends(require_
 @router.get("/runs", response_model=list[RunItem])
 def runs(status: RunStatus | None = None, offset: int = Query(0, ge=0, le=2_147_483_500),
          limit: int = Query(20, ge=1, le=50),
-         session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+         session: UserSession = Depends(get_current_session), db: Session = db_session):
     query = owned_runs(session.account_id)
     if status:
         query = query.where(ReadingRun.status == status)
@@ -85,12 +85,12 @@ def runs(status: RunStatus | None = None, offset: int = Query(0, ge=0, le=2_147_
 
 
 @router.get("/runs/{run_id}", response_model=RunDetail)
-def read_run(run_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def read_run(run_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
     return _detail(db, find_run(db, session.account_id, run_id))
 
 
 @router.get("/steps/{step_id}/run", response_model=RunDetail)
-def run_from_step(step_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def run_from_step(step_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
     run = db.scalar(owned_runs(session.account_id).join(ReadingStep, ReadingStep.run_id == ReadingRun.id)
                     .where(ReadingStep.id == step_id))
     if run is None:
@@ -100,14 +100,14 @@ def run_from_step(step_id: UUID, session: UserSession = Depends(get_current_sess
 
 @router.post("/runs/{run_id}/actions", response_model=RunDetail)
 def change_status(run_id: UUID, data: RunAction, session: UserSession = Depends(require_csrf),
-                  db: Session = Depends(get_db)):
+                  db: Session = db_session):
     run = find_run(db, session.account_id, run_id, lock=True)
     apply_run_action(db, run, data.action)
     return _detail(db, run)
 
 
 @router.post("/runs/{run_id}/restart", response_model=RunDetail, status_code=201)
-def restart_run(run_id: UUID, data: StartRun, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+def restart_run(run_id: UUID, data: StartRun, session: UserSession = Depends(require_csrf), db: Session = db_session):
     run = find_run(db, session.account_id, run_id)
     plan = find_plan(db, session.account_id, run.plan_id, lock=True)
     return _detail(db, start_run(db, session.account_id, plan, data.start_date, restart=run))
@@ -115,7 +115,7 @@ def restart_run(run_id: UUID, data: StartRun, session: UserSession = Depends(req
 
 @router.put("/runs/{run_id}/steps/{step_id}", response_model=RunDetail)
 def edit_step(run_id: UUID, step_id: UUID, data: StepUpdate, session: UserSession = Depends(require_csrf),
-              db: Session = Depends(get_db)):
+              db: Session = db_session):
     run = find_run(db, session.account_id, run_id, lock=True)
     step = next((step for step in run.steps if step.id == step_id), None)
     if step is None:
@@ -125,7 +125,7 @@ def edit_step(run_id: UUID, step_id: UUID, data: StepUpdate, session: UserSessio
 
 
 @router.put("/runs/{run_id}/goal", response_model=RunDetail)
-def attach_goal(run_id: UUID, data: GoalLink, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+def attach_goal(run_id: UUID, data: GoalLink, session: UserSession = Depends(require_csrf), db: Session = db_session):
     run = find_run(db, session.account_id, run_id, lock=True)
     link_goal(db, run, data)
     return _detail(db, run)
@@ -133,7 +133,7 @@ def attach_goal(run_id: UUID, data: GoalLink, session: UserSession = Depends(req
 
 @router.put("/runs/{run_id}/reminder", response_model=RunDetail)
 def save_reminder(run_id: UUID, data: ReminderDraft, session: UserSession = Depends(require_csrf),
-                  db: Session = Depends(get_db)):
+                  db: Session = db_session):
     run = find_run(db, session.account_id, run_id, lock=True)
     if run.status not in ("active", "paused"):
         raise StudyConflict("El intento ya terminó.")

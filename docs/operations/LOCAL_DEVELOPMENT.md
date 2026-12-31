@@ -67,6 +67,8 @@ Reiniciá el servicio API. Esa cuenta podrá crear unidades y aprobar o rechazar
 
 El entorno local usa `MEDIA_STORAGE_BACKEND=local`; no hace falta configurar credenciales. Los archivos de publicaciones y fotografías de perfil se escriben en el volumen Docker `media_data`, no dentro del repositorio ni en `apps/web/public`. Las fotografías de perfil solo se entregan al titular mediante la API autenticada.
 
+Los videos de publicaciones se guardan en el mismo almacenamiento privado. Los contenedores incluyen FFmpeg y ffprobe. Para desarrollar o ejecutar las pruebas de video fuera de Docker, instalá ambos binarios y verificá que estén en el `PATH`.
+
 En producción se requiere un bucket S3-compatible privado con `MEDIA_STORAGE_BACKEND=s3`, `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ACCESS_KEY_ID` y `MEDIA_S3_SECRET_ACCESS_KEY`. `MEDIA_S3_ENDPOINT_URL` es opcional y, si se usa en producción, debe ser HTTPS. El bucket debe bloquear acceso público y las credenciales deben inyectarse desde un gestor de secretos.
 
 Límites iniciales: 5 MiB por archivo, 20 megapíxeles y cuatro imágenes por publicación. Solo JPEG, PNG y WebP estáticos; el servidor recodifica a WebP y elimina metadatos EXIF.
@@ -94,3 +96,7 @@ Podés obtener el UUID de unidad desde `GET /api/v1/community/units` y el UUID d
 Configurá `ACCOUNT_ADMIN_EMAILS` con los correos verificados de las cuentas que administran usuarios, separados por comas. Docker Compose transmite el valor al servicio API. `COMMUNITY_REVIEWER_EMAILS` administra la revisión y la edición de comunidades por separado. Aplicá `alembic upgrade head` para instalar `0026_community_accounts`.
 
 Al eliminar una cuenta se encolan las claves de sus imágenes privadas y se intenta purgar un lote después de confirmar el borrado de base de datos. Reintentá lotes pendientes desde el mismo despliegue con `docker compose exec api python -m app.media.account_cleanup`. Cada ejecución procesa hasta 100 objetos y conserva las claves si el almacenamiento falla. Vaciá la cola antes de revertir `0026_community_accounts`. La reversión mantiene deshabilitadas las cuentas suspendidas, y las publicaciones y eventos sectoriales pasan a Comunidad general de su propia unidad.
+
+### Panel interno de nexud
+
+Usá una cuenta local verificada cuyo correo figure en `ACCOUNT_ADMIN_EMAILS`. Desde Seguridad, abrí el panel y confirmá la contraseña para aplicar cambios. Asigná otros roles a cuentas existentes desde Roles y permisos. Ver [roles y operación](../product/ADMIN_PANEL.md#acceso-y-roles).

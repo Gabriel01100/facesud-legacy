@@ -10,6 +10,7 @@ from app.identity.security import hash_password
 from app.main import app
 from app.models.base import Base
 from app.models.identity import Account, AccountStatus, PasswordCredential, UserSession
+from app.models.profile import UserProfile
 
 
 def build_client():
@@ -40,12 +41,14 @@ def build_client():
     return client, engine
 
 
-def seed_account(engine, *, status=AccountStatus.ACTIVE):
+def seed_account(engine, *, status=AccountStatus.ACTIVE, username=None):
     with Session(engine) as db:
         account = Account(email_normalized="person@example.com", status=status)
         db.add(account)
         db.flush()
         db.add(PasswordCredential(account_id=account.id, password_hash=hash_password("a-long-test-password")))
+        if username is not None:
+            db.add(UserProfile(account_id=account.id, username=username))
         db.commit()
         return account.id
 
@@ -76,6 +79,40 @@ def test_login_sets_httponly_session_cookie_and_me_returns_account():
         me = client.get("/api/v1/auth/me")
         assert me.status_code == 200
         assert me.json()["email"] == "person@example.com"
+    finally:
+        teardown_client(client, engine)
+
+
+def test_login_accepts_email_and_case_insensitive_username_with_optional_at_sign():
+    client, engine = build_client()
+    try:
+        account_id = seed_account(engine, username="person_01")
+        origin = {"Origin": "http://localhost:5173"}
+        for identifier in ("person@example.com", "person_01", " @PERSON_01 "):
+            response = client.post(
+                "/api/v1/auth/login", headers=origin,
+                json={"identifier": identifier, "password": "a-long-test-password"},
+            )
+            assert response.status_code == 200
+            assert response.json()["id"] == str(account_id)
+            assert response.json()["username"] == "person_01"
+            assert client.get("/api/v1/auth/me").json()["id"] == str(account_id)
+    finally:
+        teardown_client(client, engine)
+
+
+def test_email_and_username_use_the_same_login_attempt_limit():
+    client, engine = build_client()
+    try:
+        seed_account(engine, username="person_01")
+        origin = {"Origin": "http://localhost:5173"}
+        for identifier in ("person@example.com", "@PERSON_01", "person_01", "person@example.com", "@person_01"):
+            response = client.post("/api/v1/auth/login", headers=origin,
+                                   json={"identifier": identifier, "password": "incorrect"})
+            assert response.status_code == 401
+        limited = client.post("/api/v1/auth/login", headers=origin,
+                              json={"identifier": "person@example.com", "password": "a-long-test-password"})
+        assert limited.status_code == 429
     finally:
         teardown_client(client, engine)
 
@@ -134,7 +171,7 @@ def test_login_rate_limit_returns_429_after_five_attempts(monkeypatch):
 def test_login_rejects_inactive_account_and_invalid_credentials_generically():
     client, engine = build_client()
     try:
-        seed_account(engine, status=AccountStatus.PENDING_EMAIL)
+        seed_account(engine, status=AccountStatus.PENDING_EMAIL, username="person_01")
         response = client.post(
             "/api/v1/auth/login",
             json={"email": "person@example.com", "password": "a-long-test-password"},
@@ -143,6 +180,14 @@ def test_login_rejects_inactive_account_and_invalid_credentials_generically():
         assert response.status_code == 401
         assert response.headers["cache-control"] == "no-store"
         assert response.json()["detail"] == "Email or password is incorrect, or the account is not active."
+        for identifier in ("@PERSON_01", "@unknown_person"):
+            by_username = client.post(
+                "/api/v1/auth/login",
+                json={"identifier": identifier, "password": "a-long-test-password"},
+                headers={"Origin": "http://localhost:5173"},
+            )
+            assert by_username.status_code == response.status_code
+            assert by_username.json() == response.json()
     finally:
         teardown_client(client, engine)
 

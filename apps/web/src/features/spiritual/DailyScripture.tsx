@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import NavIcon from "../../components/NavIcon";
 import { getDaily } from "./api";
 import type { DailyScripture as DailyItem, DailyVerse } from "./api";
 import type { Scripture } from "./references";
 
-export default function DailyScripture({ renderCard }: { renderCard: (item: Scripture, excerpt: DailyVerse | null) => ReactNode }) {
+export default function DailyScripture({ renderCard, showCalendarIcon = false }: {
+  renderCard: (item: Scripture, excerpt: DailyVerse | null) => ReactNode;
+  showCalendarIcon?: boolean;
+}) {
   const [daily, setDaily] = useState<DailyItem>();
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -41,6 +45,7 @@ export default function DailyScripture({ renderCard }: { renderCard: (item: Scri
   return (
     <>
       <time className="spiritual-day" dateTime={daily.day}>
+        {showCalendarIcon && <NavIcon name="calendario" />}
         {new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(daily.day))}
       </time>
       {renderCard(daily.scripture, daily.excerpt)}

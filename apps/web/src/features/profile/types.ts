@@ -1,3 +1,11 @@
+export const identityDisplayLabels = {
+  name: "Solo nombre",
+  username: "Solo @usuario",
+  both: "Nombre y @usuario",
+} as const;
+
+export type IdentityDisplay = keyof typeof identityDisplayLabels;
+
 export const memberLabels = {
   member: "Miembro",
   young_man: "Hombre joven",
@@ -30,12 +38,13 @@ export type CommunityProfile = {
 };
 
 export type Profile = CommunityProfile & {
+  identity_display: IdentityDisplay;
   account_created_at: string;
   community_unit: { name: string; kind: "branch" | "ward" | "stake" } | null;
 };
 
 export type ProfileUpdate = Partial<Pick<
-  Profile, "display_name" | "username" | "bio" | "calling" | "member_label" | "mission" | "presentation"
->>;
+  Profile, "display_name" | "identity_display" | "bio" | "calling" | "member_label" | "mission" | "presentation"
+>> & { username?: string };
 
 export type ProfileTarget = { kind: "post" | "comment" | "friend" | "person"; id: string };

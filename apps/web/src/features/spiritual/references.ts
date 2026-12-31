@@ -23,6 +23,12 @@ export function passageLabel(passage: Scripture) {
   return `${passage.book} ${passage.chapter}:${passage.verse_start}${passage.verse_end ? `–${passage.verse_end}` : ""}`;
 }
 
+export function scripturePreview(text: string) {
+  const words = text.trim().split(/\s+/);
+  const limit = Math.min(12, Math.floor(words.length / 2));
+  return limit ? `${words.slice(0, limit).join(" ").replace(/[,;:.!?…]+$/, "")}…` : "";
+}
+
 export function filterScriptures(passages: Scripture[], work: Work | "", search: string) {
   const normalized = (text: string) => text.toLocaleLowerCase("es").normalize("NFD").replace(/\p{M}/gu, "");
   return passages.filter((passage) =>

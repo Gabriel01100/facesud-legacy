@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.identity.rate_limit import LOGIN_WINDOW, PASSWORD_CHANGE_WINDOW, PASSWORD_RESET_WINDOW, REGISTRATION_WINDOW, RESEND_WINDOW
 from app.identity.sessions import SESSION_IDLE_TTL
-from app.models.identity import EmailVerificationToken, LoginRateLimit, PasswordResetToken, UserSession
+from app.models.identity import EmailVerificationToken, LoginRateLimit, PasswordResetToken, RegistrationInvite, UserSession
 
 
 def cleanup_identity_data(db: Session, *, now: datetime | None = None) -> tuple[int, int]:
@@ -40,6 +40,7 @@ def cleanup_identity_data(db: Session, *, now: datetime | None = None) -> tuple[
             ),
         )
     )
+    db.execute(delete(RegistrationInvite).where(RegistrationInvite.expires_at <= token_retention_cutoff))
     rate_limit_retention = max(LOGIN_WINDOW, PASSWORD_CHANGE_WINDOW, REGISTRATION_WINDOW, RESEND_WINDOW, PASSWORD_RESET_WINDOW)
     rate_limits_result = db.execute(
         delete(LoginRateLimit).where(

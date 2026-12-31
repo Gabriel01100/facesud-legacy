@@ -8,16 +8,18 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.avatar_response import avatar_response
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.post_responses import feed_items
+from app.api.schemas.moderation import ReportReasonDraft
 from app.api.schemas.posts import FeedResponse
 from app.api.schemas.profile import (
     CommunityProfileResponse, MissionDetails, PresentationFields, ProfileResponse, ProfileUpdateRequest,
 )
 from app.api.schemas.scripture import CollectionItem
-from app.community.access import has_active_membership, share_community
+from app.community.access import share_community
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import db_session
 from app.friends.policy import are_friends
 from app.friends.service import (
     FriendshipRuleError, accept_request as accept_friendship, accepted_friend_account, friendship_between,
@@ -30,17 +32,17 @@ from app.models.community import MembershipStatus, OrganizationUnit, UnitMembers
 from app.models.identity import UserSession
 from app.models.profile import UserProfile
 from app.models.scripture import ScriptureCollection
+from app.moderation.service import ModerationError, report_visible_account
 from app.profiles.avatar_service import (
     AvatarRuleError,
     accounts_with_avatar,
     delete_profile_avatar,
     get_profile_avatar,
-    read_profile_avatar,
     replace_profile_avatar,
 )
 from app.profiles.service import (
     directory_profiles, get_community_profile, get_profile_for_owner, people_search_history, search_people,
-    update_people_search_history, update_profile_for_owner,
+    suggested_people, update_people_search_history, update_profile_for_owner,
 )
 from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError, list_profile_posts
@@ -50,15 +52,17 @@ router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
 ProfileSource = Literal["post", "comment", "friend", "person"]
 
 
-def _display_profile(profile, avatar_url: str | None, *, show_details: bool = True) -> CommunityProfileResponse:
+def _display_profile(
+    profile, avatar_url: str | None, *, show_details: bool = True, owner: bool = False,
+) -> CommunityProfileResponse:
     details = profile if show_details else None
     mission = None
     if details and details.mission_place and details.mission_start and details.mission_end:
         mission = MissionDetails(place=details.mission_place, start=details.mission_start, end=details.mission_end)
     presentation = PresentationFields.model_validate(details) if details else None
     return CommunityProfileResponse(
-        display_name=profile.display_name if profile else None,
-        username=profile.username if profile else None,
+        display_name=(profile.display_name if owner else profile.visible_name) if profile else None,
+        username=(profile.username if owner else profile.visible_username) if profile else None,
         bio=details.bio if details else None,
         avatar_url=avatar_url,
         calling=details.calling if details else None,
@@ -82,7 +86,8 @@ def _response(profile, account, db: Session) -> ProfileResponse:
     )
     avatar = get_profile_avatar(db, account.id)
     return ProfileResponse(
-        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None).model_dump(),
+        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None, owner=True).model_dump(),
+        identity_display=profile.identity_display if profile else "both",
         account_created_at=account.created_at,
         community_unit=(
             {"name": approved_unit.name, "kind": approved_unit.unit_type.value}
@@ -95,7 +100,7 @@ def _response(profile, account, db: Session) -> ProfileResponse:
 def get_my_profile(
     response: Response,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> ProfileResponse:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
@@ -111,7 +116,7 @@ def update_my_profile(
     data: ProfileUpdateRequest,
     response: Response,
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> ProfileResponse:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
@@ -133,14 +138,14 @@ def update_my_profile(
 
 
 @router.post("/me/avatar", status_code=status.HTTP_201_CREATED)
-async def upload_my_avatar(
+def upload_my_avatar(
     file: UploadFile = File(...),
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
-    content = await file.read(settings.media_max_upload_bytes + 1)
-    await file.close()
+    with file.file as source:
+        content = source.read(settings.media_max_upload_bytes + 1)
     if len(content) > settings.media_max_upload_bytes:
         raise HTTPException(status_code=413, detail="Image exceeds the upload size limit.")
     try:
@@ -157,35 +162,16 @@ async def upload_my_avatar(
 @router.get("/me/avatar")
 def get_my_avatar(
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
-    return _avatar_response(db, storage, session.account_id)
-
-
-def _avatar_response(db: Session, storage, account_id: UUID) -> Response:
-    try:
-        avatar, content = read_profile_avatar(db, storage, account_id=account_id)
-    except AvatarRuleError:
-        raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
-    except MediaStorageError:
-        raise HTTPException(status_code=503, detail="Media storage is temporarily unavailable.") from None
-    return Response(
-        content=content,
-        media_type="image/webp",
-        headers={
-            "Cache-Control": "private, no-store",
-            "Vary": "Cookie",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'inline; filename="{avatar.id}.webp"',
-        },
-    )
+    return avatar_response(db, storage, session.account_id)
 
 
 @router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
 def remove_my_avatar(
     session: UserSession = Depends(require_csrf),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
     try:
@@ -202,7 +188,7 @@ def get_profile_from_content(
     kind: TargetKind,
     content_id: UUID,
     session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db),
+    db: Session = db_session,
 ) -> CommunityProfileResponse:
     try:
         author_id, profile, show_details = get_community_profile(
@@ -218,7 +204,7 @@ def get_profile_from_content(
 @router.get("/from-content/{kind}/{content_id}/avatar")
 def get_community_avatar(
     kind: TargetKind, content_id: UUID, session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db), storage=Depends(get_media_storage),
+    db: Session = db_session, storage=Depends(get_media_storage),
 ) -> Response:
     try:
         author_id, _ = visible_content_author(
@@ -226,7 +212,7 @@ def get_community_avatar(
         )
     except SocialRuleError:
         raise HTTPException(status_code=404, detail="Profile avatar not found.") from None
-    return _avatar_response(db, storage, author_id)
+    return avatar_response(db, storage, author_id)
 
 def _require_friend(db: Session, viewer_id: UUID, friendship_id: UUID) -> UUID:
     author_id = accepted_friend_account(db, viewer_id=viewer_id, friendship_id=friendship_id)
@@ -237,7 +223,7 @@ def _require_friend(db: Session, viewer_id: UUID, friendship_id: UUID) -> UUID:
 
 @router.get("/from-friend/{friendship_id}", response_model=CommunityProfileResponse)
 def get_friend_profile(
-    friendship_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    friendship_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session,
 ) -> CommunityProfileResponse:
     author_id = _require_friend(db, session.account_id, friendship_id)
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
@@ -249,9 +235,9 @@ def get_friend_profile(
 @router.get("/from-friend/{friendship_id}/avatar")
 def get_friend_avatar(
     friendship_id: UUID, session: UserSession = Depends(get_current_session),
-    db: Session = Depends(get_db), storage=Depends(get_media_storage),
+    db: Session = db_session, storage=Depends(get_media_storage),
 ) -> Response:
-    return _avatar_response(db, storage, _require_friend(db, session.account_id, friendship_id))
+    return avatar_response(db, storage, _require_friend(db, session.account_id, friendship_id))
 
 
 def _activity_target(
@@ -272,12 +258,22 @@ def _activity_target(
     return author
 
 
+@router.post("/report/{kind}/{source_id}", status_code=204)
+def report_profile(kind: ProfileSource, source_id: UUID, data: ReportReasonDraft,
+                   session: UserSession = Depends(require_csrf), db: Session = db_session):
+    target_id = _activity_target(kind, source_id, session.account_id, db)
+    try:
+        report_visible_account(db, reporter_id=session.account_id, target_id=target_id, reason=data.reason, note=data.note)
+    except ModerationError as error:
+        raise HTTPException(error.status_code, str(error)) from None
+
+
 @router.get("/activity/posts", response_model=FeedResponse)
 def profile_posts(
     kind: ProfileSource | None = None, source_id: UUID | None = None,
     photos_only: bool = False, before: datetime | None = None, before_id: UUID | None = None,
     limit: int = Query(12, ge=1, le=30),
-    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    session: UserSession = Depends(get_current_session), db: Session = db_session,
 ):
     viewer_id = session.account_id
     author = _activity_target(kind, source_id, viewer_id, db)
@@ -301,7 +297,7 @@ class ProfileCollectionPage(BaseModel):
 def profile_collections(
     kind: ProfileSource | None = None, source_id: UUID | None = None,
     offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(12, ge=1, le=30),
-    session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    session: UserSession = Depends(get_current_session), db: Session = db_session,
 ):
     author = _activity_target(kind, source_id, session.account_id, db)
     query = (public_collections(session.account_id).where(ScriptureCollection.account_id == author)
@@ -329,28 +325,49 @@ class PersonResult(BaseModel):
     avatar_url: str | None
 
 
+class PersonSuggestion(PersonResult):
+    mutual_friends: bool
+    related_community: bool
+
+
 class PeoplePage(BaseModel):
     items: list[PersonResult]
     next_offset: int | None
 
 
+def _person_result(profile: UserProfile, avatars: set[UUID]) -> PersonResult:
+    return PersonResult(
+        id=profile.id, display_name=profile.visible_name, username=profile.visible_username,
+        avatar_url=_directory_avatar_url(profile.id) if profile.account_id in avatars else None,
+    )
+
+
+@router.get("/people/suggestions", response_model=list[PersonSuggestion])
+def people_suggestions(
+    limit: int = Query(6, ge=1, le=20), session: UserSession = Depends(get_current_session),
+    db: Session = db_session,
+):
+    matches = suggested_people(db, session.account_id, limit)
+    avatars = accounts_with_avatar(db, {profile.account_id for profile, _, _ in matches})
+    return [
+        PersonSuggestion(**_person_result(profile, avatars).model_dump(),
+                         mutual_friends=bool(mutual), related_community=bool(related))
+        for profile, mutual, related in matches
+    ]
+
+
 @router.post("/people/search", response_model=PeoplePage)
 def people_search(
     criteria: PeopleSearch, offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(20, ge=1, le=30),
-    session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    session: UserSession = Depends(require_csrf), db: Session = db_session,
 ):
-    if not db.scalar(select(has_active_membership(session.account_id))):
-        raise HTTPException(403, "Necesitás una vinculación comunitaria aprobada para buscar personas.")
     if offset == 0:
         update_people_search_history(db, session.account_id, criteria.term)
     matches = search_people(db, session.account_id, criteria.term.removeprefix("@").strip(), offset, limit + 1)
     page = matches[:limit]
     avatars = accounts_with_avatar(db, {profile.account_id for profile in page})
     return PeoplePage(
-        items=[PersonResult(
-            id=profile.id, display_name=profile.display_name, username=profile.username,
-            avatar_url=_directory_avatar_url(profile.id) if profile.account_id in avatars else None,
-        ) for profile in page],
+        items=[_person_result(profile, avatars) for profile in page],
         next_offset=offset + limit if len(matches) > limit else None,
     )
 
@@ -368,7 +385,7 @@ def _require_directory_profile(db: Session, viewer_id: UUID, profile_id: UUID) -
 
 @router.get("/from-directory/{profile_id}", response_model=CommunityProfileResponse)
 def get_directory_profile(
-    profile_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    profile_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session,
 ):
     profile = _require_directory_profile(db, session.account_id, profile_id)
     show_details = db.scalar(select(or_(are_friends(session.account_id, profile.account_id),
@@ -379,19 +396,19 @@ def get_directory_profile(
 
 @router.get("/from-directory/{profile_id}/avatar")
 def get_directory_avatar(
-    profile_id: UUID, session: UserSession = Depends(get_current_session), db: Session = Depends(get_db),
+    profile_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
     profile = _require_directory_profile(db, session.account_id, profile_id)
-    return _avatar_response(db, storage, profile.account_id)
+    return avatar_response(db, storage, profile.account_id)
 
 @router.get("/people/history", response_model=list[str])
-def get_people_history(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+def get_people_history(session: UserSession = Depends(get_current_session), db: Session = db_session):
     return people_search_history(db, session.account_id)
 
 
 @router.delete("/people/history", status_code=204)
-def clear_people_history(session: UserSession = Depends(require_csrf), db: Session = Depends(get_db)):
+def clear_people_history(session: UserSession = Depends(require_csrf), db: Session = db_session):
     update_people_search_history(db, session.account_id, None)
 
 
@@ -425,7 +442,7 @@ class ContactAction(BaseModel):
 @router.get("/contact", response_model=ProfileContact)
 def get_profile_contact(
     kind: ProfileSource, source_id: UUID,
-    session: UserSession = Depends(get_passive_session), db: Session = Depends(get_db),
+    session: UserSession = Depends(get_passive_session), db: Session = db_session,
 ):
     viewer = session.account_id
     return _profile_contact(db, viewer, _activity_target(kind, source_id, viewer, db))
@@ -433,7 +450,7 @@ def get_profile_contact(
 
 @router.post("/contact", response_model=ProfileContact)
 def send_profile_contact(
-    data: ContactAction, session: UserSession = Depends(require_csrf), db: Session = Depends(get_db),
+    data: ContactAction, session: UserSession = Depends(require_csrf), db: Session = db_session,
 ):
     viewer = session.account_id
     other = _activity_target(data.kind, data.source_id, viewer, db)
