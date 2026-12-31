@@ -26,8 +26,8 @@ function mergeMessages(current: Message[], received: Message[]) {
   return [...rows.values()].sort((left, right) => sortableDate(left.created_at).localeCompare(sortableDate(right.created_at)) || left.id.localeCompare(right.id));
 }
 
-export default function Conversation({ request, compact, onUnavailable }: {
-  request: MessageRequest; compact: boolean; onUnavailable: () => void;
+export default function Conversation({ request, compact, onUnavailable, onActivityChanged }: {
+  request: MessageRequest; compact: boolean; onUnavailable: () => void; onActivityChanged: () => void;
 }) {
   const inputId = useId();
   const [seenId, setSeenId] = useState<string | null>(null);
@@ -139,13 +139,14 @@ export default function Conversation({ request, compact, onUnavailable }: {
         if (controller.signal.aborted || accessLost.current) return;
         if (!available) { markUnavailable(); return; }
         setItems((current) => current.map((item) => ids.includes(item.id) ? { ...item, is_read: true } : item));
+        onActivityChanged();
       }).catch(() => {
         // The next successful poll re-observes messages that remain unread.
       }).finally(() => { for (const id of ids) pendingRead.current.delete(id); });
     }, { threshold: 0.1 });
     for (const item of list.querySelectorAll("[data-unread]")) observer.observe(item);
     return () => observer.disconnect();
-  }, [items, request.id, compact, markUnavailable]);
+  }, [items, request.id, compact, markUnavailable, onActivityChanged]);
 
   async function loadOlder() {
     if (!before) return;

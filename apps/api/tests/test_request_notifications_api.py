@@ -1,9 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.community import OrganizationUnit, UnitType
-from app.models.identity import Account
+from app.models.identity import Account, UserSession
 from tests import test_account_blocks_api, test_message_requests_api
 from tests.test_account_blocks_api import ORIGIN, create_block, make_post
 from tests.test_comment_notifications_api import INBOX, comment_on
@@ -108,3 +111,59 @@ def test_pagination_combines_requests_and_comments(dated_community):
     comment, = previous["items"]
     assert comment["kind"] == "comment" and comment["post_id"] == post_id
     assert previous["next_before_id"] is None
+
+
+
+def test_workspace_summary_keeps_friend_requests_pending_until_resolved(dated_community):
+    (sender, recipient, neighbor), (sender_headers, recipient_headers, _), _, _ = dated_community
+    post_id = make_post(recipient, recipient_headers, "Publicación")
+    assert sender.post(FRIENDS, json={"kind": "post", "content_id": post_id}, headers=sender_headers).status_code == 204
+    summary_url = f"{INBOX}/summary"
+    empty = {"unread_notifications": False, "pending_friend_requests": False, "unread_messages": False}
+
+    summary = recipient.get(summary_url)
+    assert summary.json() == {**empty, "unread_notifications": True, "pending_friend_requests": True}
+    assert summary.headers["Cache-Control"] == "no-store"
+    assert "Cookie" in summary.headers["Vary"]
+    assert sender.get(summary_url).json() == neighbor.get(summary_url).json() == empty
+
+    notice, = inbox(recipient)
+    assert recipient.put(f'{INBOX}/{notice["id"]}/read', headers=recipient_headers).status_code == 204
+    assert recipient.get(summary_url).json() == {**empty, "pending_friend_requests": True}
+
+    request, = recipient.get(FRIENDS).json()["items"]
+    assert recipient.put(f'{FRIENDS}/{request["id"]}/accept', headers=recipient_headers).status_code == 204
+    assert recipient.get(summary_url).json() == empty
+    assert sender.get(summary_url).json() == {**empty, "unread_notifications": True}
+
+
+def test_workspace_summary_of_unread_messages_is_private_and_passive(dated_community):
+    (sender, recipient, neighbor), (sender_headers, recipient_headers, _), engine, ids = dated_community
+    post_id = make_post(recipient, recipient_headers, "Publicación")
+    assert sender.post(REQUESTS, json={"kind": "post", "content_id": post_id}, headers=sender_headers).status_code == 204
+    summary_url = f"{INBOX}/summary"
+    assert recipient.get(summary_url).json()["unread_messages"] is False
+    request, = recipient.get(REQUESTS).json()["items"]
+    url = f'{REQUESTS}/{request["id"]}'
+    assert recipient.put(f"{url}/accept", headers=recipient_headers).status_code == 204
+    first = sender.post(f"{url}/messages", json={"body": "Hola"}, headers=sender_headers)
+    assert first.status_code == 201
+
+    with Session(engine) as db:
+        session = db.scalar(select(UserSession).where(UserSession.account_id == ids[1]))
+        session.last_seen_at = datetime.now(UTC) - timedelta(minutes=5)
+        db.commit()
+        session_id, last_seen = session.id, session.last_seen_at
+
+    assert recipient.get(summary_url).json()["unread_messages"] is True
+    assert sender.get(summary_url).json()["unread_messages"] is False
+    assert neighbor.get(summary_url).json()["unread_messages"] is False
+    with Session(engine) as db:
+        assert db.get(UserSession, session_id).last_seen_at == last_seen
+
+    assert recipient.put(f"{url}/messages/read", json={"message_ids": [first.json()["id"]]},
+                         headers=recipient_headers).status_code == 204
+    assert recipient.get(summary_url).json()["unread_messages"] is False
+    assert sender.post(f"{url}/messages", json={"body": "Otro"}, headers=sender_headers).status_code == 201
+    assert create_block(sender, sender_headers, post_id).status_code == 204
+    assert recipient.get(summary_url).json()["unread_messages"] is False

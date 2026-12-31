@@ -29,7 +29,9 @@ function noticeAction(item: Notice): { label: string; action: string; hash: stri
   }
 }
 
-export default function NotificationInbox({ onClose }: { onClose: () => void }) {
+export default function NotificationInbox({ onClose, onActivityChanged }: {
+  onClose: () => void; onActivityChanged: () => void;
+}) {
   const [warnings, setWarnings] = useState<Warning[]>([]);
   const [warningsError, setWarningsError] = useState(false);
   const [items, setItems] = useState<Notice[]>([]);
@@ -74,7 +76,9 @@ export default function NotificationInbox({ onClose }: { onClose: () => void }) 
     setOpening(id);
     setError("");
     try {
-      if (await markNoticeRead(id)) {
+      const available = await markNoticeRead(id);
+      onActivityChanged();
+      if (available) {
         window.location.hash = hash;
       } else {
         setItems((previous) => previous.filter((notice) => notice.id !== id));
@@ -88,7 +92,7 @@ export default function NotificationInbox({ onClose }: { onClose: () => void }) 
   }
 
   return (
-    <section className="feed-section" aria-labelledby="notifications-title">
+    <section className="feed-section activity-inbox" aria-labelledby="notifications-title">
       <header className="feed-heading">
         <h2 id="notifications-title">Notificaciones</h2>
         <button className="feed-action" type="button" onClick={onClose} disabled={opening !== null}>Volver al feed</button>
@@ -98,9 +102,9 @@ export default function NotificationInbox({ onClose }: { onClose: () => void }) 
       </button>
       {error && <p className="feedback error" role="alert">{error}</p>}
       {warningsError && <p className="feedback error" role="alert">No se pudieron consultar las advertencias.</p>}
-      {warnings.length > 0 && <section className="feed-post" aria-label="Advertencias de moderación">
-        <h3>Advertencias de moderación</h3>
-        <ul className="notification-list">{warnings.map((warning) => <li key={warning.id}>
+      {warnings.length > 0 && <section className="activity-warnings" aria-labelledby="notification-warnings-title">
+        <h3 id="notification-warnings-title">Advertencias de moderación</h3>
+        <ul className="notification-list activity-grid" role="list">{warnings.map((warning) => <li className="feed-post activity-card" key={warning.id}>
           <p className="study-text">{warning.message}</p>
           <time dateTime={warning.created_at}>{new Date(warning.created_at).toLocaleString("es-AR")}</time>
         </li>)}</ul>
@@ -108,11 +112,11 @@ export default function NotificationInbox({ onClose }: { onClose: () => void }) 
       {loading && <p role="status">Cargando notificaciones…</p>}
       {!loading && !error && items.length === 0 && warnings.length === 0 && <p className="feed-state">No tenés notificaciones.</p>}
       {items.length > 0 && (
-        <ul className="notification-list">
+        <ul className="notification-list activity-grid" role="list">
           {items.map((item) => {
             const { label, action, hash } = noticeAction(item);
             return (
-              <li key={item.id} className="feed-post">
+              <li key={item.id} className="feed-post activity-card" data-unread={!item.read || undefined}>
                 <p>{item.read ? label : <strong>{label}</strong>}</p>
                 <time dateTime={item.created_at}>
                   {new Date(item.created_at).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}
