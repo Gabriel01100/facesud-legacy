@@ -576,8 +576,8 @@ export default function App() {
 
                 {mode === "login" && (
                   <div className="mode-switch" role="tablist" aria-label="Tipo de acceso">
-                    <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => switchMode("login")}>Ingresar</button>
-                    <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} onClick={() => switchMode("register")}>Crear cuenta</button>
+                    <button type="button" role="tab" aria-selected="true" className="active" onClick={() => switchMode("login")}>Ingresar</button>
+                    <button type="button" role="tab" aria-selected="false" onClick={() => switchMode("register")}>Crear cuenta</button>
                   </div>
                 )}
 
