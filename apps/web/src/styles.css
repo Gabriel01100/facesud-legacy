@@ -702,7 +702,11 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .post-composer-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 12px; }
 .post-composer-footer span { color: var(--fs-color-text-muted); font-size: 11px; }
 .post-composer-footer .primary-button { width: auto; min-width: 125px; min-height: 40px; margin: 0; padding: 0 18px; }
-.feed-list { display: grid; gap: 13px; }
+.feed-list { display: grid; gap: 13px; container-type: inline-size; }
+
+@container (min-width: 600px) {
+  .feed-list > article.feed-post { width: 75%; justify-self: center; }
+}
 .feed-post {
   display: grid;
   gap: clamp(1rem, 2.3vw, 1.4rem);
@@ -889,6 +893,28 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
   border-radius: 10px;
   background: var(--fs-color-surface-subtle);
 }
+/* Keep the photo and its zoom target aligned to the rendered image. */
+.feed-post-content .feed-post-images:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.feed-post-content .feed-post-images .feed-image-frame {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.feed-post-content .feed-post-images .photo-viewer-trigger,
+.feed-post-content .feed-post-images .feed-post-image {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+}
+
+.feed-post-content .feed-post-images .feed-post-image {
+  max-height: min(60dvh, 460px);
+  background: transparent;
+}
+
 .feed-image-loading {
   display: grid;
   min-height: 120px;
