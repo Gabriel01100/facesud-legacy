@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getMessages, markMessagesRead, sendMessage } from "./api";
 import type { Message, MessageRequest } from "./api";
 import { conversationName } from "./ConversationIdentity";
+import MessageComposer from "./MessageComposer";
 
 const hourFormat = new Intl.DateTimeFormat("es-AR", { timeStyle: "short" });
 const dayFormat = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
@@ -29,7 +30,6 @@ function mergeMessages(current: Message[], received: Message[]) {
 export default function Conversation({ request, compact, onUnavailable, onActivityChanged }: {
   request: MessageRequest; compact: boolean; onUnavailable: () => void; onActivityChanged: () => void;
 }) {
-  const inputId = useId();
   const [seenId, setSeenId] = useState<string | null>(null);
   const messageList = useRef<HTMLOListElement>(null);
   const followBottom = useRef(true);
@@ -217,12 +217,7 @@ export default function Conversation({ request, compact, onUnavailable, onActivi
           </li>
         ))}
       </ol>
-      <form className="feed-comment-form" onSubmit={(event) => void submit(event)}>
-        <label className="sr-only" htmlFor={inputId}>Escribí un mensaje</label>
-        <input id={inputId} placeholder="Escribí un mensaje…" value={draft}
-          onChange={(event) => setDraft(event.target.value)} maxLength={2000} required />
-        <button type="submit" disabled={busy || !draft.trim()}>Enviar</button>
-      </form>
+      <MessageComposer draft={draft} busy={busy} onChange={setDraft} onSubmit={(event) => void submit(event)} />
     </div>
   );
 }

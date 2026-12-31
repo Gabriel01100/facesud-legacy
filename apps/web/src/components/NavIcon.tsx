@@ -1,5 +1,6 @@
 const icons = {
   atras: "M19 12H5 M11 6l-6 6 6 6",
+  emoji: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M8.5 10h.01 M15.5 10h.01 M8 14a4.5 4.5 0 0 0 8 0",
   cerrar: "M6 6l12 12 M18 6 6 18",
   compactar: "M3 5h18v14H3z M12 11h6v5h-6z",
   desplegar: "M6 9l6 6 6-6",
