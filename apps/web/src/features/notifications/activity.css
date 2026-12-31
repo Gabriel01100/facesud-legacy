@@ -29,7 +29,7 @@
   list-style: none;
 }
 
-.activity-card { display: flex; flex-direction: column; align-items: flex-start; gap: .65rem; }
+.activity-grid > .activity-card { display: flex; flex-direction: column; align-items: flex-start; gap: .65rem; }
 .activity-inbox .activity-card[data-unread] { border-inline-start: 3px solid var(--nexud-gold, var(--fs-color-warning)); }
 .activity-card p { margin: 0; }
 .activity-card > time { font-size: .82rem; }
