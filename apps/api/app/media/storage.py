@@ -1,7 +1,7 @@
 import re
 import os
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 import boto3
 from botocore.config import Config as BotoConfig
@@ -16,10 +16,11 @@ class MediaStorageError(Exception):
 class MediaStorage(Protocol):
     def put(self, key: str, content: bytes, content_type: str) -> None: ...
     def get(self, key: str) -> bytes: ...
+    def open_video(self, key: str, start: int, end: int) -> BinaryIO: ...
     def delete(self, key: str) -> None: ...
 
 
-_KEY_PATTERN = re.compile(r"^[0-9a-f]{32}\.webp$")
+_KEY_PATTERN = re.compile(r"^[0-9a-f]{32}\.(?:webp|mp4)$")
 
 
 def _validate_key(key: str) -> None:
@@ -59,6 +60,18 @@ class LocalMediaStorage:
             return self._path(key).read_bytes()
         except FileNotFoundError as exc:
             raise MediaStorageError("Media object not found.") from exc
+        except OSError as exc:
+            raise MediaStorageError("Media could not be read.") from exc
+
+    def open_video(self, key: str, start: int, end: int) -> BinaryIO:
+        try:
+            source = self._path(key).open("rb")
+            try:
+                source.seek(start)
+                return source
+            except OSError:
+                source.close()
+                raise
         except OSError as exc:
             raise MediaStorageError("Media could not be read.") from exc
 
@@ -107,6 +120,13 @@ class S3MediaStorage:
                 body.close()
         except Exception as exc:
             raise MediaStorageError("Media object not found.") from exc
+
+    def open_video(self, key: str, start: int, end: int) -> BinaryIO:
+        _validate_key(key)
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=key, Range=f"bytes={start}-{end}")["Body"]
+        except Exception as exc:
+            raise MediaStorageError("Media could not be read.") from exc
 
     def delete(self, key: str) -> None:
         _validate_key(key)

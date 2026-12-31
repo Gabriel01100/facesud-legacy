@@ -1,30 +1,20 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.dependencies.identity import get_passive_session, require_csrf
+from app.api.media_responses import serve_media
+from app.api.post_responses import public_media
 from app.api.schemas.media import PostMediaResponse
 from app.core.config import settings
 from app.core.database import db_session
 from app.media.images import InvalidImageError
-from app.media.service import MediaRuleError, read_post_image, upload_post_image
+from app.media.service import MediaRuleError, upload_post_image, visible_post_asset
 from app.media.storage import MediaStorageError, get_media_storage
 from app.models.identity import UserSession
 
 router = APIRouter(prefix="/api/v1/social", tags=["social media"])
-
-
-def _media_response(asset) -> PostMediaResponse:
-    return PostMediaResponse(
-        id=asset.id,
-        url=f"/api/v1/social/media/{asset.id}",
-        content_type=asset.content_type,
-        byte_size=asset.byte_size,
-        width=asset.width,
-        height=asset.height,
-        created_at=asset.created_at,
-    )
 
 
 @router.post(
@@ -53,27 +43,22 @@ def upload_post_media(
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
     except MediaStorageError:
         raise HTTPException(status_code=503, detail="Media storage is temporarily unavailable.") from None
-    return _media_response(asset)
+    return public_media(asset)
 
 
 @router.get("/media/{media_id}")
+@router.head("/media/{media_id}", include_in_schema=False)
 def get_post_media(
     media_id: uuid.UUID,
-    response: Response,
-    session: UserSession = Depends(get_current_session),
+    request: Request,
+    session: UserSession = Depends(get_passive_session),
     db: Session = db_session,
     storage=Depends(get_media_storage),
 ):
     try:
-        asset, content = read_post_image(
-            db, storage, media_id=media_id, account_id=session.account_id
-        )
+        asset = visible_post_asset(db, media_id=media_id, account_id=session.account_id)
+        return serve_media(request, storage, asset)
     except MediaRuleError:
         raise HTTPException(status_code=404, detail="Media not found.") from None
     except MediaStorageError:
         raise HTTPException(status_code=503, detail="Media storage is temporarily unavailable.") from None
-    response.headers["Cache-Control"] = "private, no-store"
-    response.headers["Vary"] = "Cookie"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Disposition"] = f'inline; filename="{asset.id}.webp"'
-    return Response(content=content, media_type="image/webp", headers=response.headers)

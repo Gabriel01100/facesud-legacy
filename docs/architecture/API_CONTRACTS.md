@@ -385,6 +385,13 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 
 `POST /api/v1/social/posts/with-images` requiere sesión, origen permitido y CSRF. Usa `multipart/form-data` con una o más partes repetidas `images`, `body` opcional y los mismos campos de audiencia (`audience`, `unit_id`, `sector_id`). Aplica el límite y la normalización WebP existentes. El resultado 201 incluye la publicación y sus medios privados. El contenido y las imágenes se confirman juntos. Un error de validación o almacenamiento revierte la publicación y limpia las cargas ya realizadas mediante el mecanismo de rollback de Media. El endpoint JSON conserva la validación de texto o referencia.
 
+### Videos de publicaciones
+
+- `POST /api/v1/social/posts/with-media` admite hasta un archivo `video` y las fotos permitidas. Usa los mismos campos multipart, permisos y transacción que `/posts/with-images`. Se puede publicar solo con un video.
+- Los videos admiten archivos MP4 o MOV de hasta 20 MiB, dos minutos y 1080p, con H.264 de 8 bits y audio AAC opcional. Media valida los streams, los guarda como MP4 sin transcodificar y descarta metadatos de origen y pistas adicionales.
+- El feed y los perfiles devuelven `video` junto con `images`. `GET /api/v1/social/media/{id}` entrega video privado con soporte de rangos simples (`206` o `416`). Cada consulta revalida la sesión y la visibilidad de la publicación. Las vistas de moderación autorizadas también permiten reproducir el video reportado.
+- `PATCH /api/v1/social/posts/{id}` conserva el video actual por defecto. Acepta `keep_video=false` para quitarlo y `video` para reemplazarlo. Las eliminaciones y los reemplazos reutilizan la limpieza transaccional de archivos.
+
 ### Vistos, colecciones públicas y presentación
 
 - `PUT /api/v1/messaging/requests/{id}/messages/read` requiere sesión, CSRF y acceso vigente a la conversación. Recibe hasta 50 `message_ids`. Registra lecturas del destinatario de mensajes de esa conversación. La consulta de mensajes incluye `is_read` y `seen_message_id`, el mensaje propio más reciente que el otro participante vio. Consultar la API por sí solo no marca mensajes como vistos.

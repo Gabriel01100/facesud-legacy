@@ -1,6 +1,7 @@
 import ScriptureCitation from "../spiritual/ScriptureCitation";
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
+import PrivateVideo from "../../components/PrivateVideo";
 import PrivateImage from "../../components/PrivateImage";
 import { getReviewQueue, reportReasons, resolveReport } from "./api";
 import type { Decision, ReviewItem } from "./api";
@@ -94,6 +95,7 @@ function ReportReview({ item, onResolved }: { item: ReviewItem; onResolved: () =
       </time>
       {item.scripture && <ScriptureCitation scripture={item.scripture} />}
       {item.body !== "" && <p className="feed-post-body">{item.body ?? "El contenido fue eliminado."}</p>}
+      {item.video_url && <PrivateVideo url={item.video_url} label="Video de la publicación reportada" />}
       {item.image_urls.length > 0 && (
         <div className="feed-post-images">
           {item.image_urls.map((url) => <PrivateImage key={url} url={url} alt="Imagen de la publicación reportada" />)}

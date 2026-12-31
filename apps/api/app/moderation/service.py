@@ -72,7 +72,7 @@ def submit_report(
         if unit_id is None:
             raise ModerationError(404, "Grupo no disponible.")
     else:
-        post_id = db.scalar(select(MediaAsset.post_id).where(MediaAsset.id == target_id)) if kind == "image" else target_id
+        post_id = db.scalar(select(MediaAsset.post_id).where(MediaAsset.id == target_id, MediaAsset.purpose == "post_image")) if kind == "image" else target_id
         if post_id is None:
             raise ModerationError(404, "Imagen no disponible.")
         try:
@@ -122,7 +122,7 @@ def _store_report(db, reporter_id, kind, target_id, reason, note, unit_id):
 
 def pending_reports(
     db: Session, *, unit_ids: list[uuid.UUID | None],
-) -> list[tuple[ContentReport, str | None, list[uuid.UUID], ScriptureReference | None]]:
+) -> list[tuple[ContentReport, str | None, list[uuid.UUID], uuid.UUID | None, ScriptureReference | None]]:
     reports = db.scalars(
         select(ContentReport)
         .where(report_visibility(unit_ids), ContentReport.resolved_at.is_(None))
@@ -141,12 +141,15 @@ def review_report_content(db: Session, reports: list[ContentReport]):
     for unit_id, targets in targets_by_unit.items():
         bodies.update(review_bodies(db, unit_id=unit_id, targets=targets))
     post_ids = [target_id for kind, target_id in bodies if kind == "post"]
-    images = list_post_media(db, post_ids)
+    media = list_post_media(db, post_ids)
     scriptures = dict(db.execute(
         select(Post.id, ScriptureReference).join(ScriptureReference, ScriptureReference.id == Post.scripture_id)
         .where(Post.id.in_(post_ids))
     ).all()) if post_ids else {}
-    image_ids = {("post", post_id): [image.id for image in assets] for post_id, assets in images.items()}
+    image_ids = {("post", post_id): [asset.id for asset in assets if asset.purpose == "post_image"]
+                 for post_id, assets in media.items()}
+    video_ids = {post_id: asset.id for post_id, assets in media.items()
+                 for asset in assets if asset.purpose == "post_video"}
     image_ids.update({
         ("image", image_id): [image_id]
         for image_id in db.scalars(select(MediaAsset.id).where(MediaAsset.id.in_(
@@ -158,6 +161,7 @@ def review_report_content(db: Session, reports: list[ContentReport]):
             report,
             bodies.get((report.target_kind, report.target_id)),
             image_ids.get((report.target_kind, report.target_id), []),
+            video_ids.get(report.target_id) if report.target_kind == "post" else None,
             scriptures.get(report.target_id) if report.target_kind == "post" else None,
         )
         for report in reports

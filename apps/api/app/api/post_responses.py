@@ -18,8 +18,9 @@ from app.social.service import interaction_summaries
 
 def post_response(
     post: Post, profile: UserProfile | None, viewer_id: UUID, summary: dict | None = None,
-    images: list[MediaAsset] | None = None, has_avatar: bool = False, scripture: ScriptureReference | None = None,
+    assets: list[MediaAsset] | None = None, has_avatar: bool = False, scripture: ScriptureReference | None = None,
 ) -> PostResponse:
+    media = [(asset.purpose, public_media(asset)) for asset in assets or []]
     return PostResponse(
         id=post.id,
         sector_id=post.sector_id,
@@ -36,18 +37,20 @@ def post_response(
         comment_count=(summary or {}).get("comment_count", 0),
         reaction_count=(summary or {}).get("reaction_count", 0),
         is_reacted=(summary or {}).get("is_reacted", False),
-        images=[
-            PostMediaResponse(
-                id=asset.id,
-                url=f"/api/v1/social/media/{asset.id}",
-                content_type=asset.content_type,
-                byte_size=asset.byte_size,
-                width=asset.width,
-                height=asset.height,
-                created_at=asset.created_at,
-            )
-            for asset in (images or [])
-        ],
+        images=[item for purpose, item in media if purpose == "post_image"],
+        video=next((item for purpose, item in media if purpose == "post_video"), None),
+    )
+
+
+def public_media(asset: MediaAsset) -> PostMediaResponse:
+    return PostMediaResponse(
+        id=asset.id,
+        url=f"/api/v1/social/media/{asset.id}",
+        content_type=asset.content_type,
+        byte_size=asset.byte_size,
+        width=asset.width,
+        height=asset.height,
+        created_at=asset.created_at.replace(tzinfo=UTC) if asset.created_at.tzinfo is None else asset.created_at,
     )
 
 

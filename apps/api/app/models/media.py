@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -10,10 +10,12 @@ from app.models.base import Base
 class MediaAsset(Base):
     __tablename__ = "media_assets"
     __table_args__ = (
-        CheckConstraint("purpose = 'post_image'", name="ck_media_assets_supported_purpose"),
+        CheckConstraint("purpose IN ('post_image', 'post_video')", name="ck_media_assets_supported_purpose"),
         CheckConstraint("byte_size > 0", name="ck_media_assets_positive_size"),
         CheckConstraint("width > 0 AND height > 0", name="ck_media_assets_positive_dimensions"),
         Index("ix_media_assets_post_created", "post_id", "created_at", "id"),
+        Index("uq_media_assets_post_video", "post_id", unique=True,
+              postgresql_where=text("purpose = 'post_video'"), sqlite_where=text("purpose = 'post_video'")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

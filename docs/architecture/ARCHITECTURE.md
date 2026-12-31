@@ -47,7 +47,7 @@ REST para operaciones síncronas. FastAPI publica OpenAPI. Los contratos actualm
 ## Diagrama de ejecución local
 Navegador → Vite/React → FastAPI → PostgreSQL y Redis.
 
-La API también recibe comprobaciones de salud. El módulo Media usa almacenamiento local privado en desarrollo y un adaptador S3-compatible en producción; los archivos nunca se sirven desde una ruta pública del bucket. La API autoriza cada descarga según la audiencia de la publicación o los permisos del perfil que muestra la foto.
+La API también recibe comprobaciones de salud. El módulo Media usa almacenamiento local privado en desarrollo y un adaptador S3-compatible en producción; los archivos nunca se sirven desde una ruta pública del bucket. La API autoriza cada descarga según la audiencia de la publicación o los permisos del perfil que muestra la foto. Los videos se validan y remultiplexan con FFmpeg dentro del contenedor API. La reproducción solicita rangos privados a través de Media y los transmite en bloques desde el almacenamiento.
 
 ## Estructura actual
 - `apps/api/app/core`: configuración y conexiones a dependencias.

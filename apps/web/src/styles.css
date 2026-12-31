@@ -2086,3 +2086,21 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .friend-suggestion-card .feed-action {
   justify-self: start;
 }
+
+.post-video-picker {
+  min-width: 0;
+}
+
+.post-video-player {
+  width: 100%;
+  margin-block-start: 0.65rem;
+}
+
+.post-video-player video {
+  display: block;
+  width: 100%;
+  max-height: min(65vh, 480px);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--fs-radius-md, 12px);
+  background: #10141a;
+}
