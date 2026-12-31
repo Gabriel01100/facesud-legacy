@@ -23,6 +23,7 @@ export type ReviewItem = {
   reason: ReportReason;
   note: string | null;
   image_urls: string[];
+  video_url?: string | null;
   created_at: string;
 };
 

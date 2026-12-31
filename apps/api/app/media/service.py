@@ -53,7 +53,8 @@ def upload_post_image(
     raw_content: bytes,
 ) -> MediaAsset:
     post = _locked_owned_post(db, post_id, account_id)
-    current_count = db.scalar(select(func.count(MediaAsset.id)).where(MediaAsset.post_id == post_id)) or 0
+    current_count = db.scalar(select(func.count(MediaAsset.id)).where(MediaAsset.post_id == post_id,
+                                                             MediaAsset.purpose == "post_image")) or 0
     if current_count >= settings.media_max_post_images:
         raise MediaRuleError("The post has reached its image limit.", status_code=409)
     asset = store_post_image(db, storage, post, normalize_image(raw_content))
@@ -64,6 +65,7 @@ def upload_post_image(
 def revise_post(
     db: Session, storage: MediaStorage, *, post_id: uuid.UUID, account_id: uuid.UUID,
     version: datetime, body: str, keep_ids: list[uuid.UUID], images: list[tuple[bytes, int, int]],
+    keep_video: bool = True, video: tuple[bytes, int, int] | None = None,
 ) -> Post:
     post = _locked_owned_post(db, post_id, account_id)
     stored_version = post.updated_at
@@ -74,38 +76,55 @@ def revise_post(
 
     assets = list_post_media(db, [post_id])[post_id]
     kept = set(keep_ids)
-    if len(kept) != len(keep_ids) or not kept.issubset({asset.id for asset in assets}):
+    if len(kept) != len(keep_ids) or not kept.issubset({asset.id for asset in assets if asset.purpose == "post_image"}):
         raise MediaRuleError("La selección de fotos no es válida.", 422)
     count = len(kept) + len(images)
     if count > settings.media_max_post_images:
         raise MediaRuleError(f"Podés adjuntar hasta {settings.media_max_post_images} fotos por publicación.", 422)
-    if not body and not count and post.scripture_id is None:
-        raise MediaRuleError("Agregá texto o al menos una foto.", 422)
+    if keep_video and video is None:
+        kept.update(asset.id for asset in assets if asset.purpose == "post_video")
+    has_media = bool(kept or images or video)
+    if not body and not has_media and post.scripture_id is None:
+        raise MediaRuleError("Agregá texto, una foto o un video.", 422)
 
     post.body = body
-    post.image_only = not body and count > 0
+    post.image_only = not body and has_media
     post.updated_at = datetime.now(UTC)
     for asset in assets:
         if asset.id not in kept:
             db.info.setdefault("media_pending_deletes", []).append((storage, asset.storage_key))
             db.delete(asset)
+    db.flush()
     for image in images:
         store_post_image(db, storage, post, image)
-    db.flush()
+    if video is not None:
+        store_post_video(db, storage, post, video)
     return post
 
 
 def store_post_image(
     db: Session, storage: MediaStorage, post: Post, image: tuple[bytes, int, int],
 ) -> MediaAsset:
-    """Attach an already normalized image to a post authorized by the caller."""
-    normalized, width, height = image
-    key = f"{uuid.uuid4().hex}.webp"
-    storage.put(key, normalized, "image/webp")
+    return _store_asset(db, storage, post, image, "post_image", "image/webp", "webp")
+
+
+def store_post_video(
+    db: Session, storage: MediaStorage, post: Post, video: tuple[bytes, int, int],
+) -> MediaAsset:
+    return _store_asset(db, storage, post, video, "post_video", "video/mp4", "mp4")
+
+
+def _store_asset(
+    db: Session, storage: MediaStorage, post: Post, data: tuple[bytes, int, int],
+    purpose: str, content_type: str, extension: str,
+) -> MediaAsset:
+    content, width, height = data
+    key = f"{uuid.uuid4().hex}.{extension}"
+    storage.put(key, content, content_type)
     db.info.setdefault("media_pending_uploads", []).append((storage, key))
     asset = MediaAsset(
-        owner_account_id=post.author_account_id, post_id=post.id, storage_key=key, purpose="post_image",
-        content_type="image/webp", byte_size=len(normalized), width=width, height=height, created_at=datetime.now(UTC),
+        owner_account_id=post.author_account_id, post_id=post.id, storage_key=key, purpose=purpose,
+        content_type=content_type, byte_size=len(content), width=width, height=height, created_at=datetime.now(UTC),
     )
     db.add(asset)
     db.flush()
@@ -117,7 +136,7 @@ def list_post_media(db: Session, post_ids: list[uuid.UUID]) -> dict[uuid.UUID, l
         return {}
     assets = db.scalars(
         select(MediaAsset)
-        .where(MediaAsset.post_id.in_(post_ids), MediaAsset.purpose == "post_image")
+        .where(MediaAsset.post_id.in_(post_ids))
         .order_by(MediaAsset.created_at.asc(), MediaAsset.id.asc())
     ).all()
     result: dict[uuid.UUID, list[MediaAsset]] = {post_id: [] for post_id in post_ids}
@@ -126,41 +145,28 @@ def list_post_media(db: Session, post_ids: list[uuid.UUID]) -> dict[uuid.UUID, l
     return result
 
 
-def read_post_image(
-    db: Session,
-    storage: MediaStorage,
-    *,
-    media_id: uuid.UUID,
-    account_id: uuid.UUID,
-) -> tuple[MediaAsset, bytes]:
-    asset = db.scalar(
-        select(MediaAsset).where(MediaAsset.id == media_id, MediaAsset.purpose == "post_image")
-    )
+def visible_post_asset(db: Session, *, media_id: uuid.UUID, account_id: uuid.UUID) -> MediaAsset:
+    asset = db.get(MediaAsset, media_id)
     if asset is None:
         raise MediaRuleError("Media not found.")
     _visible_post_for_member(db, post_id=asset.post_id, account_id=account_id)
-    return asset, storage.get(asset.storage_key)
+    return asset
 
 
-def read_image_for_review(
-    db: Session, storage: MediaStorage, *, unit_id: uuid.UUID | None, post_id: uuid.UUID, media_id: uuid.UUID
-) -> bytes:
-    key = db.scalar(
-        select(MediaAsset.storage_key)
+def review_post_asset(
+    db: Session, *, unit_id: uuid.UUID | None, post_id: uuid.UUID, media_id: uuid.UUID,
+) -> MediaAsset:
+    asset = db.scalar(
+        select(MediaAsset)
         .join(Post, Post.id == MediaAsset.post_id)
-        .where(
-            MediaAsset.id == media_id,
-            MediaAsset.purpose == "post_image",
-            Post.id == post_id,
-            Post.unit_id == unit_id,
-        )
+        .where(MediaAsset.id == media_id, Post.id == post_id, Post.unit_id == unit_id)
     )
-    if key is None:
+    if asset is None:
         raise MediaRuleError("Media not found.")
-    return storage.get(key)
+    return asset
 
 
-def delete_post_images_for_owner(
+def delete_post_media_for_owner(
     db: Session,
     storage: MediaStorage,
     *,

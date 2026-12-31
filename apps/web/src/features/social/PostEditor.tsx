@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { apiUrl, authenticatedFetch } from "../../api/client";
 import NavIcon from "../../components/NavIcon";
 import PrivateImage from "../../components/PrivateImage";
+import PostVideoPicker from "./PostVideoPicker";
 import type { Post } from "./types";
 
 const maxPhotos = 4;
@@ -13,6 +14,8 @@ export default function PostEditor({ post, onSaved }: { post: Post; onSaved: (po
   const [draft, setDraft] = useState<string>();
   const [kept, setKept] = useState<string[]>([]);
   const [added, setAdded] = useState<File[]>([]);
+  const [video, setVideo] = useState<File | null>(null);
+  const [keepVideo, setKeepVideo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
@@ -24,6 +27,8 @@ export default function PostEditor({ post, onSaved }: { post: Post; onSaved: (po
     setKept(post.images.map((image) => image.id));
     setVersion(post.updated_at);
     setAdded([]);
+    setVideo(null);
+    setKeepVideo(Boolean(post.video));
     setConflict(false);
     setError("");
     setNotice("");
@@ -40,6 +45,8 @@ export default function PostEditor({ post, onSaved }: { post: Post; onSaved: (po
       data.set("body", draft);
       kept.forEach((id) => data.append("keep_image_ids", id));
       added.forEach((file) => data.append("images", file));
+      data.set("keep_video", String(keepVideo));
+      if (video) data.set("video", video);
       const response = await authenticatedFetch(apiUrl(`/api/v1/social/posts/${post.id}`), { method: "PATCH", body: data });
       if (!response.ok) {
         const result = await response.json().catch(() => null) as { detail?: unknown } | null;
@@ -119,10 +126,13 @@ export default function PostEditor({ post, onSaved }: { post: Post; onSaved: (po
           setAdded((current) => current.filter((_, position) => position !== index));
         }}>Quitar</button>
       </li>)}</ul>}
+      {post.video && <label><input type="checkbox" checked={keepVideo && !video} disabled={busy || Boolean(video)}
+        onChange={(event) => setKeepVideo(event.target.checked)} /> Conservar video actual</label>}
+      <PostVideoPicker video={video} onChange={setVideo} onError={setError} disabled={busy} />
       {error && <p className="feedback error" role="alert">{error}</p>}
       <div className="feed-interactions">
         <button type="submit" className="primary-button"
-          disabled={busy || conflict || (!draft.trim() && !post.scripture && !kept.length && !added.length)}>
+          disabled={busy || conflict || (!draft.trim() && !post.scripture && !kept.length && !added.length && !keepVideo && !video)}>
           {busy ? "Guardando…" : "Guardar cambios"}
         </button>
         <button type="button" className="feed-action" disabled={busy} onClick={() => setDraft(undefined)}>Cancelar</button>

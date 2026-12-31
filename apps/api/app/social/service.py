@@ -179,7 +179,8 @@ def list_profile_posts(
              .outerjoin(UserProfile, UserProfile.account_id == Post.author_account_id)
              .where(Post.author_account_id == author_id))
     if photos_only:
-        query = query.where(select(MediaAsset.id).where(MediaAsset.post_id == Post.id).exists())
+        query = query.where(select(MediaAsset.id).where(MediaAsset.post_id == Post.id,
+                                                         MediaAsset.purpose == "post_image").exists())
     created = Post.created_at
     cursor_date = before
     if db.get_bind().dialect.name == "sqlite":

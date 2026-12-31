@@ -389,7 +389,7 @@ function Feed({
                 <ReportControl kind="post" id={post.id} />
                 {post.is_mine ? <PostEditor post={post} onSaved={(updated) => {
                   setItems((current) => current.map((item) => item.id === updated.id ? {
-                    ...item, body: updated.body, images: updated.images, updated_at: updated.updated_at,
+                    ...item, body: updated.body, images: updated.images, video: updated.video, updated_at: updated.updated_at,
                   } : item));
                 }} /> : <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
               </footer>

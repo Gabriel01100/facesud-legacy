@@ -45,6 +45,8 @@ jobs:
       - name: Install API and test dependencies
         working-directory: apps/api
         run: python -m pip install -e ".[dev]"
+      - name: Ensure FFmpeg is available for video tests
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
       - name: Lint backend
         working-directory: apps/api
         run: ruff check app tests migrations

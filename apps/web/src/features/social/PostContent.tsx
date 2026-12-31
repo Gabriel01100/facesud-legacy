@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import PrivateVideo from "../../components/PrivateVideo";
 import ScriptureCitation from "../spiritual/ScriptureCitation";
 import type { Post } from "./types";
 
 export default function PostContent({ post, children }: {
-  post: Pick<Post, "body" | "scripture">;
+  post: Pick<Post, "body" | "scripture" | "video">;
   children?: ReactNode;
 }) {
   return (
@@ -13,6 +14,7 @@ export default function PostContent({ post, children }: {
         {post.scripture && <h3 className="reflection-label">Reflexión personal</h3>}
         <p className="feed-post-body">{post.body}</p>
       </div>}
+      {post.video && <PrivateVideo key={post.video.id} url={post.video.url} />}
       {children}
     </div>
   );

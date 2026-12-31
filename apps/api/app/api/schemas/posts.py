@@ -56,6 +56,7 @@ class PostResponse(BaseModel):
     reaction_count: int = 0
     is_reacted: bool = False
     images: list[PostMediaResponse] = Field(default_factory=list)
+    video: PostMediaResponse | None = None
 
 
 class FeedResponse(BaseModel):

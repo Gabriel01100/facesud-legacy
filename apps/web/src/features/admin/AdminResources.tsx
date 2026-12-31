@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
+import PrivateVideo from "../../components/PrivateVideo";
 import PrivateImage from "../../components/PrivateImage";
 import { reportReasons } from "../moderation/api";
 import { adminRequest, send } from "./api";
@@ -164,10 +165,10 @@ export function VerificationDetail({ id }: { id: string }) {
 
 export function ReportDetail({ id, access }: { id: string; access: Access }) {
   const load = useCallback((signal: AbortSignal) => adminRequest<{
-    report: Report; body: string | null; note: string | null; resolution: string | null; images: string[]; history: Audit[]; target_account_id: string | null;
+    report: Report; body: string | null; note: string | null; resolution: string | null; images: string[]; video_url?: string | null; history: Audit[]; target_account_id: string | null;
   }>(`reports/${id}`, { signal }), [id]);
   const result = useAdminQuery(id, load);
-  return <Load result={result}>{({ report, body, note, resolution, images, history, target_account_id }) => <>
+  return <Load result={result}>{({ report, body, note, resolution, images, video_url, history, target_account_id }) => <>
     <a href={panelUrl("reportes")}>Volver a reportes</a>
     <section className="admin-card"><h2>{reason(report.reason)}</h2>
       <p>{labels(report.state)} · Prioridad {labels(report.priority).toLowerCase()} · {dateText(report.created_at)}</p>
@@ -181,6 +182,7 @@ export function ReportDetail({ id, access }: { id: string; access: Access }) {
       {body === null && (report.target_kind === "post" || report.target_kind === "comment") &&
         <p>El contenido reportado ya no está disponible.</p>}
       {target_account_id && <a href={panelUrl(`usuarios/${target_account_id}`)}>Ver cuenta involucrada</a>}
+      {video_url && <PrivateVideo url={video_url} label="Video de la publicación reportada" />}
       {images.length > 0 && <div className="admin-report-images">{images.map((url) =>
         <PrivateImage key={url} url={url} alt="Imagen de la publicación reportada" />)}</div>}
       {resolution && <p className="study-text">{resolution}</p>}

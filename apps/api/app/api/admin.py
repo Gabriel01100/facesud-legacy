@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy import or_, select
@@ -14,6 +14,7 @@ from app.admin.schemas import (
     AccountAction, AccountFilters, AuditItem, ChangeRole, EnterPanel, ReportAction, ReportState, ScheduleDaily, SearchDraft,
     VerificationAction, VerificationState,
 )
+from app.api.media_responses import serve_media
 from app.api.dependencies.identity import get_current_session, identity_client_address, require_csrf_without_touch
 from app.community.service import CommunityRuleError
 from app.core.cache import check_redis
@@ -23,7 +24,7 @@ from app.api.schemas.scripture import ScriptureItem
 from app.identity.account_management import erase_account, lock_account, validate_current_password
 from app.identity.rate_limit import consume_admin_attempt, consume_password_change_attempt
 from app.media.account_cleanup import purge_after_account_deletion
-from app.media.service import MediaRuleError, read_image_for_review
+from app.media.service import MediaRuleError, review_post_asset
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
 from app.models.comment import Comment
 from app.models.community import CommunitySector, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
@@ -196,7 +197,7 @@ def verification(request_id: UUID, session: UserSession = Depends(get_current_se
         raise HTTPException(404, "Solicitud no disponible.")
     record = db.get(UnitMembership, request_id)
     return {"verification": rows[0], "reply": record.follow_up_reply if record is not None else None,
-            "history": queries.audit_rows(db, resource="verification", resource_id=request_id)}
+        "history": queries.audit_rows(db, resource="verification", resource_id=request_id)}
 
 
 @router.post("/verifications/{request_id}/actions", status_code=204)
@@ -222,7 +223,7 @@ def report(report_id: UUID, session: UserSession = Depends(get_current_session),
         raise HTTPException(404, "Reporte no disponible.")
     if item.priority == "sensitive" and not service.fresh_auth(session.admin_opened_at):
         raise HTTPException(403, "Volvé a confirmar tu contraseña para abrir un caso sensible.")
-    (_, body, images, _), = review_report_content(db, [item])
+    (_, body, images, video_id, _), = review_report_content(db, [item])
     target_account_id = None
     if item.target_kind == "sector":
         body = db.scalar(select(CommunitySector.name).where(CommunitySector.id == item.target_id))
@@ -239,12 +240,13 @@ def report(report_id: UUID, session: UserSession = Depends(get_current_session),
         "report": queries.report_item(item), "body": body, "note": item.note, "resolution": item.resolution_note,
         "target_account_id": target_account_id,
         "images": [f"/api/v1/admin/reports/{item.id}/media/{image}" for image in images if item.resolved_at is None],
+        "video_url": f"/api/v1/admin/reports/{item.id}/media/{video_id}" if video_id and item.resolved_at is None else None,
         "history": queries.audit_rows(db, resource="report", resource_id=report_id),
     }
 
 
 @router.get("/reports/{report_id}/media/{media_id}")
-def report_image(report_id: UUID, media_id: UUID, session: UserSession = Depends(get_current_session),
+def report_media(report_id: UUID, media_id: UUID, request: Request, session: UserSession = Depends(get_current_session),
                  db: Session = db_session, storage: MediaStorage = Depends(get_media_storage)):
     info = _require(db, session, "reports")
     allow_sensitive = info.allows("reports.sensitive") and service.fresh_auth(session.admin_opened_at)
@@ -252,12 +254,12 @@ def report_image(report_id: UUID, media_id: UUID, session: UserSession = Depends
     if target is None:
         raise HTTPException(404, "Imagen no disponible.")
     try:
-        content = read_image_for_review(db, storage, unit_id=target[1], post_id=target[0], media_id=media_id)
+        asset = review_post_asset(db, unit_id=target[1], post_id=target[0], media_id=media_id)
+        return serve_media(request, storage, asset)
     except MediaRuleError:
         raise HTTPException(404, "Imagen no disponible.") from None
     except MediaStorageError:
         raise HTTPException(503, "El almacenamiento no está disponible.") from None
-    return Response(content=content, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/reports/{report_id}/actions", status_code=204)

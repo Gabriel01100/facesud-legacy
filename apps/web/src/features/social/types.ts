@@ -20,4 +20,5 @@ export type Post = {
   reaction_count: number;
   is_reacted: boolean;
   images: PostImage[];
+  video?: PostImage | null;
 };

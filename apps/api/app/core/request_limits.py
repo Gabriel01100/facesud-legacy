@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
+from app.media.videos import MAX_VIDEO_BYTES
 
 _API_BODY_LIMIT = 256 * 1024
 _STUDY_BODY_LIMIT = 3 * 1024 * 1024
@@ -21,7 +22,7 @@ def _image_count(method: str, path: str) -> int:
     if method == "POST":
         if _SINGLE_IMAGE.fullmatch(path):
             return 1
-        if path == "/api/v1/social/posts/with-images":
+        if path in ("/api/v1/social/posts/with-images", "/api/v1/social/posts/with-media"):
             return settings.media_max_post_images
     if method == "PATCH" and _POST_IMAGES.fullmatch(path):
         return settings.media_max_post_images
@@ -43,6 +44,8 @@ class RequestLimits:
         limit = _STUDY_BODY_LIMIT if path.startswith("/api/v1/spiritual/") else _API_BODY_LIMIT
         if images:
             limit = images * settings.media_max_upload_bytes + _FORM_OVERHEAD
+            if path in ("/api/v1/social/posts/with-images", "/api/v1/social/posts/with-media") or scope["method"] == "PATCH":
+                limit += MAX_VIDEO_BYTES
         too_large = JSONResponse(
             {"detail": "La solicitud supera el tamaño permitido."}, status_code=413,
             headers={"Cache-Control": "no-store"},
@@ -56,7 +59,7 @@ class RequestLimits:
 
         if images and self.active_uploads >= settings.media_concurrent_uploads:
             response = JSONResponse(
-                {"detail": "Hay varias imágenes procesándose. Esperá unos segundos y reintentá."},
+                {"detail": "Hay varios archivos procesándose. Esperá unos segundos y reintentá."},
                 status_code=503, headers={"Retry-After": "2", "Cache-Control": "no-store"},
             )
             await response(scope, receive, send)

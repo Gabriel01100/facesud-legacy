@@ -38,6 +38,7 @@ class ReviewItem(BaseModel):
     reason: ReportReason
     note: str | None
     image_urls: list[str]
+    video_url: str | None = None
     created_at: datetime
 
 
