@@ -343,7 +343,11 @@
 .workspace-theme .home-sidebar li a { padding-block: .68rem; }
 
 @media (min-width: 761px) and (max-width: 1040px) {
-  .workspace-theme .workspace-shell:not(.navigation-compact) { grid-template-columns: 158px minmax(0, 1fr); }
+  .workspace-theme .workspace-shell:not(.navigation-compact) { grid-template-columns: 174px minmax(0, 1fr); }
+  .workspace-theme .workspace-shell:not(.navigation-compact) .workspace-nav-caption {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 900px) {
