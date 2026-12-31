@@ -13,7 +13,7 @@ export function useWorkspaceActivity(accountId?: string) {
     if (!signal.aborted) setCurrent({ accountId, activity });
   }, [accountId, revision]);
 
-  useVisibleRefresh(load, 30_000, Boolean(accountId));
+  useVisibleRefresh(load, 12_000, Boolean(accountId));
   useEffect(() => { if (!accountId) setCurrent(undefined); }, [accountId]);
 
   return { activity: current?.accountId === accountId ? current?.activity : undefined, refresh };

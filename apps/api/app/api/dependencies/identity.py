@@ -26,6 +26,10 @@ def get_current_session(request: Request, db: Session = db_session) -> UserSessi
     return _active_session(request, db, touch=request.method == "GET")
 
 
+def get_refreshable_session(request: Request, passive: bool = False, db: Session = db_session) -> UserSession:
+    return _active_session(request, db, touch=request.method == "GET" and not passive)
+
+
 def get_passive_session(request: Request, db: Session = db_session) -> UserSession:
     return _active_session(request, db, touch=False)
 

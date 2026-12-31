@@ -390,6 +390,10 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - `PATCH /api/v1/profile/me` acepta `presentation` con `member_activity` (`active` o `inactive`), `presentation_age` (12 a 120), `temple_recommend` (booleano) y `marital_status` (`married`, `single`, `widowed` o `divorced`). Los campos completados son visibles para quienes ya tienen acceso al perfil. La edad de presentación es declarada y está separada de la fecha privada que se usa para autorizar mensajes.
 - `GET /api/v1/spiritual/daily` incluye `excerpt` con texto, edición y fuente cuando existe una cita autorizada. El calendario explícito conserva su prioridad. La rotación automática usa pasajes bíblicos de Reina Valera 1909, de dominio público.
 
+### Actualización de bandejas
+
+Las consultas GET de `/api/v1/notifications`, `/api/v1/notifications/warnings`, `/api/v1/friends` y `/api/v1/messaging/requests` admiten `passive=true` para refrescar los datos sin renovar el plazo de inactividad de la sesión. Conservan los mismos permisos, cursores y reglas de caché. El resumen de actividad y la consulta de amistades conectadas son siempre pasivos.
+
 ### Panel de Inicio
 
 - `PUT /api/v1/friends/presence` registra presencia temporal de la sesión autenticada durante 90 segundos. La solicitud usa un método que requiere preflight CORS y exige un origen permitido. Una pestaña visible renueva la marca cada 30 segundos.

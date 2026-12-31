@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.api.avatar_response import avatar_response
-from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
+from app.api.dependencies.identity import get_current_session, get_passive_session, get_refreshable_session, require_csrf
 from app.core.database import db_session
 from app.media.storage import MediaStorage, get_media_storage
 from app.messaging.service import (
@@ -49,7 +49,7 @@ class RequestPage(BaseModel):
 def get_requests(
     after: UUID | None = None, section: Literal["conversations", "requests"] | None = None,
     limit: int = Query(default=25, ge=1, le=50),
-    session: UserSession = Depends(get_current_session), db: Session = db_session,
+    session: UserSession = Depends(get_refreshable_session), db: Session = db_session,
 ) -> RequestPage:
     rows = list_requests(
         db, account_id=session.account_id, after=after, limit=limit + 1,

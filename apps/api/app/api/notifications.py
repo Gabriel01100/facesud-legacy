@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.community import can_review
-from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
+from app.api.dependencies.identity import get_passive_session, get_refreshable_session, require_csrf
 from app.core.database import db_session
 from app.models.admin import AdminAuditEvent
 from app.models.identity import UserSession
@@ -39,7 +39,7 @@ def get_notifications(
     limit: int = Query(default=25, ge=1, le=50),
     before: AwareDatetime | None = None,
     before_id: UUID | None = None,
-    session: UserSession = Depends(get_current_session),
+    session: UserSession = Depends(get_refreshable_session),
     db: Session = db_session,
 ) -> NotificationPage:
     if (before is None) != (before_id is None):
@@ -82,7 +82,7 @@ def get_workspace_activity(session: UserSession = Depends(get_passive_session), 
 
 
 @router.get("/warnings")
-def warnings(session: UserSession = Depends(get_current_session), db: Session = db_session):
+def warnings(session: UserSession = Depends(get_refreshable_session), db: Session = db_session):
     rows = db.execute(select(AdminAuditEvent.id, AdminAuditEvent.reason, AdminAuditEvent.created_at).where(
         AdminAuditEvent.resource == "account", AdminAuditEvent.action == "warn",
         AdminAuditEvent.resource_id == session.account_id,

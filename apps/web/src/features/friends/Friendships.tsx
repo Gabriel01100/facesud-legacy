@@ -1,60 +1,37 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLiveInbox } from "../home/useLiveInbox";
 import { changeFriendship, getConnections } from "./api";
-import type { Connection } from "./api";
 
 const stateLabel = { accepted: "Amistad aceptada", incoming: "Solicitud recibida", outgoing: "Solicitud enviada" };
 const removeLabel = { accepted: "Eliminar amistad", incoming: "Rechazar", outgoing: "Cancelar solicitud" };
 
+async function loadConnections(cursor?: string, signal?: AbortSignal) {
+  const page = await getConnections(cursor, signal);
+  return { items: page.items, next: page.next_after };
+}
+
 export default function Friendships({ onClose, onActivityChanged }: {
   onClose: () => void; onActivityChanged: () => void;
 }) {
-  const [items, setItems] = useState<Connection[]>([]);
-  const [next, setNext] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void getConnections()
-      .then((page) => {
-        if (!active) return;
-        setItems(page.items);
-        setNext(page.next_after);
-      })
-      .catch(() => { if (active) setError("No se pudieron cargar las amistades."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  async function loadMore() {
-    if (!next) return;
-    setBusy(true);
-    setError("");
-    try {
-      const page = await getConnections(next);
-      setItems((current) => [...current, ...page.items]);
-      setNext(page.next_after);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudieron cargar las amistades.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [changing, setChanging] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const { items, next, error, loading, loadingMore, loadMore, updateItems } =
+    useLiveInbox("friends", loadConnections, changing);
+  const busy = changing || loadingMore;
 
   async function change(id: string, action: "accept" | "remove") {
-    setBusy(true);
-    setError("");
+    setChanging(true);
+    setActionError("");
     try {
       await changeFriendship(id, action);
       onActivityChanged();
-      setItems((current) => action === "remove"
+      updateItems((current) => action === "remove"
         ? current.filter((item) => item.id !== id)
         : current.map((item) => item.id === id ? { ...item, state: "accepted" } : item));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo actualizar la amistad.");
+      setActionError(cause instanceof Error ? cause.message : "No se pudo actualizar la amistad.");
     } finally {
-      setBusy(false);
+      setChanging(false);
     }
   }
 
@@ -64,7 +41,7 @@ export default function Friendships({ onClose, onActivityChanged }: {
         <h2 id="friendships-title">Amistades</h2>
         <button className="feed-action" type="button" onClick={onClose}>Volver a Inicio</button>
       </header>
-      {error && <p role="alert" className="feedback error">{error}</p>}
+      {(actionError || error) && <p role="alert" className="feedback error">{actionError || error}</p>}
       {loading && <p role="status">Cargando amistades…</p>}
       {!loading && !error && items.length === 0 && <p>Todavía no tenés amistades ni solicitudes.</p>}
       <ul className="activity-grid" role="list">

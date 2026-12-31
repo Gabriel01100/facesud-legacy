@@ -9,8 +9,11 @@ export type Connection = {
   state: "accepted" | "incoming" | "outgoing";
 };
 
-export async function getConnections(after?: string) {
-  const response = await authenticatedFetch(apiUrl(path + (after ? `?after=${encodeURIComponent(after)}` : "")));
+export async function getConnections(after?: string, signal?: AbortSignal) {
+  const query = new URLSearchParams();
+  if (after) query.set("after", after);
+  if (signal) query.set("passive", "true");
+  const response = await authenticatedFetch(apiUrl(`${path}?${query}`), { signal });
   if (!response.ok) throw new Error("No se pudieron cargar las amistades.");
   return response.json() as Promise<{ items: Connection[]; next_after: string | null }>;
 }

@@ -54,6 +54,8 @@ Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece
 
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 
+Los indicadores de notificaciones, amistades y mensajes se actualizan cada 12 segundos. La bandeja abierta vuelve a consultar las páginas cargadas, con un intervalo proporcional a la cantidad de páginas. Los chats abiertos consultan mensajes nuevos en segundo plano. El panel de Inicio consulta las amistades conectadas cada 20 segundos. Las consultas periódicas se pausan mientras la pestaña está oculta y se reanudan al volver. Las bandejas conservan la última lista cargada si una consulta posterior falla.
+
 Espiritualidad agrupa escritura del día, exploración, favoritos, colecciones y publicaciones espirituales propias. Las referencias usan el mismo componente visual en Espiritualidad, el feed y la cola de moderación. El enlace abre la Biblioteca del Evangelio y la reflexión del autor tiene una etiqueta propia.
 
 Inicio reutiliza la escritura del día de Espiritualidad con acceso rápido para guardar y compartir. La portada usa el texto, la edición y la fecha que entrega la API, con una imagen panorámica decorativa. El compositor admite publicaciones con texto, imágenes o ambos y conserva el borrador si la carga falla.

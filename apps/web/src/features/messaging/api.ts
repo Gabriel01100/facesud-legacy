@@ -12,10 +12,11 @@ export type MessageRequest = {
 
 export type MessageSection = "conversations" | "requests";
 
-export async function listMessageRequests(section: MessageSection, after?: string) {
+export async function listMessageRequests(section: MessageSection, after?: string, signal?: AbortSignal) {
   const query = new URLSearchParams({ section });
   if (after) query.set("after", after);
-  const response = await authenticatedFetch(apiUrl(`${path}?${query}`));
+  if (signal) query.set("passive", "true");
+  const response = await authenticatedFetch(apiUrl(`${path}?${query}`), { signal });
   if (!response.ok) throw new Error("No se pudieron cargar las solicitudes.");
   return response.json() as Promise<{ items: MessageRequest[]; next_after: string | null; needs_birth_date: boolean }>;
 }
