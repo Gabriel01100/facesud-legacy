@@ -1,3 +1,4 @@
+import { identityLabel } from "../profile/identity";
 import { useEffect, useState } from "react";
 import { listBlocks, unblock } from "./api";
 import type { BlockItem } from "./api";
@@ -66,7 +67,7 @@ export default function BlockedAccounts() {
         <ul className="blocked-accounts">
           {items.map((item) => (
             <li key={item.id}>
-              <strong>{item.display_name || (item.username ? `@${item.username}` : "Miembro de la comunidad")}</strong>
+              <strong>{identityLabel(item) || "Miembro de la comunidad"}</strong>
               <button type="button" className="feed-action" disabled={busy !== null} onClick={() => void remove(item.id)}>
                 {busy === item.id ? "Desbloqueando…" : "Desbloquear"}
               </button>

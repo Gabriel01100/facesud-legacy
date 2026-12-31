@@ -80,6 +80,7 @@ Requiere sesión válida. Devuelve el perfil propio o valores vacíos si todaví
 Campos de respuesta permitidos:
 - display_name: nombre visible o null.
 - username: identificador normalizado sin @. Puede ser `null` en cuentas creadas antes de que fuera obligatorio.
+- identity_display: formato de presentación del perfil en nexud. Admite `name`, `username` o `both`; el valor predeterminado es `both`.
 - bio: biografía o null.
 - account_created_at: fecha de creación derivada de Identity.Account; solo lectura.
 - avatar_url: ruta relativa autenticada `/api/v1/profile/me/avatar` cuando existe fotografía; null cuando no existe. No es una URL pública.
@@ -88,7 +89,7 @@ Campos de respuesta permitidos:
 Respuesta privada: Cache-Control: no-store y Vary: Cookie.
 
 ### PATCH /api/v1/profile/me
-Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Admite `display_name`, `username`, `bio`, `calling`, `member_label` y `mission`. Los campos desconocidos devuelven 422. La etiqueta predeterminada es `member`; también admite `young_man`, `jas` y `mas`. `mission` admite `null` para quitarla o un objeto con `place`, `start` y `end` obligatorios, con fechas ISO en orden.
+Requiere sesión válida, Origin permitido y X-CSRF-Token válido. Admite `display_name`, `username`, `identity_display`, `bio`, `calling`, `member_label` y `mission`. Los campos desconocidos devuelven 422. La etiqueta predeterminada es `member`; también admite `young_man`, `jas` y `mas`. `mission` admite `null` para quitarla o un objeto con `place`, `start` y `end` obligatorios, con fechas ISO en orden.
 
 Validaciones:
 - display_name: 2 a 60 caracteres después de normalizar espacios; null permite dejarlo sin configurar.
@@ -98,6 +99,8 @@ Validaciones:
 - No se aceptan avatar_url, account_created_at, community_unit, account_id ni campos internos.
 
 La fila de perfil se crea al guardar por primera vez. La unicidad se garantiza también mediante restricción de base de datos. Respuesta limitada a los campos permitidos indicados en GET.
+
+Las vistas sociales aplican `identity_display` a los campos `display_name` y `username`. Si falta el dato elegido, se usa el que esté disponible. El titular conserva acceso a los dos campos en su configuración. La preferencia no modifica las credenciales, los términos con que una cuenta puede encontrarse ni los identificadores operativos del panel interno.
 
 La unidad comunitaria se administra mediante el flujo de vinculación.
 

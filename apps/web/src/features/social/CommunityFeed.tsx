@@ -1,3 +1,4 @@
+import { identityLabel } from "../profile/identity";
 import HomeScripture from "../spiritual/HomeScripture";
 import PostContent from "./PostContent";
 import PostComposer from "./PostComposer";
@@ -24,9 +25,7 @@ type FeedPage = {
   next_cursor?: FeedCursor | null;
 };
 function authorLabel(author: Author) {
-  const username = author.username ? `@${author.username}` : null;
-  if (author.display_name && username) return `${author.display_name} · ${username}`;
-  return author.display_name || username || "Miembro de la comunidad";
+  return identityLabel(author) || "Miembro de la comunidad";
 }
 
 function AuthorAvatar({ author }: { author: Author }) {

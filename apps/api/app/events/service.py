@@ -12,6 +12,7 @@ from app.models.community_event import CommunityEvent, EventResponse
 from app.models.identity import Account, AccountStatus
 from app.models.profile import UserProfile
 from app.safety.policy import accounts_can_interact
+from app.profiles.presentation import identity_label
 
 
 def visible_events(account_id: uuid.UUID):
@@ -71,17 +72,17 @@ def shared_attendees(db: Session, viewer_id: uuid.UUID, event_ids: list[uuid.UUI
     if not event_ids:
         return {}
     rows = db.execute(
-        select(EventResponse.event_id, UserProfile.display_name, UserProfile.username)
+        select(EventResponse.event_id, UserProfile.visible_name, UserProfile.visible_username)
         .join(CommunityEvent, CommunityEvent.id == EventResponse.event_id)
         .join(Account, Account.id == EventResponse.account_id)
         .join(UserProfile, UserProfile.account_id == Account.id)
         .where(EventResponse.event_id.in_(event_ids), EventResponse.attendance == "accepted",
                EventResponse.share_attendance.is_(True), Account.status == AccountStatus.ACTIVE,
                has_unit_access(Account.id, CommunityEvent.unit_id), accounts_can_interact(viewer_id, Account.id))
-        .order_by(UserProfile.display_name, UserProfile.username, Account.id)
+        .order_by(UserProfile.visible_name, UserProfile.visible_username, Account.id)
     )
     names: dict[uuid.UUID, list[str]] = {}
     for event_id, display_name, username in rows:
         if display_name or username:
-            names.setdefault(event_id, []).append(display_name or f"@{username}")
+            names.setdefault(event_id, []).append(identity_label(display_name, username))
     return names

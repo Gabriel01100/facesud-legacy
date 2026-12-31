@@ -93,7 +93,7 @@ def message_request_between(db: Session, viewer_id: UUID, other_id: UUID) -> Mes
 def _request_details(account_id: UUID):
     return (
         visible_requests(account_id)
-        .add_columns(UserProfile.display_name, UserProfile.username, Account.id, ProfileAvatar.id.is_not(None))
+        .add_columns(UserProfile.visible_name, UserProfile.visible_username, Account.id, ProfileAvatar.id.is_not(None))
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .outerjoin(ProfileAvatar, and_(ProfileAvatar.account_id == Account.id, MessageRequest.accepted_at.is_not(None)))
     )

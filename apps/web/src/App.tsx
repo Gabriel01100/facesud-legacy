@@ -419,7 +419,7 @@ export default function App() {
   );
 
   return (
-    <main className={`page-shell${showLoginBackground ? " login-page" : ""}${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}`}>
+    <main className={`page-shell${showLoginBackground ? " login-page" : ""}${account ? " signed-in-shell" : ""}${account?.username ? " workspace-theme" : ""}${account?.username && view.id === "inicio" ? " home-view" : ""}`}>
       <header className="topbar">
         <div className="topbar-content">
           <a className="brand" href={account ? "/#inicio" : "/"} onClick={account ? openHome : undefined} aria-label="nexud, inicio">

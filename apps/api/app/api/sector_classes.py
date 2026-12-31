@@ -17,6 +17,7 @@ from app.models.community import CommunitySector, SectorClassMember, SectorClass
 from app.models.identity import Account, AccountStatus, UserSession
 from app.models.profile import UserProfile
 from app.safety.policy import accounts_can_interact
+from app.profiles.presentation import identity_label
 
 router = APIRouter(prefix="/api/v1/community/units/{unit_id}/sectors/{sector_id}/classes",
                    tags=["sector classes"], route_class=StudyRoute)
@@ -45,7 +46,7 @@ def require_membership(db: Session, account_id: UUID, sector_id: UUID, *, lock=F
 
 def topic_view(topic, name, username, viewer_id):
     return {"id": topic.id, "title": topic.title, "class_date": topic.class_date, "body": topic.body,
-            "author": name or (f"@{username}" if username else "Integrante del sector"),
+            "author": identity_label(name, username) or "Integrante del sector",
             "is_mine": topic.author_id == viewer_id}
 
 
@@ -54,7 +55,7 @@ def list_topics(unit_id: UUID, sector_id: UUID, offset: int = Query(0, ge=0, le=
                 session: UserSession = Depends(get_current_session), db: Session = db_session):
     accessible_sector(db, session, unit_id, sector_id)
     require_membership(db, session.account_id, sector_id)
-    rows = db.execute(select(SectorClassTopic, UserProfile.display_name, UserProfile.username)
+    rows = db.execute(select(SectorClassTopic, UserProfile.visible_name, UserProfile.visible_username)
                       .join(Account, Account.id == SectorClassTopic.author_id)
                       .outerjoin(UserProfile, UserProfile.account_id == Account.id)
                       .where(SectorClassTopic.sector_id == sector_id, Account.status == AccountStatus.ACTIVE,
@@ -74,7 +75,7 @@ def publish_topic(unit_id: UUID, sector_id: UUID, data: TopicDraft,
         raise HTTPException(403, "Tu cuenta tiene restringida la publicación de contenido.")
     require_membership(db, session.account_id, sector_id, lock=True)
     topic = SectorClassTopic(sector_id=sector_id, author_id=session.account_id, **data.model_dump())
-    name, username = db.execute(select(UserProfile.display_name, UserProfile.username).where(
+    name, username = db.execute(select(UserProfile.visible_name, UserProfile.visible_username).where(
         UserProfile.account_id == session.account_id,
     )).one_or_none() or (None, None)
     db.add(topic)
@@ -102,7 +103,11 @@ def list_members(unit_id: UUID, sector_id: UUID, session: UserSession = Depends(
     require_reviewer(session, db)
     accessible_sector(db, session, unit_id, sector_id)
     return [dict(row) for row in db.execute(
-        select(SectorClassMember.account_id.label("id"), UserProfile.username, UserProfile.display_name)
+        select(
+            SectorClassMember.account_id.label("id"),
+            UserProfile.visible_username.label("username"),
+            UserProfile.visible_name.label("display_name"),
+        )
         .outerjoin(UserProfile, UserProfile.account_id == SectorClassMember.account_id)
         .where(SectorClassMember.sector_id == sector_id)
         .order_by(UserProfile.username, SectorClassMember.account_id),

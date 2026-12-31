@@ -67,7 +67,7 @@ def friendship_between(db: Session, viewer_id: UUID, other_id: UUID) -> Friendsh
 def list_connections(db: Session, account_id: UUID, after: UUID | None, limit: int):
     query = (
         visible_connections(account_id)
-        .add_columns(UserProfile.display_name, UserProfile.username)
+        .add_columns(UserProfile.visible_name, UserProfile.visible_username)
         .outerjoin(
             UserProfile,
             (UserProfile.account_id == Account.id)
@@ -84,13 +84,13 @@ def list_connected_friends(db: Session, account_id: UUID, limit: int) -> list[tu
     now = datetime.now(UTC)
     rows = db.execute(
         visible_connections(account_id)
-        .with_only_columns(Friendship.id, UserProfile.display_name, UserProfile.username, UserSession.id)
+        .with_only_columns(Friendship.id, UserProfile.visible_name, UserProfile.visible_username, UserSession.id)
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .join(UserSession, UserSession.account_id == Account.id)
         .where(Friendship.accepted_at.is_not(None), UserSession.revoked_at.is_(None),
                UserSession.expires_at > now,
                func.coalesce(UserSession.last_seen_at, UserSession.created_at) > now - SESSION_IDLE_TTL)
-        .order_by(UserProfile.display_name, UserProfile.username, Friendship.id)
+        .order_by(UserProfile.visible_name, UserProfile.visible_username, Friendship.id)
         .execution_options(yield_per=100)
     )
     connected = {}

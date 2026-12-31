@@ -33,8 +33,8 @@ def _comment_response(comment, profile, viewer_id: uuid.UUID, has_avatar: bool) 
         is_mine=comment.author_account_id == viewer_id,
         author=CommentAuthorResponse(
             avatar_url=f"/api/v1/profile/from-content/comment/{comment.id}/avatar" if has_avatar else None,
-            display_name=profile.display_name if profile and profile.display_name else None,
-            username=profile.username if profile and profile.username else None,
+            display_name=profile.visible_name if profile else None,
+            username=profile.visible_username if profile else None,
         ),
     )
 

@@ -1,3 +1,4 @@
+import { identityLabel } from "../profile/identity";
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import { apiUrl, authenticatedFetch } from "../../api/client";
@@ -55,7 +56,7 @@ function ClassMembers({ path, onChange }: { path: string; onChange: () => void }
       </form>
       {members.length === 0 ? <p>Todavía no hay integrantes con acceso.</p> :
         <ul className="class-members">{members.map((member) => <li key={member.id}>
-          <span>{member.username ? `@${member.username}` : member.display_name || "Cuenta sin nombre visible"}</span>
+          <span>{identityLabel(member) || "Cuenta sin nombre visible"}</span>
           <button type="button" className="text-button" disabled={busy}
             onClick={() => void change({ method: "DELETE" }, member.id)}>Quitar acceso</button>
         </li>)}</ul>}

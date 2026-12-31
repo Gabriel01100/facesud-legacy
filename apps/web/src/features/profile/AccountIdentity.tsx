@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 
 import NavIcon from "../../components/NavIcon";
 import { getMyAvatarBlob, getMyProfile } from "./api";
+import { identityLabel } from "./identity";
 import { PROFILE_UPDATED_EVENT } from "./events";
 
 type Props = { email: string; onLogout: () => void; signingOut: boolean };
 
 export default function AccountIdentity({ email, onLogout, signingOut }: Props) {
-  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [identity, setIdentity] = useState("");
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -23,7 +24,7 @@ export default function AccountIdentity({ email, onLogout, signingOut }: Props) 
       try {
         const profile = await getMyProfile();
         if (!active) return;
-        setDisplayName(profile.display_name);
+        setIdentity(identityLabel(profile));
 
         const blob = profile.avatar_url ? await getMyAvatarBlob() : null;
         if (!active) return;
@@ -47,8 +48,8 @@ export default function AccountIdentity({ email, onLogout, signingOut }: Props) 
     };
   }, []);
 
-  const label = displayName?.trim() || email;
-  const initial = label.charAt(0).toLocaleUpperCase("es-AR");
+  const label = identity || email;
+  const initial = label.replace(/^@/, "").charAt(0).toLocaleUpperCase("es-AR");
 
   return (
     <details className="account-menu" ref={menu}
