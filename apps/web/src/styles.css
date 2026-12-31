@@ -2039,3 +2039,19 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
     gap: 0.35rem;
   }
 }
+
+.scripture-picker label,
+.scripture-custom-fields label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.scripture-custom-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.7rem;
+}
+
+.scripture-custom-fields > button {
+  align-self: end;
+}

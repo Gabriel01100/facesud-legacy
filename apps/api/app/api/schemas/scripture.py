@@ -2,12 +2,28 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models.scripture import ScriptureReference
 from app.spiritual.catalog import official_url
 
 Work = Literal["old_testament", "new_testament", "book_of_mormon", "doctrine_covenants", "pearl_great_price"]
+
+
+class ScriptureBookItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    code: str
+    work: Work
+    name: str
+    chapters: int
+
+
+class ScriptureSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    book_code: str = Field(min_length=1, max_length=32)
+    chapter: int = Field(ge=1, le=150, strict=True)
+    verse_start: int = Field(ge=1, le=176, strict=True)
+    verse_end: int | None = Field(default=None, ge=1, le=176, strict=True)
 
 
 class ScriptureItem(BaseModel):

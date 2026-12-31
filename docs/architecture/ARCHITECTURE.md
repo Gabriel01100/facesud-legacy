@@ -75,7 +75,7 @@ El módulo de eventos reutiliza los permisos de Comunidad y la jerarquía activa
 
 ### Espiritualidad
 
-Spiritual administra un catálogo de referencias oficiales, un calendario por fecha local y bibliotecas privadas por cuenta. Social conserva el ciclo de vida y los permisos de sus publicaciones; el adjunto de una escritura es una FK opcional y su reflexión sigue siendo el cuerpo de la publicación. Se mantiene una única implementación de reacciones, comentarios, moderación y visibilidad. La procedencia y el generador de enlaces están en la capa de catálogo.
+Spiritual administra un catálogo de referencias oficiales, un calendario por fecha local y bibliotecas privadas por cuenta. Social conserva el ciclo de vida y los permisos de sus publicaciones; el adjunto de una escritura es una FK opcional y su reflexión sigue siendo el cuerpo de la publicación. Se mantiene una única implementación de reacciones, comentarios, moderación y visibilidad. La procedencia y el generador de enlaces están en la capa de catálogo. Las colecciones y los discursos reutilizan referencias personalizadas de las cinco obras. Los rangos iguales comparten un identificador y las referencias nuevas quedan fuera de las sugerencias iniciales.
 
 ### Estudio personal
 

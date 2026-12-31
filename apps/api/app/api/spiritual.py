@@ -1,19 +1,25 @@
 from datetime import UTC, datetime
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
-from app.api.schemas.scripture import CollectionDraft, CollectionItem, DailyItem, DailyVerse, PublicCollection, ScriptureItem, Work
+from app.api.schemas.scripture import (
+    CollectionDraft, CollectionItem, DailyItem, DailyVerse, PublicCollection, ScriptureBookItem, ScriptureItem,
+    ScriptureSelection, Work,
+)
 from app.core.database import db_session
 from app.models.identity import UserSession
 from app.models.scripture import ScriptureCollection, ScriptureCollectionItem, ScriptureFavorite, ScriptureReference
+from app.spiritual.books import BOOKS
 from app.spiritual.catalog import PILOT_ZONE
 from app.spiritual.daily_verses import EDITION, SOURCE_URL, daily_verse
 from app.spiritual.service import (
     collection_references, collections_for, favorites, list_references, owned_collection,
-    public_collections, reference_of_day, remove_reference, save_reference,
+    public_collections, reference_of_day, remove_reference, resolve_reference, save_reference,
 )
 from app.study.activity import record_activity, remove_activity
 
@@ -46,10 +52,29 @@ def daily(_session: UserSession = Depends(get_passive_session), db: Session = db
     )
 
 
+@router.get("/books", response_model=list[ScriptureBookItem])
+def books(_session: UserSession = Depends(get_current_session)):
+    return list(BOOKS.values())
+
+
 @router.get("/references", response_model=list[ScriptureItem])
-def references(work: Work | None = None, _session: UserSession = Depends(get_current_session),
-               db: Session = db_session):
-    return [ScriptureItem.from_reference(reference) for reference in list_references(db, work)]
+def references(
+    work: Work | None = None,
+    ids: list[Annotated[int, Field(ge=1, le=2_147_483_647)]] | None = Query(default=None, max_length=40),
+    _session: UserSession = Depends(get_current_session), db: Session = db_session,
+):
+    return [ScriptureItem.from_reference(reference) for reference in list_references(db, work, ids)]
+
+
+@router.post("/references", response_model=ScriptureItem)
+def select_reference(data: ScriptureSelection, _session: UserSession = Depends(require_csrf), db: Session = db_session):
+    book = BOOKS.get(data.book_code)
+    if book is None or data.chapter > book.chapters:
+        raise HTTPException(422, "Elegí un libro y un capítulo válidos.")
+    if data.verse_end is not None and data.verse_end < data.verse_start:
+        raise HTTPException(422, "El versículo final debe ser igual o posterior al inicial.")
+    end = data.verse_end if data.verse_end != data.verse_start else None
+    return ScriptureItem.from_reference(resolve_reference(db, book, data.chapter, data.verse_start, end))
 
 
 @router.get("/favorites", response_model=list[ScriptureItem])

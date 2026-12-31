@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
-import { getReferences } from "../spiritual/api";
+import { getReferences, getScripturesById } from "../spiritual/api";
+import ScripturePicker from "../spiritual/ScripturePicker";
 import { passageLabel } from "../spiritual/references";
 import type { Scripture } from "../spiritual/references";
 import { deleteTalk, getTalk, getTalks, pageSize, saveTalk } from "./api";
@@ -12,10 +13,10 @@ const library = "https://www.churchofjesuschrist.org/study?lang=spa";
 const conference = "https://www.churchofjesuschrist.org/study/general-conference?lang=spa";
 const emptyDraft: TalkDraft = { title: "", talk_date: null, thoughts: "", body: "", sources: [] };
 
-function TalkSources({ refs, sources, onChange }: {
+function TalkSources({ refs, sources, onChange, onAdd, onBusyChange, disabled }: {
   refs: Scripture[]; sources: TalkSource[]; onChange: (sources: TalkSource[]) => void;
+  onAdd: (scripture: Scripture) => void; onBusyChange: (busy: boolean) => void; disabled: boolean;
 }) {
-  const [selected, setSelected] = useState("");
   const [addingResource, setAddingResource] = useState(false);
   const [resourceTitle, setResourceTitle] = useState("");
   const [resourceUrl, setResourceUrl] = useState("");
@@ -59,17 +60,10 @@ function TalkSources({ refs, sources, onChange }: {
       </li>;
     })}</ol>
     {sources.length < 40 && <>
-      <label>Elegí una escritura <select value={selected} onChange={(event) => setSelected(event.target.value)}>
-        <option value="">Seleccioná un pasaje</option>
-        {refs.map((ref) => <option key={ref.id} value={ref.id}
-          disabled={sources.some((item) => item.kind === "scripture" && item.reference_id === ref.id)}>{passageLabel(ref)}</option>)}
-      </select></label>
+      <ScripturePicker suggestions={refs} savedIds={sources.flatMap((item) => item.kind === "scripture" ? [item.reference_id] : [])}
+        onAdd={onAdd} onBusyChange={onBusyChange} disabled={disabled} />
       <div className="spiritual-actions">
-        <button type="button" className="feed-action" disabled={!selected} onClick={() => {
-          onChange([...sources, { kind: "scripture", reference_id: Number(selected), note: "" }]);
-          setSelected("");
-        }}>Agregar escritura</button>
-        <button type="button" className="text-button" aria-expanded={addingResource}
+        <button type="button" className="text-button" aria-expanded={addingResource} disabled={disabled}
           onClick={() => { setAddingResource(!addingResource); setSourceError(""); }}>Agregar enlace</button>
       </div>
       {addingResource && <div className="talk-add-resource">
@@ -78,7 +72,7 @@ function TalkSources({ refs, sources, onChange }: {
         <label>Enlace oficial <input inputMode="url" value={resourceUrl}
           onChange={(event) => setResourceUrl(event.target.value)} maxLength={2083} /></label>
         {sourceError && <p className="feedback error" role="alert">{sourceError}</p>}
-        <button type="button" className="feed-action" onClick={addResource}>Añadir a las fuentes</button>
+        <button type="button" className="feed-action" disabled={disabled} onClick={addResource}>Añadir a las fuentes</button>
       </div>}
     </>}
   </aside>;
@@ -89,11 +83,14 @@ function TalkEditor({ talk, refs, onSaved }: { talk?: Talk; refs: Scripture[]; o
     title: talk.title, talk_date: talk.talk_date, thoughts: talk.thoughts, body: talk.body, sources: talk.sources,
   } : emptyDraft);
   const [busy, setBusy] = useState(false);
+  const [addingScripture, setAddingScripture] = useState(false);
+  const [addedReferences, setAddedReferences] = useState<Scripture[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (addingScripture) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -139,21 +136,40 @@ function TalkEditor({ talk, refs, onSaved }: { talk?: Talk; refs: Scripture[]; o
         <label>Discurso <textarea className="talk-body" rows={12} maxLength={30000} value={draft.body}
           onChange={(event) => setDraft({ ...draft, body: event.target.value })} /></label>
       </div>
-      <TalkSources refs={refs} sources={draft.sources} onChange={(sources) => setDraft({ ...draft, sources })} />
+      <TalkSources refs={[...refs, ...addedReferences]} sources={draft.sources}
+        disabled={addingScripture} onBusyChange={setAddingScripture}
+        onChange={(sources) => setDraft((current) => ({ ...current, sources }))}
+        onAdd={(scripture) => {
+          if (!refs.some((item) => item.id === scripture.id)) {
+            setAddedReferences((current) => [...current.filter((item) => item.id !== scripture.id), scripture]);
+          }
+          setDraft((current) => ({
+            ...current, sources: [...current.sources, { kind: "scripture", reference_id: scripture.id, note: "" }],
+          }));
+        }} />
     </fieldset>
     {error && <p className="feedback error" role="alert">{error}</p>}
     {notice && <p className="feedback success" role="status">{notice}</p>}
     <div className="spiritual-actions">
-      <button className="primary-button" disabled={busy}>{busy ? "Guardando…" : "Guardar discurso"}</button>
-      {talk && <button className="text-button" type="button" disabled={busy} onClick={() => void remove()}>Eliminar discurso</button>}
+      <button className="primary-button" disabled={busy || addingScripture}>{busy ? "Guardando…" : "Guardar discurso"}</button>
+      {talk && <button className="text-button" type="button" disabled={busy || addingScripture} onClick={() => void remove()}>Eliminar discurso</button>}
     </div>
   </form>;
 }
 
 function ExistingTalk({ id, refs, onSaved }: { id: string; refs: Scripture[]; onSaved: () => void }) {
-  const load = useCallback((signal: AbortSignal) => getTalk(id, signal), [id]);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const talk = await getTalk(id, signal);
+    const missing = [...new Set(talk.sources.flatMap((source) =>
+      source.kind === "scripture" && !refs.some((item) => item.id === source.reference_id) ? [source.reference_id] : [],
+    ))];
+    const linked = await getScripturesById(missing, signal);
+    return { talk, linked };
+  }, [id, refs]);
   const result = useStudyQuery(load);
-  return <QueryState result={result}>{(talk) => <TalkEditor talk={talk} refs={refs} onSaved={onSaved} />}</QueryState>;
+  return <QueryState result={result}>{({ talk, linked }) =>
+    <TalkEditor talk={talk} refs={[...refs, ...linked]} onSaved={onSaved} />
+  }</QueryState>;
 }
 
 export default function StudyTalks({ selection }: { selection?: string }) {
