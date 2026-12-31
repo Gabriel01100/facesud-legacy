@@ -61,7 +61,7 @@ function linkedVideo(original: string): LinkedVideo | null {
       : /^\/(?:embed|shorts|live)\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];
     if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
     const start = youtubeStart(url);
-    return embed("YouTube", `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1${start ? `&start=${start}` : ""}`);
+    return embed("YouTube", `https://www.youtube-nocookie.com/embed/${id}?autoplay=0&playsinline=1${start ? `&start=${start}` : ""}`);
   }
 
   if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host)) {
@@ -69,18 +69,18 @@ function linkedVideo(original: string): LinkedVideo | null {
     if (!path) return null;
     const hash = path[2] ?? url.searchParams.get("h");
     const privateId = hash && /^[a-zA-Z0-9]+$/.test(hash) ? `&h=${hash}` : "";
-    return embed("Vimeo", `https://player.vimeo.com/video/${path[1]}?autoplay=1&dnt=1${privateId}`);
+    return embed("Vimeo", `https://player.vimeo.com/video/${path[1]}?autoplay=0&dnt=1${privateId}`);
   }
 
   if (["dailymotion.com", "www.dailymotion.com", "dai.ly"].includes(host)) {
     const pattern = host === "dai.ly" ? /^\/([a-zA-Z0-9]+)\/?$/ : /^\/(?:embed\/)?video\/([a-zA-Z0-9]+)\/?$/;
     const id = pattern.exec(url.pathname)?.[1];
-    return id ? embed("Dailymotion", `https://www.dailymotion.com/embed/video/${id}?autoplay=1`) : null;
+    return id ? embed("Dailymotion", `https://www.dailymotion.com/embed/video/${id}?autoplay=0`) : null;
   }
 
   if (["tiktok.com", "www.tiktok.com", "m.tiktok.com"].includes(host)) {
     const id = /^\/@[\w.-]+\/video\/(\d{15,24})\/?$/.exec(url.pathname)?.[1];
-    return id ? embed("TikTok", `https://www.tiktok.com/player/v1/${id}?autoplay=1`) : null;
+    return id ? embed("TikTok", `https://www.tiktok.com/player/v1/${id}?autoplay=0`) : null;
   }
 
   if (url.protocol !== "https:") return null;
