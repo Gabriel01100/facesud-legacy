@@ -396,6 +396,12 @@ Las frecuencias de calendario son `daily`, `weekly`, `weekdays` (lunes=0) o `cus
 - El feed y los perfiles devuelven `video` junto con `images`. `GET /api/v1/social/media/{id}` entrega video privado con soporte de rangos simples (`206` o `416`). Cada consulta revalida la sesión y la visibilidad de la publicación. Las vistas de moderación autorizadas también permiten reproducir el video reportado.
 - `PATCH /api/v1/social/posts/{id}` conserva el video actual por defecto. Acepta `keep_video=false` para quitarlo y `video` para reemplazarlo. Las eliminaciones y los reemplazos reutilizan la limpieza transaccional de archivos.
 
+### Enlaces de video externos
+
+Los enlaces compartidos forman parte del texto de la publicación. El reproductor web reconoce YouTube, Vimeo, Dailymotion, TikTok, la Biblioteca del Evangelio y enlaces HTTPS directos a MP4, WebM u Ogg Video. Se muestra el primer video compatible y todos los enlaces siguen disponibles.
+
+`GET /api/v1/social/video-links/gospel?url=...` requiere sesión y devuelve `src` para páginas oficiales con un video MP4 publicado. Se consulta solo el HTML de la página oficial, con caché breve y sin seguir redirecciones. El navegador reproduce desde el CDN oficial. El servidor no descarga ni retransmite archivos de video externos.
+
 ### Vistos, colecciones públicas y presentación
 
 - `PUT /api/v1/messaging/requests/{id}/messages/read` requiere sesión, CSRF y acceso vigente a la conversación. Recibe hasta 50 `message_ids`. Registra lecturas del destinatario de mensajes de esa conversación. La consulta de mensajes incluye `is_read` y `seen_message_id`, el mensaje propio más reciente que el otro participante vio. Consultar la API por sí solo no marca mensajes como vistos.

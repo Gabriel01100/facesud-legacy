@@ -7,7 +7,7 @@ from pydantic import AwareDatetime, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.dependencies.identity import get_current_session, get_passive_session, require_csrf
 from app.api.post_responses import feed_items, post_response
 from app.api.schemas.posts import (
     FeedResponse, HomeFeedCursor, HomeFeedResponse, PostCreateRequest, PostDraft,
@@ -29,9 +29,26 @@ from app.social.home_feed import list_home_feed
 from app.social.service import (
     SocialRuleError, create_post, delete_own_post, interaction_summaries, list_unit_feed, require_visible_post,
 )
+from app.social.video_links import GospelSourceUnavailable, gospel_video_source
 from app.social.visibility import PostAudience
 
 router = APIRouter(prefix="/api/v1/social", tags=["social"])
+
+
+@router.get("/video-links/gospel")
+def get_gospel_video_source(
+    url: Annotated[str, Query(max_length=2000)],
+    _session: UserSession = Depends(get_passive_session),
+):
+    try:
+        source = gospel_video_source(url)
+    except ValueError:
+        raise HTTPException(422, "Enlace de Biblioteca del Evangelio no válido.") from None
+    except GospelSourceUnavailable:
+        raise HTTPException(503, "No se pudo consultar la Biblioteca del Evangelio.") from None
+    if source is None:
+        raise HTTPException(404, "El enlace no tiene un video disponible para reproducir acá.")
+    return {"src": source}
 
 
 @router.get("/home-feed", response_model=HomeFeedResponse)

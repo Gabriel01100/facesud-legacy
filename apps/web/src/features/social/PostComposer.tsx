@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { apiUrl, authenticatedFetch } from "../../api/client";
 import NavIcon from "../../components/NavIcon";
 import PostVideoPicker from "./PostVideoPicker";
+import { firstLinkedVideo, splitPostLinks } from "./videoLinks";
 import type { Post } from "./types";
 
 export default function PostComposer({ unitId, sectorId, sectorName, onPublished, onDenied }: {
@@ -17,6 +18,8 @@ export default function PostComposer({ unitId, sectorId, sectorName, onPublished
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const linked = firstLinkedVideo(splitPostLinks(body));
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,6 +79,9 @@ export default function PostComposer({ unitId, sectorId, sectorName, onPublished
         placeholder={isHome ? "Escribí una publicación para los miembros de nexud…" : "Escribí una publicación para tu comunidad…"}
         disabled={posting}
       />
+      {linked && <p className="linked-video-draft" role="status">
+        <NavIcon name="video" /> Video de {linked.provider} incluido
+      </p>}
       <div className="post-composer-controls">
         <label className="post-image-picker">
           <span className="post-image-picker-action"><NavIcon name="foto" /> Elegir fotos</span>
