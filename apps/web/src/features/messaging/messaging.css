@@ -171,11 +171,92 @@
   gap: .35rem;
 }
 
-.conversation-voice-draft audio,
-.conversation-voice-player {
+.conversation-voice-draft audio {
   display: block;
   width: min(100%, 16rem);
   max-width: 100%;
   height: 38px;
   margin-block: .25rem;
 }
+
+
+.conversation-messages .conversation-voice-message {
+  box-sizing: border-box;
+  width: min(24rem, 94%);
+  max-width: 94%;
+}
+
+.voice-player-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: .5rem;
+}
+
+.voice-player-controls button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.voice-player-play {
+  background: var(--fs-color-primary);
+  color: var(--fs-color-surface);
+}
+
+.voice-player-play:hover { background: var(--fs-color-primary-hover); }
+
+.voice-player-more {
+  background: transparent;
+  color: var(--fs-color-primary-hover);
+}
+
+.voice-player-more:is(:hover, [aria-expanded="true"]) { background: var(--fs-color-surface); }
+
+.voice-player-timeline {
+  display: grid;
+  min-width: 0;
+  gap: .1rem;
+}
+
+.voice-player-timeline input,
+.voice-player-options input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--fs-color-primary);
+}
+
+.voice-player-timeline input { height: 24px; }
+.voice-player-time { color: var(--fs-color-text-secondary); font-size: .72rem; font-variant-numeric: tabular-nums; }
+
+.voice-player-options:not([hidden]) {
+  display: grid;
+  gap: .55rem;
+  margin-block: .6rem .3rem;
+  padding: .65rem;
+  border: 1px solid var(--fs-color-border);
+  border-radius: var(--fs-radius-md);
+  background: var(--fs-color-surface);
+}
+
+.voice-player-options label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .55rem;
+  font-size: .85rem;
+}
+
+.voice-player-options label.voice-player-mute {
+  grid-template-columns: auto auto;
+  justify-content: start;
+}
+
+.voice-player-options select { justify-self: end; padding: .25rem; }
+.voice-player-options button { justify-self: start; }
