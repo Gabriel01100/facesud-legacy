@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.community.access import share_community
 from app.friends.policy import are_friends
+from app.friends.suggestions import existing_connection, suggestion_signals
 from app.models.comment import Comment
 from app.models.identity import Account, AccountStatus
 from app.models.post import Post
@@ -94,6 +95,20 @@ def directory_profiles(viewer_id: UUID):
         Account.id != viewer_id,
         accounts_can_interact(viewer_id, Account.id),
     )
+
+
+def suggested_people(db: Session, viewer_id: UUID, limit: int):
+    signals = suggestion_signals(viewer_id)
+    query = (
+        directory_profiles(viewer_id)
+        .join(signals, signals.c.account_id == UserProfile.account_id)
+        .where(~existing_connection(viewer_id, UserProfile.account_id))
+        .add_columns(signals.c.mutual_friends, signals.c.related_community)
+        .order_by(signals.c.mutual_friends.desc(), signals.c.related_community.desc(),
+                  UserProfile.username, UserProfile.id)
+        .limit(limit)
+    )
+    return list(db.execute(query))
 
 
 _NAME_DIACRITICS = "ÁÉÍÓÚÜÑáéíóúüñ"
