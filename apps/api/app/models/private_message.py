@@ -32,3 +32,4 @@ class PrivateMessage(Base):
     audio_duration_ms: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notice_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

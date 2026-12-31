@@ -16,6 +16,7 @@ from app.models.media import MediaAsset
 from app.models.post import Post
 from app.models.profile import UserProfile
 from app.models.reaction import Reaction
+from app.notifications.post_activity import notify_community_post, notify_reaction
 from app.safety.policy import accounts_can_interact, blocked_account_ids
 from app.social.visibility import (
     PostAudience, can_access_post_scope, original_personal_audience, personal_post_audience,
@@ -114,7 +115,7 @@ def create_post(
     db: Session, *, author_id: uuid.UUID, body: str, unit_id: uuid.UUID | None = None, audience: PostAudience = "community",
     scripture_id: int | None = None, sector_id: uuid.UUID | None = None, image_only: bool = False,
 ) -> tuple[Post, UserProfile | None]:
-    account = db.scalar(select(Account).where(Account.id == author_id).with_for_update())
+    account = db.scalar(select(Account).where(Account.id == author_id).with_for_update(key_share=True))
     if account is not None and account.posting_restricted:
         raise SocialRuleError("Tu cuenta tiene restringida la publicación de contenido.")
     if account is None or account.status != AccountStatus.ACTIVE:
@@ -133,6 +134,7 @@ def create_post(
                 sector_id=sector_id, image_only=image_only, members_since=func.now() if audience == "members" else None)
     db.add(post)
     db.flush()
+    notify_community_post(db, post)
     profile = db.scalar(select(UserProfile).where(UserProfile.account_id == author_id))
     return post, profile
 
@@ -294,28 +296,18 @@ def delete_own_comment(db: Session, *, comment_id: uuid.UUID, author_id: uuid.UU
 
 
 def add_reaction(db: Session, *, post_id: uuid.UUID, account_id: uuid.UUID) -> None:
-    require_visible_post(db, post_id=post_id, viewer_id=account_id, lock=True)
+    post = require_visible_post(db, post_id=post_id, viewer_id=account_id)
+    if post.author_account_id != account_id:
+        # Match account deletion's account-first lock order before touching the post.
+        db.scalar(select(Account.id).where(Account.id == post.author_account_id).with_for_update(read=True, key_share=True))
+    post = require_visible_post(db, post_id=post_id, viewer_id=account_id, lock=True)
     values = {"post_id": post_id, "account_id": account_id}
-    dialect = db.get_bind().dialect.name
-    if dialect == "postgresql":
-        statement = pg_insert(Reaction).values(**values).on_conflict_do_nothing(
-            index_elements=["post_id", "account_id"]
-        )
-    elif dialect == "sqlite":
-        statement = sqlite_insert(Reaction).values(**values).on_conflict_do_nothing(
-            index_elements=["post_id", "account_id"]
-        )
-    else:
-        existing = db.scalar(
-            select(Reaction).where(
-                Reaction.post_id == post_id, Reaction.account_id == account_id
-            ).with_for_update()
-        )
-        if existing is None:
-            db.add(Reaction(**values))
-            db.flush()
-        return
-    db.execute(statement)
+    insert_reaction = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    reaction_id = db.scalar(insert_reaction(Reaction).values(**values).on_conflict_do_nothing(
+        index_elements=["post_id", "account_id"],
+    ).returning(Reaction.id))
+    if reaction_id is not None:
+        notify_reaction(db, post=post, reaction_id=reaction_id, actor_id=account_id)
 
 
 def remove_reaction(db: Session, *, post_id: uuid.UUID, account_id: uuid.UUID) -> None:

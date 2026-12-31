@@ -20,6 +20,17 @@ function noticeAction(item: Notice): { label: string; action: string; hash: stri
       return { label: `Nueva solicitud de vinculación a ${item.unit_name}`, action: "Revisar solicitudes", hash: "#comunidad/administracion" };
     case "community_accepted":
       return { label: `Aceptaron tu vinculación a ${item.unit_name}`, action: "Ver mis vinculaciones", hash: "#comunidad/vinculaciones" };
+    case "community_rejected":
+      return { label: `Rechazaron tu solicitud de vinculación a ${item.unit_name}`, action: "Ver mis vinculaciones", hash: "#comunidad/vinculaciones" };
+    case "community_needs_info":
+      return { label: `Te pidieron más información para la vinculación a ${item.unit_name}`, action: "Ver solicitud", hash: "#comunidad/vinculaciones" };
+    case "community_post":
+      return { label: `Nueva publicación en ${item.unit_name}`, action: "Ver publicación", hash: `#inicio/publicacion/${item.post_id}` };
+    case "reaction":
+      return { label: "A alguien le gustó tu publicación", action: "Ver publicación", hash: `#inicio/publicacion/${item.post_id}` };
+    case "message":
+      return { label: item.read ? "Mensaje recibido" : "Nuevo mensaje recibido", action: "Abrir conversación",
+        hash: `#mensajes/conversacion/${item.conversation_id}` };
     case "message_request":
       return { label: "Recibiste una solicitud de mensaje", action: "Ver solicitudes", hash: "#mensajes/solicitudes" };
     case "message_accepted":

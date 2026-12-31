@@ -90,6 +90,18 @@ class UnitMembership(Base):
     )
 
 
+class CommunityPostPreference(Base):
+    __tablename__ = "community_post_preferences"
+
+    unit_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("community_organization_units.id", ondelete="CASCADE"), primary_key=True,
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("identity_accounts.id", ondelete="CASCADE"), primary_key=True, index=True,
+    )
+    enabled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class CommunitySector(Base):
     __tablename__ = "community_sectors"
     __table_args__ = (

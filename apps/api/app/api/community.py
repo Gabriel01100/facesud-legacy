@@ -1,12 +1,13 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.community import can_review, require_reviewer
-from app.api.dependencies.identity import get_current_session, require_csrf
+from app.api.dependencies.identity import get_current_session, require_csrf, require_csrf_without_touch
 from app.api.schemas.community import (
     DirectoryMember, SectorDraft, SectorItem, UnitDetails, MembershipReply, MembershipRequestCreate, MembershipResponse, MembershipReviewRequest,
     ReviewQueueItem, UnitCreateRequest, UnitCreatedResponse, UnitResponse,
@@ -14,10 +15,12 @@ from app.api.schemas.community import (
 from app.community.access import has_unit_access
 from app.community.service import (
     CommunityRuleError, DuplicateUnitName, create_unit, get_own_memberships, list_active_units,
-    edit_unit, normalized_name_key, list_review_requests, request_membership, review_membership,
+    edit_unit, leave_unit, normalized_name_key, list_review_requests, post_notifications_enabled, request_membership,
+    review_membership, set_post_notifications,
 )
 from app.community.suggestions import suggested_units
 from app.core.database import db_session
+from app.identity.sessions import touch_session
 from app.models.community import CommunitySector, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus, UserSession
 from app.models.profile import UserProfile
@@ -170,6 +173,39 @@ def update_unit(unit_id: UUID, data: UnitDetails, session: UserSession = Depends
         return _unit(edit_unit(db, unit, **data.model_dump()))
     except DuplicateUnitName as error:
         raise HTTPException(409, str(error)) from None
+
+
+class CommunityPreferences(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    notify_posts: bool
+
+
+@router.get("/units/{unit_id}/preferences", response_model=CommunityPreferences)
+def get_community_preferences(unit_id: UUID, session: UserSession = Depends(get_current_session), db: Session = db_session):
+    try:
+        return CommunityPreferences(notify_posts=post_notifications_enabled(db, session.account_id, unit_id))
+    except CommunityRuleError as exc:
+        raise HTTPException(404, str(exc)) from None
+
+
+@router.put("/units/{unit_id}/preferences", response_model=CommunityPreferences)
+def update_community_preferences(unit_id: UUID, data: CommunityPreferences,
+                                 session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session):
+    try:
+        set_post_notifications(db, session.account_id, unit_id, data.notify_posts)
+        touch_session(db, session)
+    except CommunityRuleError as exc:
+        raise HTTPException(404, str(exc)) from None
+    return data
+
+
+@router.delete("/units/{unit_id}/membership", status_code=204)
+def leave_community(unit_id: UUID, session: UserSession = Depends(require_csrf_without_touch), db: Session = db_session):
+    try:
+        leave_unit(db, session.account_id, unit_id)
+        touch_session(db, session)
+    except CommunityRuleError as exc:
+        raise HTTPException(404, str(exc)) from None
 
 
 @router.get("/units/{unit_id}/members", response_model=list[DirectoryMember])

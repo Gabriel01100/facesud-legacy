@@ -519,6 +519,7 @@ export default function App() {
               showMemberships={"membershipUnit" in view}
               initialMembershipUnit={"membershipUnit" in view ? view.membershipUnit : undefined}
               showAdministration={"showAdministration" in view && view.showAdministration === true}
+              onActivityChanged={refreshActivity}
               onEventPreferencesChange={() => setReminderRevision((revision) => revision + 1)} />}
             {view.id === "mensajes" && !fullChatId &&
               <MessageRequests key={"incomingRequests" in view ? "requests" : "messages"}
