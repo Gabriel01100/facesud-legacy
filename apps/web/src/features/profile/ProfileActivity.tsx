@@ -5,6 +5,7 @@ import PostEditor from "../social/PostEditor";
 import type { Post } from "../social/types";
 import { publicCollectionUrl } from "../spiritual/PublicCollections";
 import PostContent from "../social/PostContent";
+import PostOptions from "../social/PostOptions";
 import { getProfileCollections, getProfilePosts, ProfileUnavailableError } from "./api";
 import type { PostCursor } from "./api";
 import type { ProfileTarget } from "./types";
@@ -109,7 +110,10 @@ export default function ProfileActivity({ target }: { target?: ProfileTarget }) 
             {posts.map((post) => <PostImages key={post.id} post={post} gallery />)}
           </div> : <div className="feed-list">{posts.map((post) => (
             <article key={post.id} className="feed-post">
-              <time className="feed-post-date" dateTime={post.created_at}>{dateFormat.format(new Date(post.created_at))}</time>
+              <header className="feed-post-header">
+                <time className="feed-post-date" dateTime={post.created_at}>{dateFormat.format(new Date(post.created_at))}</time>
+                <PostOptions post={post} onBlocked={() => { window.location.hash = "#inicio"; }} />
+              </header>
               <PostContent post={post}>
                 {post.images.length > 0 && <div className="feed-post-images"><PostImages post={post} /></div>}
               </PostContent>

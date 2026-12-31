@@ -28,9 +28,6 @@ function noticeAction(item: Notice): { label: string; action: string; hash: stri
       return { label: `Nueva publicación en ${item.unit_name}`, action: "Ver publicación", hash: `#inicio/publicacion/${item.post_id}` };
     case "reaction":
       return { label: "A alguien le gustó tu publicación", action: "Ver publicación", hash: `#inicio/publicacion/${item.post_id}` };
-    case "message":
-      return { label: item.read ? "Mensaje recibido" : "Nuevo mensaje recibido", action: "Abrir conversación",
-        hash: `#mensajes/conversacion/${item.conversation_id}` };
     case "message_request":
       return { label: "Recibiste una solicitud de mensaje", action: "Ver solicitudes", hash: "#mensajes/solicitudes" };
     case "message_accepted":

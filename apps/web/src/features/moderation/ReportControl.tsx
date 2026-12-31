@@ -3,7 +3,9 @@ import type { FormEvent } from "react";
 import { reportProfile, reportReasons, sendReport } from "./api";
 import type { ReportReason, ReportTarget } from "./api";
 
-type ReportProps = { kind: ReportTarget; id: string } | { kind: "account"; id: string; source: string };
+type ReportProps = ({ kind: ReportTarget; id: string } | { kind: "account"; id: string; source: string }) & {
+  targetLabel?: string;
+};
 
 const labels = { post: "publicación", comment: "comentario", account: "perfil", image: "imagen", sector: "sector" };
 
@@ -45,7 +47,7 @@ export default function ReportControl(props: ReportProps) {
         onClick={() => { setOpen(!open); setError(""); }}
         disabled={busy}
       >
-        {open ? "Cancelar reporte" : `Reportar ${labels[props.kind]}`}
+        {open ? "Cancelar reporte" : `Reportar ${props.targetLabel ?? labels[props.kind]}`}
       </button>
       {open && (
         <form className="moderation-form" id={formId} onSubmit={(event) => void submit(event)}>

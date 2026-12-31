@@ -4,7 +4,7 @@ const path = "/api/v1/notifications";
 
 export type NoticeKind = "comment" | "community_request" | "community_accepted"
   | "community_rejected" | "community_needs_info" | "community_post" | "reaction"
-  | "message" | "message_request" | "message_accepted" | "friend_request" | "friend_accepted";
+  | "message_request" | "message_accepted" | "friend_request" | "friend_accepted";
 
 export type Notice = {
   id: string;

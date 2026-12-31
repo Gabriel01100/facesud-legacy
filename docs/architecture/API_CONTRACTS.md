@@ -260,7 +260,7 @@ La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Coo
 - `community_request` avisa a los revisores autorizados al crear la solicitud, salvo a su autor. `community_accepted` avisa al solicitante al aprobar la vinculación. Ambos incluyen `unit_name`.
 - `message_request` y `friend_request` avisan al destinatario. `message_accepted` y `friend_accepted` avisan a quien envió la solicitud. `message_accepted` incluye `conversation_id`.
 
-- `reaction` avisa al autor por los Me gusta de otras cuentas. Quitar la reacción retira el aviso. `message` avisa al destinatario de mensajes recibidos en conversaciones con acceso vigente, incluyendo notas de voz. Leer el aviso no equivale al visto del chat.
+- `reaction` avisa al autor por los Me gusta de otras cuentas. Quitar la reacción retira el aviso. Los mensajes recibidos se reflejan en `unread_messages` y se leen desde la conversación.
 - `community_rejected` y `community_needs_info` avisan al titular del resultado o del pedido de información. `community_post` avisa de publicaciones nuevas en unidades donde se activó la preferencia. Las publicaciones propias quedan fuera de ese aviso.
 - `GET /api/v1/notifications` lista avisos del titular, del más reciente al más antiguo. Acepta `limit` de 1 a 50 y el par `before` (fecha con zona horaria) y `before_id`. Devuelve el siguiente par en `next_before` y `next_before_id` si hay más resultados.
 - `PUT /api/v1/notifications/{id}/read` valida origen y CSRF. Devuelve 204 al marcar el aviso como leído o repetir la operación. Devuelve 404 para avisos ajenos o cuyo contenido ya no es visible.

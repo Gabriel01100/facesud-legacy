@@ -1,6 +1,7 @@
 import { identityLabel } from "../profile/identity";
 import HomeScripture from "../spiritual/HomeScripture";
 import PostContent from "./PostContent";
+import PostOptions from "./PostOptions";
 import PostComposer from "./PostComposer";
 import PostEditor from "./PostEditor";
 import type { Author, Post } from "./types";
@@ -357,13 +358,13 @@ function Feed({
                   {unitId && <span className="feed-post-audience"><NavIcon name="candado" /> Comunidad</span>}
                 </div>
                 {post.is_mine && <button className="feed-delete" type="button" onClick={() => void removePost(post.id)} aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>}
+                <PostOptions post={post} onBlocked={onBlocked} />
               </header>
               <PostContent post={post}>
                 {post.images.length > 0 && (
                   <div className="feed-post-images">
                     {post.images.map((image, index) => <div className="feed-image-item" key={image.id}>
                       <PrivateImage {...image} alt={`Foto ${index + 1} de la publicación`} zoomable />
-                      {!post.is_mine && <ReportControl kind="image" id={image.id} />}
                     </div>)}
                   </div>
                 )}
@@ -374,24 +375,25 @@ function Feed({
                   type="button"
                   onClick={() => void toggleReaction(post)}
                   disabled={Boolean(busyPosts[post.id])}
+                  aria-label={`Me gusta, ${post.reaction_count}`}
                   aria-pressed={post.is_reacted}
                 >
-                  <NavIcon name="corazon" /> {post.is_reacted ? "Te gusta" : "Me gusta"} · {post.reaction_count}
+                  <NavIcon name="corazon" /> <span aria-hidden="true">{post.reaction_count}</span>
                 </button>
                 <button
                   className="feed-action"
                   type="button"
                   onClick={() => void toggleComments(post.id)}
+                  aria-label={`Comentarios, ${post.comment_count}`}
                   aria-expanded={Boolean(openComments[post.id])}
                 >
-                  <NavIcon name="mensajes" /> Comentarios · {post.comment_count}
+                  <NavIcon name="mensajes" /> <span aria-hidden="true">{post.comment_count}</span>
                 </button>
-                <ReportControl kind="post" id={post.id} />
-                {post.is_mine ? <PostEditor post={post} onSaved={(updated) => {
+                {post.is_mine && <PostEditor post={post} onSaved={(updated) => {
                   setItems((current) => current.map((item) => item.id === updated.id ? {
                     ...item, body: updated.body, images: updated.images, video: updated.video, updated_at: updated.updated_at,
                   } : item));
-                }} /> : <BlockControl kind="post" id={post.id} onBlocked={onBlocked} />}
+                }} />}
               </footer>
               {openComments[post.id] && (
                 <div className="feed-comments">
