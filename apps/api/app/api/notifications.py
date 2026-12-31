@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -90,11 +90,25 @@ def warnings(session: UserSession = Depends(get_current_session), db: Session = 
     return [{"id": id_, "message": message, "created_at": created_at} for id_, message, created_at in rows]
 
 
+class NotificationReadBatch(BaseModel):
+    notification_ids: list[UUID] = Field(min_length=1, max_length=50)
+
+
+@router.put("/read", status_code=204)
+def read_notifications(
+    data: NotificationReadBatch, session: UserSession = Depends(require_csrf), db: Session = db_session,
+) -> None:
+    mark_read(
+        db, recipient_id=session.account_id, notification_ids=data.notification_ids,
+        can_review_community=can_review(session, db),
+    )
+
+
 @router.put("/{notification_id}/read", status_code=204)
 def read_notification(
     notification_id: UUID, session: UserSession = Depends(require_csrf), db: Session = db_session
 ) -> None:
     if not mark_read(
-        db, recipient_id=session.account_id, notification_id=notification_id, can_review_community=can_review(session, db),
+        db, recipient_id=session.account_id, notification_ids=[notification_id], can_review_community=can_review(session, db),
     ):
         raise HTTPException(status_code=404, detail="Notification not found.")

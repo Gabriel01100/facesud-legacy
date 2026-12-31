@@ -167,3 +167,31 @@ def test_workspace_summary_of_unread_messages_is_private_and_passive(dated_commu
     assert sender.post(f"{url}/messages", json={"body": "Otro"}, headers=sender_headers).status_code == 201
     assert create_block(sender, sender_headers, post_id).status_code == 204
     assert recipient.get(summary_url).json()["unread_messages"] is False
+
+
+
+def test_notification_read_batch_keeps_new_and_other_accounts_notices_unread(dated_community):
+    (sender, recipient, neighbor), (sender_headers, recipient_headers, neighbor_headers), _, _ = dated_community
+    post_id = make_post(recipient, recipient_headers, "Publicación")
+    neighbor_post = make_post(neighbor, neighbor_headers, "Otra publicación")
+    comment_on(sender, sender_headers, post_id)
+    assert sender.post(FRIENDS, json={"kind": "post", "content_id": post_id}, headers=sender_headers).status_code == 204
+    loaded = inbox(recipient)
+    assert {item["kind"] for item in loaded} == {"comment", "friend_request"}
+    comment_on(sender, sender_headers, post_id)
+    comment_on(sender, sender_headers, neighbor_post)
+    foreign, = inbox(neighbor)
+    ids = [item["id"] for item in loaded]
+    payload = {"notification_ids": [*ids, foreign["id"]]}
+    path = f"{INBOX}/read"
+
+    assert recipient.put(path, json=payload, headers=ORIGIN).status_code == 403
+    assert recipient.put(path, json={"notification_ids": []}, headers=recipient_headers).status_code == 422
+    for _ in range(2):
+        assert recipient.put(path, json=payload, headers=recipient_headers).status_code == 204
+    assert {item["id"] for item in inbox(recipient) if item["read"]} == set(ids)
+    assert sum(not item["read"] for item in inbox(recipient)) == 1
+    assert inbox(neighbor) == [foreign]
+    summary = recipient.get(f"{INBOX}/summary").json()
+    assert summary["unread_notifications"] is True
+    assert summary["pending_friend_requests"] is True

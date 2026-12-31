@@ -33,6 +33,19 @@ export async function markNoticeRead(id: string): Promise<boolean> {
 }
 
 
+const readBatchLimit = 50;
+
+export async function markNoticesRead(ids: string[]): Promise<void> {
+  for (let start = 0; start < ids.length; start += readBatchLimit) {
+    const response = await authenticatedFetch(apiUrl(`${path}/read`), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notification_ids: ids.slice(start, start + readBatchLimit) }),
+    });
+    if (!response.ok) throw new Error("No se pudieron marcar las notificaciones como leídas.");
+  }
+}
+
 export type Warning = { id: string; message: string; created_at: string };
 export async function listWarnings(): Promise<Warning[]> {
   const response = await authenticatedFetch(apiUrl(`${path}/warnings`));

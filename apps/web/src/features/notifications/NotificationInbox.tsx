@@ -29,8 +29,8 @@ function noticeAction(item: Notice): { label: string; action: string; hash: stri
   }
 }
 
-export default function NotificationInbox({ onClose, onActivityChanged }: {
-  onClose: () => void; onActivityChanged: () => void;
+export default function NotificationInbox({ onClose, onActivityChanged, onNoticesLoaded }: {
+  onClose: () => void; onActivityChanged: () => void; onNoticesLoaded: (items: Notice[]) => void;
 }) {
   const [warnings, setWarnings] = useState<Warning[]>([]);
   const [warningsError, setWarningsError] = useState(false);
@@ -50,6 +50,7 @@ export default function NotificationInbox({ onClose, onActivityChanged }: {
     }
     void listNotices(request.cursor).then((page) => {
       if (!current) return;
+      onNoticesLoaded(page.items);
       setItems((previous) => request.cursor ? [...previous, ...page.items] : page.items);
       setCursor(page.next_before && page.next_before_id
         ? { before: page.next_before, before_id: page.next_before_id }
@@ -60,7 +61,7 @@ export default function NotificationInbox({ onClose, onActivityChanged }: {
       if (current) setLoading(false);
     });
     return () => { current = false; };
-  }, [request]);
+  }, [request, onNoticesLoaded]);
 
   function loadPage(next?: Cursor) {
     setError("");
