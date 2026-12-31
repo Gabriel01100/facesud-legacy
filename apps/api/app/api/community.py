@@ -176,11 +176,11 @@ def update_unit(unit_id: UUID, data: UnitDetails, session: UserSession = Depends
 def members(unit_id: UUID, offset: int = Query(0, ge=0, le=2_147_483_500), limit: int = Query(25, ge=1, le=50),
             session: UserSession = Depends(get_current_session), db: Session = db_session):
     _active_unit(db, unit_id)
-    rows = db.execute(select(UserProfile.display_name, UserProfile.username).select_from(Account)
+    rows = db.execute(select(UserProfile.visible_name, UserProfile.visible_username).select_from(Account)
         .outerjoin(UserProfile, UserProfile.account_id == Account.id)
         .where(Account.status == AccountStatus.ACTIVE, has_unit_access(Account.id, unit_id),
                accounts_can_interact(session.account_id, Account.id))
-        .order_by(UserProfile.display_name, UserProfile.username, Account.id).offset(offset).limit(limit))
+        .order_by(UserProfile.visible_name, UserProfile.visible_username, Account.id).offset(offset).limit(limit))
     return [DirectoryMember(display_name=name, username=username) for name, username in rows]
 
 

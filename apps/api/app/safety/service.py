@@ -30,7 +30,7 @@ def block_from_content(db: Session, *, owner_id: UUID, kind: TargetKind, target_
 
 def list_blocks(db: Session, *, owner_id: UUID, after: UUID | None, limit: int):
     query = (
-        select(AccountBlock.id, UserProfile.display_name, UserProfile.username)
+        select(AccountBlock.id, UserProfile.visible_name, UserProfile.visible_username)
         .select_from(AccountBlock)
         .outerjoin(
             Account, and_(

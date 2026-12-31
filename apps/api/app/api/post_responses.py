@@ -30,8 +30,8 @@ def post_response(
         is_mine=post.author_account_id == viewer_id,
         author=PostAuthorResponse(
             avatar_url=f"/api/v1/profile/from-content/post/{post.id}/avatar" if has_avatar else None,
-            display_name=profile.display_name if profile and profile.display_name else None,
-            username=profile.username if profile and profile.username else None,
+            display_name=profile.visible_name if profile else None,
+            username=profile.visible_username if profile else None,
         ),
         comment_count=(summary or {}).get("comment_count", 0),
         reaction_count=(summary or {}).get("reaction_count", 0),

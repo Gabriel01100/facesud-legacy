@@ -52,15 +52,17 @@ router = APIRouter(prefix="/api/v1/profile", tags=["profiles"])
 ProfileSource = Literal["post", "comment", "friend", "person"]
 
 
-def _display_profile(profile, avatar_url: str | None, *, show_details: bool = True) -> CommunityProfileResponse:
+def _display_profile(
+    profile, avatar_url: str | None, *, show_details: bool = True, owner: bool = False,
+) -> CommunityProfileResponse:
     details = profile if show_details else None
     mission = None
     if details and details.mission_place and details.mission_start and details.mission_end:
         mission = MissionDetails(place=details.mission_place, start=details.mission_start, end=details.mission_end)
     presentation = PresentationFields.model_validate(details) if details else None
     return CommunityProfileResponse(
-        display_name=profile.display_name if profile else None,
-        username=profile.username if profile else None,
+        display_name=(profile.display_name if owner else profile.visible_name) if profile else None,
+        username=(profile.username if owner else profile.visible_username) if profile else None,
         bio=details.bio if details else None,
         avatar_url=avatar_url,
         calling=details.calling if details else None,
@@ -84,7 +86,8 @@ def _response(profile, account, db: Session) -> ProfileResponse:
     )
     avatar = get_profile_avatar(db, account.id)
     return ProfileResponse(
-        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None).model_dump(),
+        **_display_profile(profile, "/api/v1/profile/me/avatar" if avatar else None, owner=True).model_dump(),
+        identity_display=profile.identity_display if profile else "both",
         account_created_at=account.created_at,
         community_unit=(
             {"name": approved_unit.name, "kind": approved_unit.unit_type.value}
@@ -339,7 +342,7 @@ def people_search(
     avatars = accounts_with_avatar(db, {profile.account_id for profile in page})
     return PeoplePage(
         items=[PersonResult(
-            id=profile.id, display_name=profile.display_name, username=profile.username,
+            id=profile.id, display_name=profile.visible_name, username=profile.visible_username,
             avatar_url=_directory_avatar_url(profile.id) if profile.account_id in avatars else None,
         ) for profile in page],
         next_offset=offset + limit if len(matches) > limit else None,

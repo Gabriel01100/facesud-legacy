@@ -10,9 +10,10 @@ import {
   updateMyProfile,
   uploadMyAvatar,
 } from "./api";
-import { activityLabels, maritalLabels, memberLabels } from "./types";
-import type { MemberLabel, Profile } from "./types";
+import { activityLabels, identityDisplayLabels, maritalLabels, memberLabels } from "./types";
+import type { IdentityDisplay, MemberLabel, Profile } from "./types";
 import { notifyProfileUpdated } from "./events";
+import { visibleIdentity } from "./identity";
 import { toProfileUpdate } from "./form";
 import { getAvatarFileSizeError } from "./avatar-validation";
 
@@ -20,6 +21,7 @@ export default function ProfileEditor() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
+  const [identityDisplay, setIdentityDisplay] = useState<IdentityDisplay>("both");
   const [bio, setBio] = useState("");
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +39,7 @@ export default function ProfileEditor() {
         setProfile(result);
         setDisplayName(result.display_name ?? "");
         setUsername(result.username ?? "");
+        setIdentityDisplay(result.identity_display ?? "both");
         setBio(result.bio ?? "");
         if (result.avatar_url) {
           const blob = await getMyAvatarBlob();
@@ -72,6 +75,7 @@ export default function ProfileEditor() {
       const recommend = data.get("temple_recommend");
       const updated = await updateMyProfile({
         ...toProfileUpdate({ displayName, username, bio }),
+        identity_display: identityDisplay,
         calling: String(data.get("calling") ?? "").trim() || null,
         member_label: data.get("member_label") as MemberLabel,
         mission: place ? { place, start, end } : null,
@@ -85,6 +89,7 @@ export default function ProfileEditor() {
       setProfile(updated);
       setDisplayName(updated.display_name ?? "");
       setUsername(updated.username ?? "");
+      setIdentityDisplay(updated.identity_display ?? "both");
       setBio(updated.bio ?? "");
       notifyProfileUpdated();
       setNotice("Tu perfil se guardó correctamente.");
@@ -141,6 +146,9 @@ export default function ProfileEditor() {
     if (file) void saveAvatar(file);
   }
 
+  const preview = visibleIdentity({
+    display_name: displayName.trim(), username: username.trim().replace(/^@/, ""), identity_display: identityDisplay,
+  });
   const createdAt = profile
     ? new Intl.DateTimeFormat("es-AR", { dateStyle: "long" }).format(new Date(profile.account_created_at))
     : "";
@@ -168,8 +176,8 @@ export default function ProfileEditor() {
               </div>
             )}
             <div>
-              <strong>{displayName || "Tu nombre visible"}</strong>
-              <span>{username ? `@${username}` : "Elegí tu nombre de usuario"}</span>
+              <strong>{preview.name || preview.handle || "Tu perfil"}</strong>
+              {preview.name && preview.handle && <span>{preview.handle}</span>}
             </div>
           </div>
 
@@ -197,6 +205,16 @@ export default function ProfileEditor() {
             <DisplayNameField value={displayName} onChange={setDisplayName} />
 
             <UsernameField value={username} onChange={setUsername} />
+
+            <label htmlFor="profile-identity-display">Cómo aparecés en nexud</label>
+            <select id="profile-identity-display" value={identityDisplay} aria-describedby="profile-identity-hint"
+              onChange={(event) => setIdentityDisplay(event.target.value as IdentityDisplay)}>
+              {Object.entries(identityDisplayLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <p id="profile-identity-hint" className="profile-field-hint">
+              Elegí cómo se muestra tu identidad en tu perfil, publicaciones, comentarios, amistades y chats.
+              Si no cargaste un nombre visible, se muestra tu @usuario.
+            </p>
 
             <label htmlFor="profile-bio">Biografía</label>
             <textarea

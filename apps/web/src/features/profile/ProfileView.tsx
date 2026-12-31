@@ -5,6 +5,7 @@ import PostComposer from "../social/PostComposer";
 import ProfileContactActions from "./ProfileContactActions";
 import ProfileActivity from "./ProfileActivity";
 import { getCommunityProfile, getMyProfile } from "./api";
+import { visibleIdentity } from "./identity";
 import { activityLabels, maritalLabels, memberLabels } from "./types";
 import type { CommunityProfile, Profile, ProfileTarget } from "./types";
 
@@ -30,6 +31,7 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
 
   if (error) return <p className="feedback error" role="alert">{error}</p>;
   if (!profile) return <p role="status">Cargando perfil…</p>;
+  const identity = visibleIdentity(profile);
 
   return (
     <>
@@ -41,8 +43,8 @@ export default function ProfileView({ target }: { target?: ProfileTarget }) {
             </div>
           )}
           <div>
-            <h2 id="community-profile-title">{profile.display_name || (profile.username ? `@${profile.username}` : "Miembro de la comunidad")}</h2>
-            {profile.display_name && profile.username && <span>@{profile.username}</span>}
+            <h2 id="community-profile-title">{identity.name || identity.handle || "Miembro de la comunidad"}</h2>
+            {identity.name && identity.handle && <span>{identity.handle}</span>}
             {!target && <a className="feed-action profile-edit-link" href="#configuracion">Editar perfil</a>}
           </div>
         </header>

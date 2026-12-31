@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 from app.api.schemas.username import Username
 
 
+IdentityDisplay = Literal["name", "username", "both"]
 MemberLabel = Literal["member", "young_man", "jas", "mas"]
 
 
@@ -48,6 +49,7 @@ class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: DisplayName = None
+    identity_display: IdentityDisplay = "both"
     username: Username | None = None
     bio: str | None = Field(default=None, max_length=280)
 
@@ -87,5 +89,6 @@ class CommunityProfileResponse(BaseModel):
 
 
 class ProfileResponse(CommunityProfileResponse):
+    identity_display: IdentityDisplay = "both"
     account_created_at: datetime
     community_unit: dict[str, str] | None = None

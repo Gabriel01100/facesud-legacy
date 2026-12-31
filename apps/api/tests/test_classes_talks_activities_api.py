@@ -47,7 +47,7 @@ def test_class_topics_require_the_exact_sector_and_revocation_takes_effect(accou
     assert primary_member.post(primary, json=draft).status_code == 403
     created = primary_member.post(primary, json=draft, headers=primary_auth)
     assert created.status_code == 201, created.text
-    assert created.json()["is_mine"] and created.json()["author"] == "Persona 1"
+    assert created.json()["is_mine"] and created.json()["author"] == "Persona 1 · @persona1"
     response = primary_member.get(primary)
     assert response.json() == [created.json()]
     assert response.headers["Cache-Control"] == "no-store"
@@ -107,8 +107,8 @@ def test_activity_only_lists_shared_acceptances(accounts, monkeypatch):
     assert member.put(response, json=preference, headers=member_auth).status_code == 200
     assert reviewer.get(calendar).json()[0]["accepted_names"] == []
     shared = member.put(response, json={**preference, "share_attendance": True}, headers=member_auth)
-    assert shared.json()["accepted_names"] == ["Persona 1"]
-    assert reviewer.get(calendar).json()[0]["accepted_names"] == ["Persona 1"]
+    assert shared.json()["accepted_names"] == ["Persona 1 · @persona1"]
+    assert reviewer.get(calendar).json()[0]["accepted_names"] == ["Persona 1 · @persona1"]
     assert outsider.get(calendar).status_code == 404
     assert member.put(response, json={**preference, "attendance": "declined", "share_attendance": True},
                       headers=member_auth).json()["accepted_names"] == []
