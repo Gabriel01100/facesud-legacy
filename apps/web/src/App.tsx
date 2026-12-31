@@ -493,7 +493,7 @@ export default function App() {
             {view.id === "amistades" && <Friendships onActivityChanged={refreshActivity} onClose={() => { window.location.hash = "#inicio"; }} />}
             {view.id === "notificaciones" && <NotificationInbox onActivityChanged={refreshActivity} onNoticesLoaded={rememberNotices}
               onClose={() => { window.location.hash = "#inicio"; }} />}
-            {view.id === "personas" && <PeopleSearch />}
+            {view.id === "personas" && <PeopleSearch onActivityChanged={refreshActivity} />}
             {view.id === "mi-perfil" && <ProfileView key="me" />}
             {view.id === "perfil" && <ProfileView key={`${view.target.kind}/${view.target.id}`} target={view.target} />}
             {view.id === "inicio" && ("postId" in view

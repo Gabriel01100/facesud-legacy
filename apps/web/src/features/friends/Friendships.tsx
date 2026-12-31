@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLiveInbox } from "../home/useLiveInbox";
 import { changeFriendship, getConnections } from "./api";
+import FriendSuggestions from "./FriendSuggestions";
 
 const stateLabel = { accepted: "Amistad aceptada", incoming: "Solicitud recibida", outgoing: "Solicitud enviada" };
 const removeLabel = { accepted: "Eliminar amistad", incoming: "Rechazar", outgoing: "Cancelar solicitud" };
@@ -15,7 +16,8 @@ export default function Friendships({ onClose, onActivityChanged }: {
 }) {
   const [changing, setChanging] = useState(false);
   const [actionError, setActionError] = useState("");
-  const { items, next, error, loading, loadingMore, loadMore, updateItems } =
+  const [suggestionsRevision, setSuggestionsRevision] = useState(0);
+  const { items, next, error, loading, loadingMore, loadMore, refresh, updateItems } =
     useLiveInbox("friends", loadConnections, changing);
   const busy = changing || loadingMore;
 
@@ -25,6 +27,7 @@ export default function Friendships({ onClose, onActivityChanged }: {
     try {
       await changeFriendship(id, action);
       onActivityChanged();
+      setSuggestionsRevision((current) => current + 1);
       updateItems((current) => action === "remove"
         ? current.filter((item) => item.id !== id)
         : current.map((item) => item.id === id ? { ...item, state: "accepted" } : item));
@@ -71,6 +74,10 @@ export default function Friendships({ onClose, onActivityChanged }: {
         })}
       </ul>
       {next && <button className="feed-action" type="button" disabled={busy} onClick={() => void loadMore()}>Ver más</button>}
+      <FriendSuggestions revision={suggestionsRevision} onRequestSent={() => {
+        refresh();
+        onActivityChanged();
+      }} />
     </section>
   );
 }

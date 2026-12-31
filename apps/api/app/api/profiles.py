@@ -42,7 +42,7 @@ from app.profiles.avatar_service import (
 )
 from app.profiles.service import (
     directory_profiles, get_community_profile, get_profile_for_owner, people_search_history, search_people,
-    update_people_search_history, update_profile_for_owner,
+    suggested_people, update_people_search_history, update_profile_for_owner,
 )
 from app.social.content import TargetKind, visible_content_author
 from app.social.service import SocialRuleError, list_profile_posts
@@ -325,9 +325,35 @@ class PersonResult(BaseModel):
     avatar_url: str | None
 
 
+class PersonSuggestion(PersonResult):
+    mutual_friends: bool
+    related_community: bool
+
+
 class PeoplePage(BaseModel):
     items: list[PersonResult]
     next_offset: int | None
+
+
+def _person_result(profile: UserProfile, avatars: set[UUID]) -> PersonResult:
+    return PersonResult(
+        id=profile.id, display_name=profile.visible_name, username=profile.visible_username,
+        avatar_url=_directory_avatar_url(profile.id) if profile.account_id in avatars else None,
+    )
+
+
+@router.get("/people/suggestions", response_model=list[PersonSuggestion])
+def people_suggestions(
+    limit: int = Query(6, ge=1, le=20), session: UserSession = Depends(get_current_session),
+    db: Session = db_session,
+):
+    matches = suggested_people(db, session.account_id, limit)
+    avatars = accounts_with_avatar(db, {profile.account_id for profile, _, _ in matches})
+    return [
+        PersonSuggestion(**_person_result(profile, avatars).model_dump(),
+                         mutual_friends=bool(mutual), related_community=bool(related))
+        for profile, mutual, related in matches
+    ]
 
 
 @router.post("/people/search", response_model=PeoplePage)
@@ -341,10 +367,7 @@ def people_search(
     page = matches[:limit]
     avatars = accounts_with_avatar(db, {profile.account_id for profile in page})
     return PeoplePage(
-        items=[PersonResult(
-            id=profile.id, display_name=profile.visible_name, username=profile.visible_username,
-            avatar_url=_directory_avatar_url(profile.id) if profile.account_id in avatars else None,
-        ) for profile in page],
+        items=[_person_result(profile, avatars) for profile in page],
         next_offset=offset + limit if len(matches) > limit else None,
     )
 

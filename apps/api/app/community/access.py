@@ -1,4 +1,4 @@
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, union
 from sqlalchemy.orm import aliased
 
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
@@ -55,3 +55,19 @@ def share_community(account_id, other_id):
         .correlate_except(OrganizationUnit)
         .exists()
     )
+
+
+
+def related_member_ids(account_id):
+    """Accounts whose approved memberships overlap the viewer's active unit hierarchy."""
+    paths = approved_unit_paths([account_id]).cte()
+    units = union(
+        select(paths.c.unit_id),
+        select(paths.c.parent_id).where(paths.c.parent_id.is_not(None)),
+        select(paths.c.grandparent_id).where(paths.c.grandparent_id.is_not(None)),
+    ).cte()
+    unit_ids = select(units.c.unit_id)
+    memberships, direct, parent, grandparent = _approved_paths()
+    return memberships.with_only_columns(UnitMembership.account_id).where(
+        or_(direct.id.in_(unit_ids), parent.id.in_(unit_ids), grandparent.id.in_(unit_ids)),
+    ).distinct()

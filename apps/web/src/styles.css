@@ -2055,3 +2055,34 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
 .scripture-custom-fields > button {
   align-self: end;
 }
+
+.friend-suggestions {
+  margin-block-start: 1.5rem;
+}
+
+.friend-suggestion-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  list-style: none;
+}
+
+.friend-suggestion-card {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.friend-suggestion-card > p {
+  margin: 0;
+  color: var(--fs-color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.friend-suggestion-card .feed-action {
+  justify-self: start;
+}
