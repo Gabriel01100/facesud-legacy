@@ -16,11 +16,11 @@ class MediaStorageError(Exception):
 class MediaStorage(Protocol):
     def put(self, key: str, content: bytes, content_type: str) -> None: ...
     def get(self, key: str) -> bytes: ...
-    def open_video(self, key: str, start: int, end: int) -> BinaryIO: ...
+    def open_range(self, key: str, start: int, end: int) -> BinaryIO: ...
     def delete(self, key: str) -> None: ...
 
 
-_KEY_PATTERN = re.compile(r"^[0-9a-f]{32}\.(?:webp|mp4)$")
+_KEY_PATTERN = re.compile(r"^[0-9a-f]{32}\.(?:webp|mp4|m4a)$")
 
 
 def _validate_key(key: str) -> None:
@@ -63,7 +63,7 @@ class LocalMediaStorage:
         except OSError as exc:
             raise MediaStorageError("Media could not be read.") from exc
 
-    def open_video(self, key: str, start: int, end: int) -> BinaryIO:
+    def open_range(self, key: str, start: int, end: int) -> BinaryIO:
         try:
             source = self._path(key).open("rb")
             try:
@@ -121,7 +121,7 @@ class S3MediaStorage:
         except Exception as exc:
             raise MediaStorageError("Media object not found.") from exc
 
-    def open_video(self, key: str, start: int, end: int) -> BinaryIO:
+    def open_range(self, key: str, start: int, end: int) -> BinaryIO:
         _validate_key(key)
         try:
             return self.client.get_object(Bucket=self.bucket, Key=key, Range=f"bytes={start}-{end}")["Body"]

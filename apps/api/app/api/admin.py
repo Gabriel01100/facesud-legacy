@@ -23,7 +23,7 @@ from app.core.database import check_database, db_session
 from app.api.schemas.scripture import ScriptureItem
 from app.identity.account_management import erase_account, lock_account, validate_current_password
 from app.identity.rate_limit import consume_admin_attempt, consume_password_change_attempt
-from app.media.account_cleanup import purge_after_account_deletion
+from app.media.account_cleanup import purge_after_media_deletion
 from app.media.service import MediaRuleError, review_post_asset
 from app.media.storage import MediaStorage, MediaStorageError, get_media_storage
 from app.models.comment import Comment
@@ -179,7 +179,7 @@ def account_action(account_id: UUID, draft: AccountAction, session: UserSession 
         raise HTTPException(403, "Esta acción requiere superadministración.")
     target = service.manage_account(db, session.account_id, account_id, draft)
     if draft.action == "delete":
-        purge_after_account_deletion(db, storage, erase_account(db, target))
+        purge_after_media_deletion(db, storage, erase_account(db, target))
 
 
 @router.get("/verifications")

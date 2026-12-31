@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import NavIcon from "../../components/NavIcon";
+import VoiceNoteComposer from "./VoiceNoteComposer";
 
 const emojiChoices = [
   ["😀", "Sonrisa"], ["😊", "Feliz"], ["😂", "Risa con lágrimas"], ["🥹", "Emoción"],
@@ -12,11 +13,12 @@ const emojiChoices = [
 ] as const;
 const maxMessageLength = 2000;
 
-export default function MessageComposer({ draft, busy, onChange, onSubmit }: {
+export default function MessageComposer({ draft, busy, onChange, onSubmit, onSendVoice }: {
   draft: string;
   busy: boolean;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSendVoice: (audio: Blob) => Promise<boolean>;
 }) {
   const inputId = useId();
   const pickerTitleId = useId();
@@ -55,6 +57,7 @@ export default function MessageComposer({ draft, busy, onChange, onSubmit }: {
           title="Agregar emoji" aria-haspopup="dialog" disabled={busy} onClick={openPicker}>
           <NavIcon name="emoji" />
         </button>
+        <VoiceNoteComposer busy={busy} onSend={onSendVoice} />
         <button type="submit" disabled={busy || !draft.trim()}>Enviar</button>
       </form>
       <dialog ref={picker} className="conversation-emoji-picker" aria-labelledby={pickerTitleId}>

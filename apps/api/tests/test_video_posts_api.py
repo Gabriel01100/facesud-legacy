@@ -17,7 +17,7 @@ SOCIAL = "/api/v1/social"
 
 
 class VideoStorage(MemoryStorage):
-    def open_video(self, key, start, end):
+    def open_range(self, key, start, end):
         return BytesIO(self.objects[key][start:end + 1])
 
 
@@ -148,5 +148,5 @@ def test_s3_video_read_passes_the_requested_range(monkeypatch):
     monkeypatch.setattr("app.media.storage.settings.media_s3_bucket", "private-media")
     monkeypatch.setattr("app.media.storage.settings.media_s3_access_key_id", "test-key")
     monkeypatch.setattr("app.media.storage.settings.media_s3_secret_access_key", "test-secret")
-    with S3MediaStorage().open_video(f"{'1' * 32}.mp4", 7, 12) as body:
+    with S3MediaStorage().open_range(f"{'1' * 32}.mp4", 7, 12) as body:
         assert body.read() == b"sample"

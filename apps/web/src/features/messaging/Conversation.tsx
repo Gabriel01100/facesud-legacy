@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { getMessages, markMessagesRead, sendMessage } from "./api";
+import { apiUrl } from "../../api/client";
+import { getMessages, markMessagesRead, sendMessage, sendVoiceMessage } from "./api";
 import type { Message, MessageRequest } from "./api";
 import { conversationName } from "./ConversationIdentity";
 import MessageComposer from "./MessageComposer";
@@ -171,26 +172,34 @@ export default function Conversation({ request, compact, onUnavailable, onActivi
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!draft.trim() || busy || accessLost.current) return;
-    const sentDraft = draft;
+  async function send(deliver: () => Promise<Message | null>) {
+    if (busy || accessLost.current) return false;
     setBusy(true);
     setError("");
     try {
-      const message = await sendMessage(request.id, sentDraft);
-      if (accessLost.current) return;
+      const message = await deliver();
+      if (accessLost.current) return false;
       if (!message) {
         markUnavailable();
-        return;
+        return false;
       }
       followBottom.current = true;
       setItems((current) => mergeMessages(current, [message]));
-      setDraft((current) => current === sentDraft ? "" : current);
-    } catch {
-      setError("No se pudo enviar el mensaje.");
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo enviar el mensaje.");
+      return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    const sentDraft = draft;
+    if (await send(() => sendMessage(request.id, sentDraft))) {
+      setDraft((current) => current === sentDraft ? "" : current);
     }
   }
 
@@ -211,13 +220,17 @@ export default function Conversation({ request, compact, onUnavailable, onActivi
           <li key={item.id} data-unread={!item.is_mine && !item.is_read ? item.id : undefined}
             className={item.is_mine ? "conversation-own" : undefined}>
             <span className="sr-only">{item.is_mine ? "Vos" : title}</span>
-            <p>{item.body}</p>
+            {item.audio
+              ? <audio className="conversation-voice-player" controls preload="none"
+                  src={apiUrl(item.audio.url)} aria-label={item.is_mine ? "Tu nota de voz" : `Nota de voz de ${title}`} />
+              : <p>{item.body}</p>}
             <MessageTime value={item.created_at} />
             {item.is_mine && item.id === seenId && <span className="conversation-seen">Visto</span>}
           </li>
         ))}
       </ol>
-      <MessageComposer draft={draft} busy={busy} onChange={setDraft} onSubmit={(event) => void submit(event)} />
+      <MessageComposer draft={draft} busy={busy} onChange={setDraft} onSubmit={(event) => void submit(event)}
+        onSendVoice={(audio) => send(() => sendVoiceMessage(request.id, audio))} />
     </div>
   );
 }

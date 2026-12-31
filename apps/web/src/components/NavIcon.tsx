@@ -9,6 +9,7 @@ const icons = {
   guardar: "M6 4h12v17l-6-4-6 4z",
   compartir: "M8 11l8-5 M8 13l8 5 M8 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0z M22 4a3 3 0 1 0-6 0 3 3 0 0 0 6 0z M22 20a3 3 0 1 0-6 0 3 3 0 0 0 6 0z",
   foto: "M3 5h18v14H3z M3 16l5-4 4 3 3-2 6 4 M16 9h.01",
+  microfono: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3 M9 22h6",
   video: "M3 6h12v12H3z M15 10l6-4v12l-6-4",
   corazon: "M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7z",
   candado: "M6 10h12v10H6z M8 10V7a4 4 0 1 1 8 0v3 M12 14v2",
