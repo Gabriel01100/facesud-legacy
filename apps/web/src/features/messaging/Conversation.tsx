@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { apiUrl } from "../../api/client";
 import { getMessages, markMessagesRead, sendMessage, sendVoiceMessage } from "./api";
 import type { Message, MessageRequest } from "./api";
 import { conversationName } from "./ConversationIdentity";
 import MessageComposer from "./MessageComposer";
+import VoiceNotePlayer from "./VoiceNotePlayer";
 
 const hourFormat = new Intl.DateTimeFormat("es-AR", { timeStyle: "short" });
 const dayFormat = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
@@ -218,11 +218,11 @@ export default function Conversation({ request, compact, onUnavailable, onActivi
         }}>
         {items.map((item) => (
           <li key={item.id} data-unread={!item.is_mine && !item.is_read ? item.id : undefined}
-            className={item.is_mine ? "conversation-own" : undefined}>
+            className={`${item.is_mine ? "conversation-own" : ""} ${item.audio ? "conversation-voice-message" : ""}`.trim()}>
             <span className="sr-only">{item.is_mine ? "Vos" : title}</span>
             {item.audio
-              ? <audio className="conversation-voice-player" controls preload="none"
-                  src={apiUrl(item.audio.url)} aria-label={item.is_mine ? "Tu nota de voz" : `Nota de voz de ${title}`} />
+              ? <VoiceNotePlayer url={item.audio.url} durationMs={item.audio.duration_ms}
+                  label={item.is_mine ? "Tu nota de voz" : `Nota de voz de ${title}`} />
               : <p>{item.body}</p>}
             <MessageTime value={item.created_at} />
             {item.is_mine && item.id === seenId && <span className="conversation-seen">Visto</span>}

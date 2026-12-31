@@ -56,7 +56,7 @@ El feed consulta cambios de comentarios y reacciones cada cinco segundos en una 
 
 Los indicadores de notificaciones, amistades y mensajes se actualizan cada 12 segundos. La bandeja abierta vuelve a consultar las páginas cargadas, con un intervalo proporcional a la cantidad de páginas. Los chats abiertos consultan mensajes nuevos en segundo plano. El panel de Inicio consulta las amistades conectadas cada 20 segundos. Las consultas periódicas se pausan mientras la pestaña está oculta y se reanudan al volver. Las bandejas conservan la última lista cargada si una consulta posterior falla.
 
-El chat grande y el compacto comparten el grabador de notas de voz. El permiso del micrófono se solicita al pulsar Grabar audio. La vista previa es local y requiere confirmar el envío. El reproductor consulta el archivo privado al reproducirlo.
+El chat grande y el compacto comparten el grabador de notas de voz. El permiso del micrófono se solicita al pulsar Grabar audio. La vista previa es local y requiere confirmar el envío. El reproductor consulta el archivo privado al reproducirlo. Las notas enviadas muestran reproducción y posición en la tarjeta. El menú de tres puntos reúne velocidad, volumen, silencio y descarga.
 
 Amistades y Buscar personas comparten las sugerencias de amigos. Cada tarjeta abre el perfil del directorio y permite enviar una solicitud mediante la operación de contacto existente. La tarjeta se retira cuando ya existe una relación o solicitud con esa cuenta.
 
