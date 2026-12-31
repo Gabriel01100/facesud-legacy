@@ -11,6 +11,8 @@ from app.models.base import Base
 class RequestNoticeKind(StrEnum):
     COMMUNITY_REQUEST = "community_request"
     COMMUNITY_ACCEPTED = "community_accepted"
+    COMMUNITY_REJECTED = "community_rejected"
+    COMMUNITY_NEEDS_INFO = "community_needs_info"
     MESSAGE_REQUEST = "message_request"
     MESSAGE_ACCEPTED = "message_accepted"
     FRIEND_REQUEST = "friend_request"

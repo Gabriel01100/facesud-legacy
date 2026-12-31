@@ -11,6 +11,7 @@ from app.admin.schemas import AccountAction, ChangeRole, ReportAction, Verificat
 from app.community.service import review_membership
 from app.core.config import settings
 from app.identity.account_management import lock_account, suspend_account
+from app.models.request_notification import RequestNoticeKind, RequestNotification
 from app.models.admin import AdminAssignment
 from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus, UserSession
@@ -100,8 +101,12 @@ def decide_verification(db: Session, actor_id: UUID, request_id: UUID, draft: Ve
         unit = db.get(OrganizationUnit, record.unit_id)
         if record.status != MembershipStatus.PENDING or unit is None or unit.status != UnitStatus.ACTIVE:
             raise AdminRuleError(409, "La solicitud ya no está pendiente en una comunidad activa.")
+        new_follow_up = record.review_stage != "needs_info" or record.follow_up != draft.reason
         record.review_stage = draft.action
         if draft.action == "needs_info":
+            if new_follow_up:
+                db.add(RequestNotification(recipient_id=record.account_id, kind=RequestNoticeKind.COMMUNITY_NEEDS_INFO,
+                                           membership_id=record.id))
             record.follow_up = draft.reason
             record.follow_up_reply = None
     record_event(db, actor_id, f"verification_{draft.action}", "verification", request_id,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import UnitActivity from "./UnitActivity";
 import UnitEditor from "./UnitEditor";
+import CommunitySettings from "./CommunitySettings";
 import CommunityDirectory from "./CommunityDirectory";
 import { unitLabel } from "./api";
 import type { Unit } from "./api";
@@ -19,11 +20,11 @@ async function readError(response: Response): Promise<string> {
   return body?.detail ?? "No se pudo completar la operación.";
 }
 
-export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, initialMembershipUnit, showAdministration, onEventPreferencesChange }: {
+export default function CommunityWorkspace({ initialUnit, initialSector, showEvents, showMemberships, initialMembershipUnit, showAdministration, onEventPreferencesChange, onActivityChanged }: {
   initialUnit?: string; initialSector?: string; showEvents: boolean; showMemberships: boolean; initialMembershipUnit?: string;
-  showAdministration: boolean; onEventPreferencesChange: () => void;
+  showAdministration: boolean; onEventPreferencesChange: () => void; onActivityChanged: () => void;
 }) {
-  const [section, setSection] = useState<"feed" | "events" | "classes" | "memberships" | "directory" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
+  const [section, setSection] = useState<"feed" | "events" | "classes" | "memberships" | "directory" | "settings" | "admin">(showAdministration ? "admin" : showMemberships ? "memberships" : showEvents ? "events" : "feed");
   const [units, setUnits] = useState<Unit[]>([]);
   const [accessibleUnits, setAccessibleUnits] = useState<Unit[]>();
   const [feedUnit, setFeedUnit] = useState(initialUnit ?? "");
@@ -130,6 +131,18 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
     }), decision === "approved" ? "Vinculación aprobada administrativamente." : "Solicitud rechazada.");
   }
 
+  function leave(unit: Unit) {
+    if (!window.confirm(`¿Querés dejar ${unit.name}? Para recuperar tu vinculación directa vas a tener que solicitarla de nuevo.`)) return;
+    void perform(() => authenticatedFetch(apiUrl(`/api/v1/community/units/${unit.id}/membership`), {
+      method: "DELETE",
+    }), async () => {
+      onActivityChanged();
+      onEventPreferencesChange();
+      return `Dejaste ${unit.name}.`;
+    });
+  }
+
+  const settingsUnit = accessibleUnits?.find((unit) => unit.id === feedUnit);
   const selectedUnitAvailable = units.some((unit) => unit.id === selectedUnit);
   return (
     <>
@@ -139,6 +152,8 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
         <button className="feed-action" type="button" aria-pressed={section === "classes"} onClick={() => setSection("classes")}>Temas de clase</button>
         <button className="feed-action" type="button" aria-pressed={section === "memberships"} onClick={() => setSection("memberships")}>Mis vinculaciones</button>
         <button className="feed-action" type="button" aria-pressed={section === "directory"} onClick={() => setSection("directory")}>Ver miembros</button>
+        <button className="feed-action" type="button" aria-pressed={section === "settings"}
+          onClick={() => setSection("settings")}>Configuración</button>
         {reviewerMode && <button className="feed-action" type="button" aria-pressed={section === "admin"} onClick={() => setSection("admin")}>Administración</button>}
       </nav>
       {error && <div className="feedback error" role="alert">{error}</div>}
@@ -156,6 +171,21 @@ export default function CommunityWorkspace({ initialUnit, initialSector, showEve
       ) : (
         <p className="feed-state">Para acceder a esta sección, solicitá una vinculación en <button className="feed-action" type="button" onClick={() => setSection("memberships")}>Mis vinculaciones</button>.</p>
       ))}
+      {section === "settings" && <section className="workspace-panel community-workspace" aria-labelledby="community-settings-title">
+        <h2 id="community-settings-title">Configuración de comunidad</h2>
+        {!accessibleUnits ? (!error && <p role="status">Cargando comunidades…</p>) : settingsUnit ? <>
+          <div className="community-feed-picker">
+            <label htmlFor="community-settings-unit">Comunidad</label>
+            <select id="community-settings-unit" value={settingsUnit.id} disabled={busy}
+              onChange={(event) => setFeedUnit(event.currentTarget.value)}>
+              {accessibleUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel[unit.unit_type]} · {unit.name}</option>)}
+            </select>
+          </div>
+          <CommunitySettings key={settingsUnit.id} unit={settingsUnit} leaving={busy}
+            canLeave={memberships.some((item) => item.status === "approved" && item.unit.id === settingsUnit.id)}
+            onLeave={() => leave(settingsUnit)} onActivityChanged={onActivityChanged} />
+        </> : <p>Todavía no tenés comunidades para configurar.</p>}
+      </section>}
       {section === "directory" && <CommunityDirectory units={units} defaultId={feedUnit} />}
       {section === "memberships" && (
         <section className="workspace-panel community-workspace" aria-labelledby="community-title">

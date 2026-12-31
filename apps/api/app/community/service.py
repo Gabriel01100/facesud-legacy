@@ -2,13 +2,14 @@ import unicodedata
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.admin.audit import record_event
+from app.community.access import has_unit_access
 from app.core.config import settings
-from app.models.community import MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
+from app.models.community import CommunityPostPreference, MembershipStatus, OrganizationUnit, UnitMembership, UnitStatus
 from app.models.identity import Account, AccountStatus
 from app.models.request_notification import RequestNoticeKind, RequestNotification
 
@@ -109,6 +110,38 @@ def request_membership(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -
     return request
 
 
+def post_notifications_enabled(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -> bool:
+    if not db.scalar(select(has_unit_access(account_id, unit_id))):
+        raise CommunityRuleError("Comunidad no disponible.")
+    return db.get(CommunityPostPreference, (unit_id, account_id)) is not None
+
+
+def set_post_notifications(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID, enabled: bool) -> None:
+    _lock_active_account(db, account_id)
+    current = post_notifications_enabled(db, account_id, unit_id)
+    if enabled and not current:
+        db.add(CommunityPostPreference(unit_id=unit_id, account_id=account_id, enabled_at=datetime.now(timezone.utc)))
+    if current and not enabled:
+        db.execute(delete(CommunityPostPreference).filter_by(unit_id=unit_id, account_id=account_id))
+
+
+def leave_unit(db: Session, account_id: uuid.UUID, unit_id: uuid.UUID) -> None:
+    _lock_active_account(db, account_id)
+    membership = db.scalar(select(UnitMembership).where(
+        UnitMembership.account_id == account_id, UnitMembership.unit_id == unit_id,
+        UnitMembership.status == MembershipStatus.APPROVED,
+    ).with_for_update())
+    if membership is None:
+        raise CommunityRuleError("No tenés una vinculación directa para dejar esta comunidad.")
+    membership.status = MembershipStatus.REVOKED
+    db.flush()
+    db.execute(delete(CommunityPostPreference).where(
+        CommunityPostPreference.account_id == account_id,
+        or_(CommunityPostPreference.unit_id == unit_id,
+            ~has_unit_access(account_id, CommunityPostPreference.unit_id)),
+    ))
+
+
 def get_own_memberships(db: Session, account_id: uuid.UUID) -> list[tuple[UnitMembership, OrganizationUnit]]:
     rows = db.execute(
         select(UnitMembership, OrganizationUnit)
@@ -166,10 +199,9 @@ def review_membership(
     request.review_note = note.strip() if note and note.strip() else None
     record_event(db, reviewer_id, f"verification_{decision.value}", "verification", request.id,
                  reason=request.review_note)
-    if decision == MembershipStatus.APPROVED:
-        db.add(RequestNotification(
-            recipient_id=request.account_id, kind=RequestNoticeKind.COMMUNITY_ACCEPTED, membership_id=request.id,
-        ))
+    decision_kind = (RequestNoticeKind.COMMUNITY_ACCEPTED if decision == MembershipStatus.APPROVED
+                     else RequestNoticeKind.COMMUNITY_REJECTED)
+    db.add(RequestNotification(recipient_id=request.account_id, kind=decision_kind, membership_id=request.id))
     db.flush()
     return request
 

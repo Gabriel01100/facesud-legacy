@@ -63,6 +63,8 @@ Las convenciones del cliente se detallan en [FRONTEND_GUIDELINES.md](FRONTEND_GU
 
 Trust & Safety administra los reportes y guarda sus resoluciones. Social valida que el contenido se pueda reportar y aplica el ocultamiento. Media verifica la visibilidad de las imágenes consultando a Social. La resolución y el ocultamiento se guardan juntos en una transacción PostgreSQL. La cola muestra el contenido actual, incluidas las imágenes de las publicaciones reportadas mediante rutas de revisión privadas. La identidad de quien reportó se mantiene en el registro interno.
 
+Notifications registra reacciones y distribuye avisos de publicaciones a las cuentas suscritas a cada comunidad mediante una inserción por conjunto en la misma transacción de Social. El buzón unifica esa actividad con solicitudes, comentarios y mensajes. La lectura de un aviso de mensaje se registra por separado del visto de la conversación. Al salir de una unidad se revoca la vinculación y se vuelven a evaluar las preferencias y el acceso heredado.
+
 Trust & Safety también administra los bloqueos voluntarios entre cuentas. Social aplica un predicado bilateral de visibilidad antes de paginar o contar interacciones. Media aplica esa política mediante la comprobación compartida de visibilidad de publicaciones. El bloqueo se mantiene aunque cambie la vinculación comunitaria y su titular puede quitarlo desde su sesión.
 
 ## Notificaciones internas

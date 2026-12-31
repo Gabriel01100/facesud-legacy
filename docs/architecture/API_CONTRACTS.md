@@ -260,6 +260,8 @@ La bandeja requiere sesión vigente y usa `Cache-Control: no-store` y `Vary: Coo
 - `community_request` avisa a los revisores autorizados al crear la solicitud, salvo a su autor. `community_accepted` avisa al solicitante al aprobar la vinculación. Ambos incluyen `unit_name`.
 - `message_request` y `friend_request` avisan al destinatario. `message_accepted` y `friend_accepted` avisan a quien envió la solicitud. `message_accepted` incluye `conversation_id`.
 
+- `reaction` avisa al autor por los Me gusta de otras cuentas. Quitar la reacción retira el aviso. `message` avisa al destinatario de mensajes recibidos en conversaciones con acceso vigente, incluyendo notas de voz. Leer el aviso no equivale al visto del chat.
+- `community_rejected` y `community_needs_info` avisan al titular del resultado o del pedido de información. `community_post` avisa de publicaciones nuevas en unidades donde se activó la preferencia. Las publicaciones propias quedan fuera de ese aviso.
 - `GET /api/v1/notifications` lista avisos del titular, del más reciente al más antiguo. Acepta `limit` de 1 a 50 y el par `before` (fecha con zona horaria) y `before_id`. Devuelve el siguiente par en `next_before` y `next_before_id` si hay más resultados.
 - `PUT /api/v1/notifications/{id}/read` valida origen y CSRF. Devuelve 204 al marcar el aviso como leído o repetir la operación. Devuelve 404 para avisos ajenos o cuyo contenido ya no es visible.
 - `GET /api/v1/social/posts/{post_id}` devuelve una publicación con el mismo formato y reglas de visibilidad que el feed. Devuelve 404 si queda fuera de alcance.
@@ -269,6 +271,8 @@ La bandeja omite avisos de solicitudes que dejaron de estar pendientes o cuyo de
 ## Selección de comunidad y amistades
 
 - `GET /api/v1/community/access` devuelve el permiso de revisión de la sesión. La web solo consulta la cola con ese permiso.
+- `GET` y `PUT /api/v1/community/units/{unit_id}/preferences` consultan o guardan `notify_posts` para la cuenta autenticada, con acceso directo o heredado vigente. La preferencia está desactivada por defecto. Activarla aplica a publicaciones nuevas de esa unidad.
+- `DELETE /api/v1/community/units/{unit_id}/membership` revoca la vinculación directa del titular y devuelve 204. Limpia los avisos de la unidad y las preferencias de unidades que pierden acceso. El acceso que deriva de otras vinculaciones aprobadas sigue vigente. Recuperar la vinculación directa requiere una solicitud nueva.
 - `GET /api/v1/community/units/me` devuelve todas las unidades con vinculación aprobada y sus unidades superiores activas, sin duplicados.
 - `GET /api/v1/social/feed?unit_id={id}` devuelve publicaciones de esa unidad. Sin selector usa la unidad vinculada. Con `friends_only=true` el feed devuelve publicaciones personales propias y de amistades aceptadas. Una publicación personal carece de unidad comunitaria. Las actualizaciones en segundo plano verifican nuevamente la visibilidad de los identificadores solicitados.
 - `GET /api/v1/social/home-feed` devuelve publicaciones personales visibles en el orden personalizado y `can_publish: true` para la sesión activa, por compatibilidad con clientes anteriores. Para continuar, el cliente envía los cuatro campos de `next_cursor` como parámetros de consulta (`as_of`, `before_score`, `before`, `before_id`). Las publicaciones y las señales creadas después del corte se incorporan cuando se abre un nuevo feed. Los permisos y bloqueos se comprueban en cada solicitud.
