@@ -54,6 +54,8 @@ Inicio contiene el feed y la moderación de contenido. El encabezado fijo ofrece
 
 Las publicaciones usan el 75 % del ancho de su lista cuando esta dispone de al menos 600 px. Las fotos conservan su proporción y el marco de ampliación coincide con la imagen visible. Los videos solicitan la vista previa al acercarse al área visible y mantienen el reproductor sin reproducción automática.
 
+Los enlaces de video en el texto se pueden reproducir dentro de la publicación si el servicio lo admite. El reproductor externo se carga al pulsar Reproducir. Cada enlace se puede abrir en el sitio original.
+
 El feed consulta cambios de comentarios y reacciones cada cinco segundos en una pestaña visible. Consulta conteos en lotes y actualiza el hilo de las publicaciones con comentarios abiertos. Las consultas en segundo plano no renuevan la inactividad de la sesión.
 
 Los indicadores de notificaciones, amistades y mensajes se actualizan cada 12 segundos. La bandeja abierta vuelve a consultar las páginas cargadas, con un intervalo proporcional a la cantidad de páginas. Los chats abiertos consultan mensajes nuevos en segundo plano. El panel de Inicio consulta las amistades conectadas cada 20 segundos. Las consultas periódicas se pausan mientras la pestaña está oculta y se reanudan al volver. Las bandejas conservan la última lista cargada si una consulta posterior falla.
